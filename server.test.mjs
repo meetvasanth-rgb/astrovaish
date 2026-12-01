@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { createServer, geocodePlace, validateBirth } from './server.mjs';
+import { createServer, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 
@@ -19,6 +19,14 @@ test('place names are converted into coordinates before calculation', async () =
     return { ok: true, async json() { return [{ display_name: 'Ramanathapuram, Tamil Nadu, India', category: 'place', type: 'town', lat: '9.37158', lon: '78.83077' }]; } };
   });
   assert.deepEqual(result, { place: 'Ramanathapuram, Tamil Nadu, India', lat: 9.37158, lon: 78.83077 });
+});
+
+test('birth-place suggestions return readable names and coordinates', async () => {
+  const places = await searchPlaces('Ramanathapuram', async url => {
+    assert.match(String(url), /name=Ramanathapuram/);
+    return { ok: true, async json() { return { results: [{ name: 'Ramanathapuram', admin2: 'Ramanathapuram', admin1: 'Tamil Nadu', country: 'India', latitude: 9.3652, longitude: 78.8343 }] }; } };
+  });
+  assert.deepEqual(places, [{ place: 'Ramanathapuram, Tamil Nadu, India', lat: 9.3652, lon: 78.8343 }]);
 });
 
 test('server serves the page and requests credentials before an upstream call', async () => {

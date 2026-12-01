@@ -78,6 +78,27 @@ export async function geocodePlace(place, fetchImpl = fetch) {
   return { place: String(match.display_name || query).slice(0, 160), lat, lon };
 }
 
+export async function searchPlaces(query, fetchImpl = fetch) {
+  const term = typeof query === 'string' ? query.trim() : '';
+  if (term.length < 2 || term.length > 100) throw new Error('Type at least two letters of the birth place.');
+  const params = new URLSearchParams({ name: term, count: '6', language: 'en', format: 'json' });
+  const response = await fetchImpl(`https://geocoding-api.open-meteo.com/v1/search?${params}`, {
+    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error('Place suggestions are temporarily unavailable.');
+  const data = await response.json();
+  const seen = new Set();
+  return (Array.isArray(data?.results) ? data.results : []).flatMap(item => {
+    const lat = Number(item.latitude), lon = Number(item.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return [];
+    const parts = [item.name, item.admin2, item.admin1, item.country].filter((value, index, all) => value && all.indexOf(value) === index);
+    const place = parts.join(', ').slice(0, 160);
+    if (!place || seen.has(place)) return [];
+    seen.add(place);
+    return [{ place, lat, lon }];
+  });
+}
+
 function cacheKey(birth) {
   return ['day', 'month', 'year', 'hour', 'min', 'lat', 'lon', 'tzone'].map(key => birth[key]).join('|');
 }
@@ -131,6 +152,13 @@ export function createServer() {
     }
     const requestUrl = new URL(req.url, 'http://localhost');
     const pathname = requestUrl.pathname;
+    if (req.method === 'GET' && pathname === '/api/places') {
+      try {
+        return send(res, 200, { places: await searchPlaces(requestUrl.searchParams.get('query')) });
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+    }
     if (req.method === 'GET' && pathname === '/api/geocode') {
       try {
         return send(res, 200, await geocodePlace(requestUrl.searchParams.get('place')));
