@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { buildKundliPdf } from './plain-report.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,7 @@ const endpointNames = [
 ];
 const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const chartCache = new Map();
+const premiumReportCache = new Map();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 
 async function loadEnv() {
@@ -99,6 +100,49 @@ export async function searchPlaces(query, fetchImpl = fetch) {
   });
 }
 
+export async function createPremiumReport({ name, gender, birth }, fetchImpl = fetch, env = process.env) {
+  const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : 'Astrovaish Client';
+  if (!['male', 'female'].includes(gender)) throw new Error('Select male or female for the premium Kundli.');
+  const details = validateBirth(birth);
+  if (!details.place) throw new Error('Select a valid place of birth.');
+  const form = new URLSearchParams({
+    name: cleanName, gender,
+    day: String(details.day), month: String(details.month), year: String(details.year),
+    hour: String(details.hour), min: String(details.min),
+    latitude: String(details.lat), longitude: String(details.lon), timezone: String(details.tzone),
+    language: 'en', place: details.place, chart_style: 'SOUTH_INDIAN',
+    footer_link: 'https://astrovaish.com',
+    logo_url: 'https://astrovaish.com/assets/report/ganesha-cover.png',
+    company_name: 'Astrovaish',
+    company_info: 'Astrovaish provides clear, responsible Vedic astrology reports for personal reflection and informed decision-making.',
+    domain_url: 'https://astrovaish.com',
+    company_email: env.ASTROVAISH_COMPANY_EMAIL || 'contact@astrovaish.com',
+    company_landline: env.ASTROVAISH_COMPANY_LANDLINE || 'Not provided',
+    company_mobile: env.ASTROVAISH_COMPANY_MOBILE || 'Not provided'
+  });
+  const authHeaders = [];
+  if (env.ASTROLOGY_USER_ID && env.ASTROLOGY_API_KEY) authHeaders.push({ Authorization: `Basic ${Buffer.from(`${env.ASTROLOGY_USER_ID}:${env.ASTROLOGY_API_KEY}`).toString('base64')}` });
+  if (env.ASTROLOGY_ACCESS_TOKEN) authHeaders.push({ 'x-astrologyapi-key': env.ASTROLOGY_ACCESS_TOKEN });
+  if (!authHeaders.length) throw new Error('AstrologyAPI credentials are not configured.');
+  let lastError = 'AstrologyAPI rejected the premium report request.';
+  for (const auth of authHeaders) {
+    const response = await fetchImpl('https://pdf.astrologyapi.com/v1/premium_kundli_report', {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: form.toString(),
+      signal: AbortSignal.timeout(120000)
+    });
+    const content = await response.text();
+    let data;
+    try { data = JSON.parse(content); } catch { data = {}; }
+    const pdfUrl = data?.response?.pdf_url ?? data?.pdf_url;
+    if (response.ok && typeof pdfUrl === 'string' && /^https:\/\//.test(pdfUrl)) return { pdfUrl, name: cleanName };
+    lastError = String(data?.message || data?.error || `Premium report request failed (${response.status}).`).slice(0, 400);
+    if (![401, 403].includes(response.status)) break;
+  }
+  throw new Error(lastError);
+}
+
 function cacheKey(birth) {
   return ['day', 'month', 'year', 'hour', 'min', 'lat', 'lon', 'tzone'].map(key => birth[key]).join('|');
 }
@@ -167,7 +211,47 @@ export function createServer() {
       }
     }
     if (req.method === 'GET' && pathname === '/api/status') {
-      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), mode: process.env.ASTROLOGY_ACCESS_TOKEN ? 'Access token' : 'User ID + API key', reportCalls: endpointNames.length });
+      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), mode: process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY ? 'User ID + API key' : 'Access token', reportCalls: 1, reportType: '150-page Premium Kundli' });
+    }
+    if (req.method === 'POST' && pathname === '/api/premium-report') {
+      try {
+        let raw = '';
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 16_384) return send(res, 413, { error: 'Request is too large.' });
+        }
+        const payload = JSON.parse(raw);
+        const report = await createPremiumReport(payload);
+        const id = randomUUID();
+        const safeName = report.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
+        premiumReportCache.set(id, { ...report, safeName, createdAt: Date.now() });
+        return send(res, 200, { downloadUrl: `/api/premium-report/${id}`, filename: `astrovaish-${safeName}-premium-kundli.pdf`, pages: 150 });
+      } catch (error) {
+        return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid report request.' : error.message });
+      }
+    }
+    const premiumDownload = pathname.match(/^\/api\/premium-report\/([0-9a-f-]+)$/i);
+    if (req.method === 'GET' && premiumDownload) {
+      const report = premiumReportCache.get(premiumDownload[1]);
+      if (!report || Date.now() - report.createdAt > CACHE_TTL) {
+        premiumReportCache.delete(premiumDownload[1]);
+        return send(res, 410, { error: 'This report link expired. Generate the Kundli again.' });
+      }
+      try {
+        const response = await fetch(report.pdfUrl, { signal: AbortSignal.timeout(120000) });
+        if (!response.ok) return send(res, 502, { error: 'The completed PDF is temporarily unavailable.' });
+        const pdf = Buffer.from(await response.arrayBuffer());
+        if (pdf.subarray(0, 5).toString() !== '%PDF-') return send(res, 502, { error: 'The provider did not return a valid PDF.' });
+        res.writeHead(200, {
+          'Content-Type': 'application/pdf', 'Content-Length': pdf.length,
+          'Content-Disposition': `attachment; filename="astrovaish-${report.safeName}-premium-kundli.pdf"`,
+          'Cache-Control': 'private, max-age=3600'
+        });
+        res.end(pdf);
+        return;
+      } catch {
+        return send(res, 502, { error: 'The completed PDF could not be downloaded.' });
+      }
     }
     if (req.method === 'POST' && pathname === '/api/chart') {
       if (!process.env.ASTROLOGY_ACCESS_TOKEN && !(process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)) return send(res, 503, { error: 'Add AstrologyAPI credentials to .env, then restart the server.' });
@@ -222,6 +306,14 @@ export function createServer() {
       } catch (error) {
         return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid JSON request.' : 'Could not generate the Kundli report.' });
       }
+    }
+    if (req.method === 'GET' && pathname === '/assets/report/ganesha-cover.png') {
+      try {
+        const data = await readFile(path.join(root, 'assets', 'report', 'ganesha-cover.png'));
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+        res.end(data);
+      } catch { send(res, 404, { error: 'Not found.' }); }
+      return;
     }
     if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/styles.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
     const filename = pathname === '/' ? 'index.html' : pathname.slice(1);

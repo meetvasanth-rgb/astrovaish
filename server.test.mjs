@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { createServer, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
+import { createPremiumReport, createServer, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 
@@ -27,6 +27,21 @@ test('birth-place suggestions return readable names and coordinates', async () =
     return { ok: true, async json() { return { results: [{ name: 'Ramanathapuram', admin2: 'Ramanathapuram', admin1: 'Tamil Nadu', country: 'India', latitude: 9.3652, longitude: 78.8343 }] }; } };
   });
   assert.deepEqual(places, [{ place: 'Ramanathapuram, Tamil Nadu, India', lat: 9.3652, lon: 78.8343 }]);
+});
+
+test('premium Kundli request uses the white-label 150-page endpoint', async () => {
+  const report = await createPremiumReport({
+    name: 'Vasanthkumar', gender: 'male', birth: { ...birth, place: 'Ramanathapuram, Tamil Nadu, India' }
+  }, async (url, options) => {
+    assert.equal(url, 'https://pdf.astrologyapi.com/v1/premium_kundli_report');
+    assert.match(options.headers.Authorization, /^Basic /);
+    const body = new URLSearchParams(options.body);
+    assert.equal(body.get('chart_style'), 'SOUTH_INDIAN');
+    assert.equal(body.get('company_name'), 'Astrovaish');
+    assert.equal(body.get('place'), 'Ramanathapuram, Tamil Nadu, India');
+    return { ok: true, status: 200, async text() { return JSON.stringify({ response: { pdf_url: 'https://example.com/premium.pdf' } }); } };
+  }, { ASTROLOGY_USER_ID: 'user', ASTROLOGY_API_KEY: 'key' });
+  assert.deepEqual(report, { pdfUrl: 'https://example.com/premium.pdf', name: 'Vasanthkumar' });
 });
 
 test('server serves the page and requests credentials before an upstream call', async () => {
