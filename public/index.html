@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AstroVaish · API Lab</title>
   <link rel="stylesheet" href="/styles.css">
+  <style>.secondary-button{margin-top:10px;background:transparent;color:var(--teal);border:1px solid #477166}.secondary-button:hover{background:#173029}</style>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -22,6 +23,7 @@
           <p class="hint">Prefilled with your stated birth time. The city coordinates are approximate; edit them if your report uses another location.</p>
           <form id="chart-form">
             <div class="field-grid">
+              <label class="wide">Name for report <input name="name" type="text" value="vasanthkumar" maxlength="80" required></label>
               <label class="wide">Date of birth <input name="date" type="date" value="1981-06-11" required></label>
               <label>Time of birth <input name="time" type="time" value="03:52" required></label>
               <label>UTC offset <input name="tzone" type="number" step="0.25" min="-12" max="14" value="5.5" required></label>
@@ -30,6 +32,7 @@
             </div>
             <div class="location">⌖ &nbsp; Ramanathapuram, Tamil Nadu · approximate city center</div>
             <button id="run-button" type="submit">Run comparison <span aria-hidden="true">↗</span></button>
+            <button id="report-button" class="secondary-button" type="button" hidden>Download Kundli PDF <span aria-hidden="true">↓</span></button>
             <p class="cost-note">Runs 3 provider calls: astro_details, planets, current_vdasha. Your plan may count each call separately.</p>
           </form>
           <div id="connection" class="connection" role="status">Checking API configuration…</div>

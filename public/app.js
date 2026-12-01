@@ -1,10 +1,12 @@
 const form = document.querySelector('#chart-form');
 const button = document.querySelector('#run-button');
+const reportButton = document.querySelector('#report-button');
 const connection = document.querySelector('#connection');
 const empty = document.querySelector('#empty');
 const resultsEl = document.querySelector('#results');
 const state = document.querySelector('#result-state');
 const labels = { astro_details: 'Core astro details', planets: 'Planetary positions', current_vdasha: 'Current Vimshottari dasha' };
+let lastChart = null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -23,6 +25,8 @@ async function checkConnection() {
 }
 
 function render({ birth, results }) {
+  lastChart = { birth, results };
+  reportButton.hidden = false;
   empty.hidden = true;
   resultsEl.hidden = false;
   const detail = results.astro_details?.data || {};
@@ -83,6 +87,37 @@ form.addEventListener('submit', async event => {
     state.textContent = 'ERROR';
     connection.textContent = error.message; connection.className = 'connection bad';
   } finally { button.disabled = false; button.firstChild.textContent = 'Run comparison '; }
+});
+
+reportButton.addEventListener('click', async () => {
+  if (!lastChart) return;
+  reportButton.disabled = true;
+  reportButton.firstChild.textContent = 'Generating PDF… ';
+  try {
+    const name = new FormData(form).get('name');
+    const response = await fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, birth: lastChart.birth })
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'The report could not be generated.');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'astrovaish-kundli.pdf';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    connection.textContent = error.message;
+    connection.className = 'connection bad';
+  } finally {
+    reportButton.disabled = false;
+    reportButton.firstChild.textContent = 'Download Kundli PDF ';
+  }
 });
 
 checkConnection();
