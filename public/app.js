@@ -6,6 +6,8 @@ const empty = document.querySelector('#empty');
 const resultsEl = document.querySelector('#results');
 const state = document.querySelector('#result-state');
 const resolvedLocation = document.querySelector('#resolved-location');
+const placeInput = form.elements.place;
+const placeOptions = document.querySelector('#place-options');
 const labels = {
   astro_details: 'Core astro details', planets: 'Planetary positions', basic_panchang: 'Panchang',
   'horo_chart/D9': 'Navamsa chart', 'horo_chart/D2': 'Hora chart', 'horo_chart/D7': 'Saptamsa chart',
@@ -16,6 +18,8 @@ const labels = {
 };
 let lastChart = null;
 let lastGeocode = null;
+let placeSearchTimer = null;
+let placeSearchController = null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -32,6 +36,49 @@ async function checkConnection() {
     connection.className = `connection ${status.configured ? 'good' : 'bad'}`;
   } catch { connection.textContent = 'Could not connect to the local server.'; connection.className = 'connection bad'; }
 }
+
+function usePlaceSuggestion() {
+  const option = [...placeOptions.options].find(item => item.value === placeInput.value);
+  if (!option) {
+    lastGeocode = null;
+    return;
+  }
+  lastGeocode = { query: option.value, place: option.value, lat: Number(option.dataset.lat), lon: Number(option.dataset.lon) };
+  resolvedLocation.textContent = `⌖  ${option.value} · ${lastGeocode.lat.toFixed(5)}, ${lastGeocode.lon.toFixed(5)}`;
+}
+
+placeInput.addEventListener('input', () => {
+  clearTimeout(placeSearchTimer);
+  placeSearchController?.abort();
+  usePlaceSuggestion();
+  const query = placeInput.value.trim();
+  if (lastGeocode || query.length < 3) {
+    if (query.length < 3) placeOptions.replaceChildren();
+    return;
+  }
+  resolvedLocation.textContent = '⌖  Looking for matching places…';
+  placeSearchTimer = setTimeout(async () => {
+    placeSearchController = new AbortController();
+    try {
+      const response = await fetch(`/api/places?query=${encodeURIComponent(query)}`, { signal: placeSearchController.signal });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Place suggestions are temporarily unavailable.');
+      if (placeInput.value.trim() !== query) return;
+      placeOptions.replaceChildren(...result.places.map(place => {
+        const option = document.createElement('option');
+        option.value = place.place;
+        option.dataset.lat = place.lat;
+        option.dataset.lon = place.lon;
+        return option;
+      }));
+      resolvedLocation.textContent = result.places.length ? '⌖  Choose a suggestion from the place list.' : '⌖  No match yet. Add the state or country and try again.';
+    } catch (error) {
+      if (error.name !== 'AbortError') resolvedLocation.textContent = `⌖  ${error.message}`;
+    }
+  }, 350);
+});
+
+placeInput.addEventListener('change', usePlaceSuggestion);
 
 function render({ birth, results, cacheHit }) {
   lastChart = { birth, results };
@@ -96,7 +143,7 @@ form.addEventListener('submit', async event => {
       lastGeocode = { query: place, ...placeResult };
     }
     const birth = { day, month, year, hour, min, place: lastGeocode.place, lat: lastGeocode.lat, lon: lastGeocode.lon, tzone: Number(values.get('tzone')) };
-    resolvedLocation.textContent = `⌖  ${lastGeocode.place} · ${lastGeocode.lat.toFixed(5)}, ${lastGeocode.lon.toFixed(5)} · OpenStreetMap`;
+    resolvedLocation.textContent = `⌖  ${lastGeocode.place} · ${lastGeocode.lat.toFixed(5)}, ${lastGeocode.lon.toFixed(5)}`;
     button.firstChild.textContent = 'Calculating… '; state.textContent = 'RUNNING';
     const response = await fetch('/api/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(birth) });
     const result = await response.json();

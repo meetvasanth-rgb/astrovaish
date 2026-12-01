@@ -27,9 +27,9 @@
               <label class="wide">Date of birth <input name="date" type="date" value="1981-06-11" required></label>
               <label>Time of birth <input name="time" type="time" value="03:52" required></label>
               <label>UTC offset <input name="tzone" type="number" step="0.25" min="-12" max="14" value="5.5" required></label>
-              <label class="wide">Place of birth <input name="place" type="text" value="Ramanathapuram, Tamil Nadu, India" maxlength="160" autocomplete="off" required></label>
+              <label class="wide">Place of birth <input name="place" type="text" value="Ramanathapuram, Tamil Nadu, India" maxlength="160" autocomplete="off" list="place-options" required><datalist id="place-options"></datalist></label>
             </div>
-            <div class="location" id="resolved-location">⌖ &nbsp; Coordinates will be found from your place of birth · location data © OpenStreetMap contributors</div>
+            <div class="location" id="resolved-location">⌖ &nbsp; Start typing and choose a place suggestion for the best accuracy.</div>
             <button id="run-button" type="submit">Generate My Kundli <span aria-hidden="true">↗</span></button>
             <button id="report-button" class="secondary-button" type="button" hidden>Download Kundli <span aria-hidden="true">↓</span></button>
             <p class="cost-note">The first run uses up to 18 provider calls. Identical birth details are cached for 24 hours; PDF downloads make no additional provider calls.</p>
