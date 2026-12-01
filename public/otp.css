@@ -1,0 +1,14 @@
+.welcome-row p { color: var(--soft); margin: 0; }
+.otp-dialog { width: min(540px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 18px; padding: 34px; background: #fff; color: var(--ink); box-shadow: 0 30px 90px #26363842; }
+.otp-dialog::backdrop { background: #24343a8c; backdrop-filter: blur(3px); }
+.otp-dialog h2 { font: 500 2rem 'Playfair Display', Georgia, serif; margin: 7px 0; }
+.otp-dialog > p { color: var(--soft); font-size: .9rem; }
+.otp-dialog form { display: grid; gap: 16px; margin-top: 22px; }
+.dialog-close { position: absolute; right: 16px; top: 14px; width: 38px; min-height: 38px; border-radius: 50%; padding: 0; background: #f1ede5; color: var(--ink); font-size: 1.5rem; }
+.channel-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.channel-options label { display: block; }
+.channel-options input { position: absolute; opacity: 0; pointer-events: none; }
+.channel-options span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: #f4f0e8; color: #526268; cursor: pointer; }
+.channel-options input:checked + span { background: var(--teal); border-color: var(--teal); color: #fff; }
+.otp-sent { margin: 0; color: var(--teal); font-weight: 600; font-size: .86rem; }
+@media (max-width: 540px) { .otp-dialog { padding: 21px; } .channel-options { grid-template-columns: 1fr; } }
