@@ -3,10 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
+import { buildKundliPdf } from './report.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = ['astro_details', 'planets', 'current_vdasha'];
 const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const chartCache = new Map();
+const CACHE_TTL = 24 * 60 * 60 * 1000;
 
 async function loadEnv() {
   try {
@@ -38,6 +41,20 @@ export function validateBirth(input) {
 function send(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
+}
+
+function cacheKey(birth) {
+  return ['day', 'month', 'year', 'hour', 'min', 'lat', 'lon', 'tzone'].map(key => birth[key]).join('|');
+}
+
+function cachedChart(birth) {
+  const key = cacheKey(birth);
+  const entry = chartCache.get(key);
+  if (!entry || Date.now() - entry.createdAt > CACHE_TTL) {
+    chartCache.delete(key);
+    return null;
+  }
+  return entry.value;
 }
 
 async function providerCall(endpoint, birth) {
@@ -89,14 +106,44 @@ export function createServer() {
           if (raw.length > 4096) return send(res, 413, { error: 'Request is too large.' });
         }
         const birth = validateBirth(JSON.parse(raw));
+        const cached = cachedChart(birth);
+        if (cached) return send(res, 200, { ...cached, cacheHit: true });
         const results = {};
         for (const endpoint of endpointNames) {
           try { results[endpoint] = await providerCall(endpoint, birth); }
           catch { results[endpoint] = { ok: false, error: 'Could not reach AstrologyAPI. Check the connection and try again.' }; }
         }
-        return send(res, 200, { birth, results });
+        const value = { birth, results };
+        chartCache.set(cacheKey(birth), { createdAt: Date.now(), value });
+        return send(res, 200, { ...value, cacheHit: false });
       } catch (error) {
         return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid JSON request.' : error.message });
+      }
+    }
+    if (req.method === 'POST' && pathname === '/api/report') {
+      try {
+        let raw = '';
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 8192) return send(res, 413, { error: 'Request is too large.' });
+        }
+        const payload = JSON.parse(raw);
+        const birth = validateBirth(payload.birth);
+        const chart = cachedChart(birth);
+        if (!chart) return send(res, 409, { error: 'Run the chart calculation first. The PDF uses the cached result and will not spend extra API credits.' });
+        const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 80) : 'Astrovaish Client';
+        const pdf = await buildKundliPdf({ name, birth, results: chart.results });
+        const safeName = name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
+        res.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Length': pdf.length,
+          'Content-Disposition': `attachment; filename="astrovaish-${safeName}-kundli.pdf"`,
+          'Cache-Control': 'no-store'
+        });
+        res.end(pdf);
+        return;
+      } catch (error) {
+        return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid JSON request.' : 'Could not generate the Kundli report.' });
       }
     }
     if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/styles.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
