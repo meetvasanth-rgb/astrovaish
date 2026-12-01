@@ -106,19 +106,24 @@ reportButton.addEventListener('click', async () => {
     const response = await fetch('/api/report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, birth: lastChart.birth })
+      body: JSON.stringify({ name, birth: lastChart.birth, results: lastChart.results })
     });
     if (!response.ok) {
-      const result = await response.json();
-      throw new Error(result.error || 'The report could not be generated.');
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || `The report could not be generated (error ${response.status}).`);
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'astrovaish-kundli.pdf';
+    link.style.display = 'none';
+    document.body.append(link);
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    connection.textContent = 'PDF ready · check your Downloads folder.';
+    connection.className = 'connection good';
   } catch (error) {
     connection.textContent = error.message;
     connection.className = 'connection bad';
