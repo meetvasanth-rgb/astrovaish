@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { buildKundliPdf } from '../report.mjs';
+import { buildKundliPdf } from '../plain-report.mjs';
 
-const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
+const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, place: 'Ramanathapuram, Tamil Nadu, India', lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 const planetRows = [
   ['Ascendant', 'Aries', 1, 'Bharani', 25.35], ['Sun', 'Taurus', 2, 'Mrigashirsha', 26.33],
   ['Moon', 'Virgo', 6, 'Hasta', 12.71], ['Mars', 'Taurus', 2, 'Rohini', 10.47],
@@ -43,4 +43,4 @@ const results = {
 
 await mkdir(new URL('../output/pdf/', import.meta.url), { recursive: true });
 const pdf = await buildKundliPdf({ name: 'vasanthkumar', birth, results });
-await writeFile(new URL('../output/pdf/astrovaish-expanded-sample-kundli.pdf', import.meta.url), pdf);
+await writeFile(new URL('../output/pdf/astrovaish-plain-language-sample-kundli.pdf', import.meta.url), pdf);
