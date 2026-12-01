@@ -1,0 +1,18 @@
+# AstroVaish · API Lab
+
+A local test page to compare AstrologyAPI's Vedic chart calculations with a reference horoscope. Uses three endpoints: `astro_details`, `planets`, and `current_vdasha`. Each run makes three billable provider requests. No interpretation is generated.
+
+## Run
+
+1. Install Node.js 18 or newer.
+2. Copy `.env.example` to `.env`.
+3. From the AstrologyAPI dashboard, add either an access token (`ASTROLOGY_ACCESS_TOKEN`) or a subscription User ID and API key (`ASTROLOGY_USER_ID` and `ASTROLOGY_API_KEY`). The access token takes precedence when both are supplied.
+4. Run `npm start`, then open http://localhost:3000.
+
+## Railway preview
+
+Create a **private** GitHub repository named `astrovaish` and push these project files, excluding `.env` and ZIP archives. In Railway, create a new project from that repository. Deploy it as a Node service with start command `npm start`. Railway supplies `PORT`; the server binds to `0.0.0.0` there. Add `ASTROLOGY_ACCESS_TOKEN` (or the User ID/key pair), `PREVIEW_USER`, and a strong `PREVIEW_PASSWORD` to the service Variables. The Railway deployment refuses to start without both preview login values so public visitors cannot spend API credits. Set a Railway-generated domain first, then add the registered custom domain in service Settings → Networking → Public Networking. Add the CNAME and TXT records Railway displays in the domain's DNS settings; do not guess the record values.
+
+Locally, the server binds to your computer only. Credentials stay on the server and are never included in browser responses. Birth inputs are submitted to AstrologyAPI but are not stored by this prototype. The sample Ramanathapuram coordinates represent the city center approximately; enter the coordinates used in the ClickAstro report for a precise comparison. The birth time on that report may be printed as 1:30 AM, while the form starts with the user's stated actual time of 3:52 AM. Test both times separately and keep their outputs clearly labeled.
+
+API references: [authentication](https://www.astrologyapi.com/developers/v1/guides/tokens-vs-api-keys), [astro details](https://astrologyapi.com/developers/v1/vedic/astro_details), [planets](https://astrologyapi.com/developers/v1/vedic/planets), [dasha](https://astrologyapi.com/developers/v1/vedic/current_vdasha).
