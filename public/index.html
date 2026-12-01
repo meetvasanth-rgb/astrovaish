@@ -3,44 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AstroVaish · API Lab</title>
+  <title>Astrovaish · Personal Vedic Astrology</title>
+  <meta name="description" content="Personal Kundli reports, Rahu–Ketu guidance and daily Vedic forecasts.">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <div class="shell">
-    <header class="topbar"><div class="brand"><span class="mark">✦</span> ASTROVAISH <span class="tag">API LAB</span></div><span class="private">Private prototype</span></header>
+    <header class="topbar">
+      <div class="brand"><span class="mark">✦</span> ASTROVAISH</div>
+      <button id="account-button" class="account-button" type="button">Sign in</button>
+    </header>
     <main>
       <section class="hero">
-        <div class="eyebrow">ASTROVAISH / VEDIC KUNDLI</div>
-        <h1>Your chart,<br><em>beautifully explained.</em></h1>
-        <p>Generate a comprehensive 150-page Astrovaish Premium Kundli with personalised analysis of career, marriage, finance, health, relationships, Dashas, Yogas and detailed birth charts.</p>
-        <div class="report-badge">✦ 150-page premium Kundli · one report generation</div>
+        <div class="eyebrow">PERSONAL VEDIC ASTROLOGY</div>
+        <h1>Your chart,<br><em>made meaningful.</em></h1>
+        <p>Create a detailed Kundli, understand your Rahu–Ketu transit, and return for clear daily, weekly and monthly guidance.</p>
+        <div class="feature-row"><span>150+ page Kundli</span><span>Rahu–Ketu report</span><span>Daily forecasts</span></div>
       </section>
-      <div class="layout">
-        <section class="panel input-panel" aria-labelledby="details-title">
-          <div class="panel-heading"><div><span class="section-number">01</span><h2 id="details-title">Birth details</h2></div><span class="pill">SIDEREAL · VEDIC</span></div>
-          <p class="hint">Enter the town, city or village where you were born. Astrovaish will find its coordinates automatically.</p>
-          <form id="chart-form">
-            <div class="field-grid">
-              <label class="wide">Name for report <input name="name" type="text" value="vasanthkumar" maxlength="80" required></label>
-              <label class="wide">Date of birth <input name="date" type="date" value="1981-06-11" required></label>
-              <label>Time of birth <input name="time" type="time" value="03:52" required></label>
-              <label>Gender <select name="gender" required style="width:100%;height:47px;background:#fff;border:1px solid #d8d5cc;border-radius:8px;padding:0 12px;color:#5b4336"><option value="male" selected>Male</option><option value="female">Female</option></select></label>
-              <label class="wide">Place of birth <input name="place" type="text" value="Ramanathapuram, Tamil Nadu, India" maxlength="160" autocomplete="off" list="place-options" required><datalist id="place-options"></datalist></label>
+      <section id="auth-panel" class="auth-panel">
+        <div><div class="eyebrow">YOUR PRIVATE ASTROVAISH ACCOUNT</div><h2 id="auth-title">Create your account</h2><p id="auth-copy">Save one secure login for your reports and forecasts.</p></div>
+        <form id="auth-form">
+          <label id="auth-name-label">Name <input name="name" type="text" autocomplete="name" maxlength="80" required></label>
+          <label>Email <input name="email" type="email" autocomplete="email" maxlength="180" required></label>
+          <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+          <button id="auth-submit" type="submit">Create account</button>
+          <button id="auth-switch" class="text-button" type="button">I already have an account</button>
+          <p id="auth-message" class="form-message" role="status"></p>
+        </form>
+      </section>
+      <section id="app-workspace" hidden>
+        <div class="welcome-row"><div><span class="eyebrow">YOUR ASTROVAISH SPACE</span><h2 id="welcome-name">Welcome</h2></div><button id="logout-button" class="text-button compact" type="button">Sign out</button></div>
+        <div class="workspace-grid">
+          <section class="panel details-panel" aria-labelledby="details-title">
+            <div class="panel-heading"><div><span class="section-number">BIRTH PROFILE</span><h2 id="details-title">Your birth details</h2></div><span class="pill">VEDIC</span></div>
+            <p class="hint">These details are used for Kundli, Rahu–Ketu and Nakshatra forecasts.</p>
+            <form id="birth-form">
+              <div class="field-grid">
+                <label class="wide">Name for report <input name="name" type="text" value="vasanthkumar" maxlength="80" required></label>
+                <label class="wide">Date of birth <input name="date" type="date" value="1981-06-11" required></label>
+                <label>Time of birth <input name="time" type="time" value="03:52" required></label>
+                <label>Gender <select name="gender" required><option value="male" selected>Male</option><option value="female">Female</option></select></label>
+                <label class="wide">Place of birth <input name="place" type="text" value="Ramanathapuram, Tamil Nadu, India" maxlength="160" autocomplete="off" list="place-options" required><datalist id="place-options"></datalist></label>
+              </div>
+              <div class="location" id="resolved-location">Start typing and choose a place suggestion for the best accuracy.</div>
+            </form>
+          </section>
+          <section class="services">
+            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" data-panel="forecast-panel" type="button">Horoscopes</button></nav>
+            <div id="kundli-panel" class="service-panel panel">
+              <span class="section-number">PREMIUM KUNDLI</span><h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p><div class="service-highlight">150+ pages · white-label PDF</div>
+              <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
             </div>
-            <div class="location" id="resolved-location">⌖ &nbsp; Start typing and choose a place suggestion for the best accuracy.</div>
-            <button id="run-button" type="submit">Generate My Kundli <span aria-hidden="true">↗</span></button>
-            <button id="report-button" class="secondary-button" type="button" hidden>Download Kundli <span aria-hidden="true">↓</span></button>
-          </form>
-          <div id="connection" class="connection" role="status" hidden></div>
-        </section>
-        <section class="panel results-panel" aria-labelledby="results-title">
-          <div class="panel-heading"><div><span class="section-number">02</span><h2 id="results-title">Premium report</h2></div><span class="pill muted" id="result-state">AWAITING INPUT</span></div>
-          <div id="empty" class="empty"><div class="orbit">✧</div><h3 id="report-title">Your premium Kundli starts here</h3><p id="report-message">Enter accurate birth details to generate the complete white-label Astrovaish report.</p></div>
-        </section>
-      </div>
-      <footer>ASTROVAISH / KUNDLI REPORT <span>Calculations by AstrologyAPI · Original Astrovaish presentation</span></footer>
+            <div id="rahu-panel" class="service-panel panel" hidden>
+              <span class="section-number">CURRENT TRANSIT</span><h2>Rahu–Ketu report</h2><p>See where Rahu and Ketu are moving through your chart, with original guidance for career, money, relationships, family and wellbeing.</p><div class="service-highlight">Natal chart + current sidereal transit</div>
+              <button id="rahu-button" type="button">Create Rahu–Ketu report</button><p id="rahu-message" class="form-message" role="status"></p>
+            </div>
+            <div id="forecast-panel" class="service-panel panel" hidden>
+              <span class="section-number">FORECASTS</span><h2>Your horoscope</h2><p>Choose a sun sign forecast, or use your birth details for a personalised Vedic Nakshatra forecast.</p>
+              <label>Sun sign <select id="forecast-sign"><option value="aries">Aries</option><option value="taurus">Taurus</option><option value="gemini">Gemini</option><option value="cancer">Cancer</option><option value="leo">Leo</option><option value="virgo" selected>Virgo</option><option value="libra">Libra</option><option value="scorpio">Scorpio</option><option value="sagittarius">Sagittarius</option><option value="capricorn">Capricorn</option><option value="aquarius">Aquarius</option><option value="pisces">Pisces</option></select></label>
+              <div class="forecast-actions"><button data-forecast="daily" type="button">Daily</button><button data-forecast="weekly" type="button">Weekly</button><button data-forecast="monthly" type="button">Monthly</button><button data-forecast="vedic" type="button">Vedic Nakshatra</button></div>
+              <div id="forecast-result" class="forecast-result" hidden></div><p id="forecast-message" class="form-message" role="status"></p>
+            </div>
+          </section>
+        </div>
+      </section>
+      <footer>ASTROVAISH <span>Calculations by AstrologyAPI · Interpretations for personal reflection</span></footer>
     </main>
   </div>
 </body>
