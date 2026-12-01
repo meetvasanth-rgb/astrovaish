@@ -5,6 +5,7 @@ const connection = document.querySelector('#connection');
 const empty = document.querySelector('#empty');
 const resultsEl = document.querySelector('#results');
 const state = document.querySelector('#result-state');
+const resolvedLocation = document.querySelector('#resolved-location');
 const labels = {
   astro_details: 'Core astro details', planets: 'Planetary positions', basic_panchang: 'Panchang',
   'horo_chart/D9': 'Navamsa chart', 'horo_chart/D2': 'Hora chart', 'horo_chart/D7': 'Saptamsa chart',
@@ -14,6 +15,7 @@ const labels = {
   simple_manglik: 'Manglik check', kalsarpa_details: 'Kaal Sarp check'
 };
 let lastChart = null;
+let lastGeocode = null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -84,9 +86,18 @@ form.addEventListener('submit', async event => {
   const values = new FormData(form);
   const [year, month, day] = values.get('date').split('-').map(Number);
   const [hour, min] = values.get('time').split(':').map(Number);
-  const birth = { day, month, year, hour, min, lat: Number(values.get('lat')), lon: Number(values.get('lon')), tzone: Number(values.get('tzone')) };
-  button.disabled = true; button.firstChild.textContent = 'Calculating… '; state.textContent = 'RUNNING';
+  const place = String(values.get('place') || '').trim();
+  button.disabled = true; button.firstChild.textContent = 'Finding place… '; state.textContent = 'LOCATING';
   try {
+    if (!lastGeocode || lastGeocode.query.toLowerCase() !== place.toLowerCase()) {
+      const placeResponse = await fetch(`/api/geocode?place=${encodeURIComponent(place)}`);
+      const placeResult = await placeResponse.json();
+      if (!placeResponse.ok) throw new Error(placeResult.error || 'The place of birth could not be found.');
+      lastGeocode = { query: place, ...placeResult };
+    }
+    const birth = { day, month, year, hour, min, place: lastGeocode.place, lat: lastGeocode.lat, lon: lastGeocode.lon, tzone: Number(values.get('tzone')) };
+    resolvedLocation.textContent = `⌖  ${lastGeocode.place} · ${lastGeocode.lat.toFixed(5)}, ${lastGeocode.lon.toFixed(5)} · OpenStreetMap`;
+    button.firstChild.textContent = 'Calculating… '; state.textContent = 'RUNNING';
     const response = await fetch('/api/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(birth) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'The request failed.');
@@ -94,13 +105,11 @@ form.addEventListener('submit', async event => {
   } catch (error) {
     state.textContent = 'ERROR';
     connection.textContent = error.message; connection.className = 'connection bad';
-  } finally { button.disabled = false; button.firstChild.textContent = 'Run comparison '; }
+  } finally { button.disabled = false; button.firstChild.textContent = 'Generate My Kundli '; }
 });
 
-reportButton.addEventListener('click', async () => {
+async function downloadKundli() {
   if (!lastChart) return;
-  reportButton.disabled = true;
-  reportButton.firstChild.textContent = 'Generating PDF… ';
   try {
     const name = new FormData(form).get('name');
     const response = await fetch('/api/report', {
@@ -125,11 +134,21 @@ reportButton.addEventListener('click', async () => {
     connection.textContent = 'PDF ready · check your Downloads folder.';
     connection.className = 'connection good';
   } catch (error) {
+    throw error;
+  }
+}
+
+reportButton.addEventListener('click', async () => {
+  reportButton.disabled = true;
+  reportButton.firstChild.textContent = 'Preparing PDF… ';
+  try {
+    await downloadKundli();
+  } catch (error) {
     connection.textContent = error.message;
     connection.className = 'connection bad';
   } finally {
     reportButton.disabled = false;
-    reportButton.firstChild.textContent = 'Download Kundli PDF ';
+    reportButton.firstChild.textContent = 'Download Kundli ';
   }
 });
 
