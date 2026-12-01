@@ -5,7 +5,14 @@ const connection = document.querySelector('#connection');
 const empty = document.querySelector('#empty');
 const resultsEl = document.querySelector('#results');
 const state = document.querySelector('#result-state');
-const labels = { astro_details: 'Core astro details', planets: 'Planetary positions', current_vdasha: 'Current Vimshottari dasha' };
+const labels = {
+  astro_details: 'Core astro details', planets: 'Planetary positions', basic_panchang: 'Panchang',
+  'horo_chart/D9': 'Navamsa chart', 'horo_chart/D2': 'Hora chart', 'horo_chart/D7': 'Saptamsa chart',
+  'horo_chart/D10': 'Dasamsa chart', 'horo_chart/D12': 'Dwadasamsa chart', current_vdasha: 'Current Vimshottari dasha',
+  major_vdasha: 'Complete Mahadasha', shadbala: 'Shadbala', bhavabala: 'Bhavabala', sarvashtak: 'Sarvashtakvarga',
+  kp_planets: 'KP planets', kp_house_cusps: 'KP house cusps', major_yogini_dasha: 'Yogini dasha',
+  simple_manglik: 'Manglik check', kalsarpa_details: 'Kaal Sarp check'
+};
 let lastChart = null;
 
 function element(tag, text, className) {
@@ -19,12 +26,12 @@ async function checkConnection() {
   try {
     const response = await fetch('/api/status');
     const status = await response.json();
-    connection.textContent = status.configured ? `● API configured · ${status.mode}` : '○ Add your credentials to .env and restart the server.';
+    connection.textContent = status.configured ? `● API configured · ${status.mode} · ${status.reportCalls || 18} report calculations` : '○ Add your credentials to .env and restart the server.';
     connection.className = `connection ${status.configured ? 'good' : 'bad'}`;
   } catch { connection.textContent = 'Could not connect to the local server.'; connection.className = 'connection bad'; }
 }
 
-function render({ birth, results }) {
+function render({ birth, results, cacheHit }) {
   lastChart = { birth, results };
   reportButton.hidden = false;
   empty.hidden = true;
@@ -34,8 +41,9 @@ function render({ birth, results }) {
   const moon = planets.find(p => String(p.name).toLowerCase() === 'moon');
   const asc = planets.find(p => String(p.name).toLowerCase() === 'ascendant');
   const failures = Object.entries(results).filter(([, value]) => !value.ok);
-  state.textContent = failures.length ? `${3 - failures.length}/3 RETURNED` : '3/3 RETURNED';
-  document.querySelector('#notice').textContent = `Calculated for ${String(birth.day).padStart(2, '0')}/${String(birth.month).padStart(2, '0')}/${birth.year} at ${String(birth.hour).padStart(2, '0')}:${String(birth.min).padStart(2, '0')} (UTC${birth.tzone >= 0 ? '+' : ''}${birth.tzone}). Compare the exact birth time, coordinates and calculation settings with ClickAstro before judging a mismatch.`;
+  const total = Object.keys(labels).length;
+  state.textContent = failures.length ? `${total - failures.length}/${total} RETURNED` : `${total}/${total} RETURNED`;
+  document.querySelector('#notice').textContent = `${cacheHit ? 'Loaded from the 24-hour cache. ' : ''}Calculated for ${String(birth.day).padStart(2, '0')}/${String(birth.month).padStart(2, '0')}/${birth.year} at ${String(birth.hour).padStart(2, '0')}:${String(birth.min).padStart(2, '0')} (UTC${birth.tzone >= 0 ? '+' : ''}${birth.tzone}). PDF downloads use this stored result and make no extra provider calls.`;
   const metrics = document.querySelector('#metrics'); metrics.replaceChildren();
   for (const [label, value, extra] of [
     ['Ascendant', detail.ascendant ?? asc?.sign, 'Lagna'],

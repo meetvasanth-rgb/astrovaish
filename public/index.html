@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AstroVaish · API Lab</title>
   <link rel="stylesheet" href="/styles.css">
-  <style>.secondary-button{margin-top:10px;background:transparent;color:var(--teal);border:1px solid #477166}.secondary-button:hover{background:#173029}</style>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -13,9 +12,10 @@
     <header class="topbar"><div class="brand"><span class="mark">✦</span> ASTROVAISH <span class="tag">API LAB</span></div><span class="private">Private prototype</span></header>
     <main>
       <section class="hero">
-        <div class="eyebrow">01 / ENGINE VALIDATION</div>
-        <h1>Put the chart<br><em>to the test.</em></h1>
-        <p>Enter one set of birth details and compare AstrologyAPI’s Vedic calculations with your reference horoscope. Every response is kept visible for inspection.</p>
+        <div class="eyebrow">ASTROVAISH / VEDIC KUNDLI</div>
+        <h1>Your chart,<br><em>beautifully explained.</em></h1>
+        <p>Calculate the core Vedic chart and generate an expanded Astrovaish Kundli report with divisional charts, strength analysis, dashas, KP, Ashtakavarga and original interpretations.</p>
+        <div class="report-badge">✦ Expanded report · up to 18 cached calculations</div>
       </section>
       <div class="layout">
         <section class="panel input-panel" aria-labelledby="details-title">
@@ -33,13 +33,13 @@
             <div class="location">⌖ &nbsp; Ramanathapuram, Tamil Nadu · approximate city center</div>
             <button id="run-button" type="submit">Run comparison <span aria-hidden="true">↗</span></button>
             <button id="report-button" class="secondary-button" type="button" hidden>Download Kundli PDF <span aria-hidden="true">↓</span></button>
-            <p class="cost-note">Runs 3 provider calls: astro_details, planets, current_vdasha. Your plan may count each call separately.</p>
+            <p class="cost-note">The first run uses up to 18 provider calls. Identical birth details are cached for 24 hours; PDF downloads make no additional provider calls.</p>
           </form>
           <div id="connection" class="connection" role="status">Checking API configuration…</div>
         </section>
         <section class="panel results-panel" aria-labelledby="results-title">
           <div class="panel-heading"><div><span class="section-number">02</span><h2 id="results-title">Engine output</h2></div><span class="pill muted" id="result-state">AWAITING INPUT</span></div>
-          <div id="empty" class="empty"><div class="orbit">✧</div><h3>Your chart starts here</h3><p>Run a comparison to see the ascendant, Moon sign, nakshatra, planetary positions and current dasha returned by the API.</p></div>
+          <div id="empty" class="empty"><div class="orbit">✧</div><h3>Your Kundli starts here</h3><p>Run the calculation to see the chart signature and unlock the expanded white-and-gold Astrovaish PDF report.</p></div>
           <div id="results" hidden>
             <div id="notice" class="notice"></div>
             <div class="metrics" id="metrics"></div>
@@ -52,7 +52,7 @@
           </div>
         </section>
       </div>
-      <footer>ASTROVAISH / EXPERIMENT 001 <span>Calculations by AstrologyAPI · Interpretations are a separate step</span></footer>
+      <footer>ASTROVAISH / KUNDLI REPORT <span>Calculations by AstrologyAPI · Original Astrovaish presentation</span></footer>
     </main>
   </div>
 </body>
