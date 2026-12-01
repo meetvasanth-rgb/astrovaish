@@ -133,14 +133,16 @@ export function createServer() {
         let raw = '';
         for await (const chunk of req) {
           raw += chunk;
-          if (raw.length > 8192) return send(res, 413, { error: 'Request is too large.' });
+          if (raw.length > 2_000_000) return send(res, 413, { error: 'Report data is too large.' });
         }
         const payload = JSON.parse(raw);
         const birth = validateBirth(payload.birth);
         const chart = cachedChart(birth);
-        if (!chart) return send(res, 409, { error: 'Run the chart calculation first. The PDF uses the cached result and will not spend extra API credits.' });
+        const suppliedResults = payload.results && typeof payload.results === 'object' && !Array.isArray(payload.results) ? payload.results : null;
+        const results = chart?.results || suppliedResults;
+        if (!results) return send(res, 409, { error: 'Run the chart calculation first. The PDF uses the displayed result and will not spend extra API credits.' });
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 80) : 'Astrovaish Client';
-        const pdf = await buildKundliPdf({ name, birth, results: chart.results });
+        const pdf = await buildKundliPdf({ name, birth, results });
         const safeName = name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
         res.writeHead(200, {
           'Content-Type': 'application/pdf',

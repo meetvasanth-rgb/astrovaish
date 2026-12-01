@@ -1,6 +1,9 @@
 import PDFDocument from 'pdfkit';
+import { fileURLToPath } from 'node:url';
 
-const COLORS = { ink: '#17242b', muted: '#66777c', gold: '#b57b20', paleGold: '#f5ead3', teal: '#236d68', paleTeal: '#e6f1ee', line: '#d9dfdd', paper: '#fffdf8' };
+const COLORS = { ink: '#5b4336', muted: '#806f64', gold: '#b57b20', paleGold: '#f8ecd1', teal: '#347a73', paleTeal: '#eaf5f1', line: '#e3d5c2', paper: '#fffdf8', rose: '#f7e6df' };
+const GANESHA_ART = fileURLToPath(new URL('./assets/report/ganesha-cover.png', import.meta.url));
+const SURYA_ART = fileURLToPath(new URL('./assets/report/surya-medallion.png', import.meta.url));
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const CHART_CELLS = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]];
 
@@ -60,8 +63,8 @@ function drawPlanetTable(doc, planets) {
   const columns = [46, 134, 214, 276, 332, 448, 549];
   const headers = ['Body', 'Sign', 'House', 'Degree', 'Nakshatra', 'Status'];
   const headerY = doc.y;
-  doc.rect(46, headerY, 503, 27).fill(COLORS.ink);
-  headers.forEach((header, index) => doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7).text(header.toUpperCase(), columns[index] + 7, headerY + 10, { width: columns[index + 1] - columns[index] - 12 }));
+  doc.rect(46, headerY, 503, 27).fillAndStroke(COLORS.paleGold, COLORS.gold);
+  headers.forEach((header, index) => doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(7).text(header.toUpperCase(), columns[index] + 7, headerY + 10, { width: columns[index + 1] - columns[index] - 12 }));
   let y = headerY + 27;
   for (const [index, planet] of planets.entries()) {
     if (y > 742) {
@@ -95,9 +98,9 @@ function drawSouthIndianChart(doc, planets) {
     doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(8).text(SIGNS[i].toUpperCase(), px + 8, py + 8, { width: cell - 16 });
     doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(10).text((bySign.get(SIGNS[i]) || []).join('  ') || '-', px + 8, py + 35, { width: cell - 16, lineGap: 4 });
   }
-  doc.rect(x + cell, y + cell, cell * 2, cell * 2).fillAndStroke(COLORS.ink, COLORS.gold);
-  doc.fillColor('#ffffff').font('Times-Bold').fontSize(21).text('Rasi', x + cell, y + cell + 73, { width: cell * 2, align: 'center' });
-  doc.fillColor(COLORS.paleGold).font('Helvetica').fontSize(8).text('South Indian format', x + cell, y + cell + 105, { width: cell * 2, align: 'center' });
+  doc.rect(x + cell, y + cell, cell * 2, cell * 2).fillAndStroke(COLORS.paleTeal, COLORS.gold);
+  doc.fillColor(COLORS.teal).font('Times-Bold').fontSize(21).text('Rasi', x + cell, y + cell + 73, { width: cell * 2, align: 'center' });
+  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text('South Indian format', x + cell, y + cell + 105, { width: cell * 2, align: 'center' });
   doc.y = y + cell * 4 + 12;
 }
 
@@ -134,10 +137,10 @@ function tablePage(doc, kicker, title, intro, headers, rows, widths) {
   const totalWidth = 503;
   const resolved = widths || headers.map(() => totalWidth / headers.length);
   let y = doc.y;
-  doc.rect(x, y, totalWidth, 28).fill(COLORS.ink);
+  doc.rect(x, y, totalWidth, 28).fillAndStroke(COLORS.paleGold, COLORS.gold);
   let cursor = x;
   headers.forEach((header, index) => {
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7).text(clean(header).toUpperCase(), cursor + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
+    doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(7).text(clean(header).toUpperCase(), cursor + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
     cursor += resolved[index];
   });
   y += 28;
@@ -217,20 +220,23 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
   doc.on('data', chunk => chunks.push(chunk));
   const complete = new Promise((resolve, reject) => { doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject); });
 
-  doc.rect(0, 0, 595.28, 841.89).fill(COLORS.ink);
-  doc.circle(475, 112, 122).lineWidth(0.7).strokeColor(COLORS.gold).stroke();
-  doc.circle(475, 112, 86).strokeColor('#6e5d3a').stroke();
+  doc.rect(0, 0, 595.28, 841.89).fill(COLORS.paper);
+  doc.roundedRect(26, 25, 543, 792, 14).lineWidth(1).strokeColor(COLORS.gold).stroke();
+  doc.circle(78, 72, 115).fill(COLORS.paleGold);
+  doc.circle(535, 770, 125).fill(COLORS.paleTeal);
   doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(12).text('ASTROVAISH', 46, 52, { characterSpacing: 3 });
-  doc.fillColor('#ffffff').font('Times-Bold').fontSize(45).text('Vedic Kundli', 46, 242);
-  doc.fillColor(COLORS.paleGold).font('Times-Italic').fontSize(28).text('Calculation Report', 46, 294);
-  doc.moveTo(46, 355).lineTo(330, 355).lineWidth(1).strokeColor(COLORS.gold).stroke();
-  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text(clean(name), 46, 382);
-  doc.fillColor('#aebcbd').font('Helvetica').fontSize(11).text(`${dateLabel(birth)}  |  ${timeLabel(birth)}  |  UTC${birth.tzone >= 0 ? '+' : ''}${birth.tzone}`, 46, 415);
-  doc.fillColor('#aebcbd').fontSize(9).text(`Latitude ${birth.lat}  |  Longitude ${birth.lon}`, 46, 438);
+  doc.fillColor(COLORS.ink).font('Times-Bold').fontSize(45).text('Vedic Kundli', 46, 158);
+  doc.fillColor(COLORS.gold).font('Times-Italic').fontSize(28).text('Calculation Report', 46, 210);
+  doc.image(GANESHA_ART, 272, 82, { fit: [270, 420], align: 'center', valign: 'center' });
+  doc.moveTo(46, 286).lineTo(256, 286).lineWidth(1).strokeColor(COLORS.gold).stroke();
+  doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(18).text(clean(name), 46, 312, { width: 220 });
+  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(11).text(`${dateLabel(birth)}  |  ${timeLabel(birth)}  |  UTC${birth.tzone >= 0 ? '+' : ''}${birth.tzone}`, 46, 345, { width: 220 });
+  doc.fillColor(COLORS.muted).fontSize(9).text(`Latitude ${birth.lat}  |  Longitude ${birth.lon}`, 46, 372, { width: 220 });
   doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9).text('SIDEREAL  /  VEDIC  /  EXPERIMENTAL REPORT', 46, 726, { characterSpacing: 1.3 });
-  doc.fillColor('#8ea0a2').font('Helvetica').fontSize(8).text('Calculated with AstrologyAPI. Interpretive text is educational and should not replace professional, medical, legal or financial advice.', 46, 754, { width: 430, lineGap: 3 });
+  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text('Calculated with AstrologyAPI. Interpretive text is educational and should not replace professional, medical, legal or financial advice.', 46, 754, { width: 430, lineGap: 3 });
 
   addPage(doc, 'Report guide', 'Contents and calculation map', 'This expanded edition separates calculation tables from interpretive guidance so every conclusion can be traced back to a chart factor.');
+  doc.image(SURYA_ART, 440, 635, { fit: [92, 92], align: 'center', valign: 'center' });
   infoGrid(doc, [
     ['01', 'Birth foundation'], ['02', 'Panchang'], ['03', 'Rasi and divisional charts'], ['04', 'Planetary positions'],
     ['05', 'Strength and Ashtakavarga'], ['06', 'KP planets and cusps'], ['07', 'Vimshottari and Yogini dashas'], ['08', 'Dosha checks'],

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import { createServer, validateBirth } from './server.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
@@ -61,4 +62,29 @@ test('preview login protects the webpage and API routes', async () => {
     delete process.env.PREVIEW_USER;
     delete process.env.PREVIEW_PASSWORD;
   }
+});
+
+test('report download works from the browser-held chart after a server restart', async () => {
+  const server = createServer();
+  const payload = JSON.stringify({
+    name: 'Download Test', birth,
+    results: {
+      astro_details: { ok: true, data: { ascendant: 'Aries', sign: 'Virgo', Naksahtra: 'Hasta', Charan: 1 } },
+      planets: { ok: true, data: [] }, current_vdasha: { ok: true, data: {} }
+    }
+  });
+  const response = await new Promise(resolve => {
+    const request = Readable.from([payload]);
+    Object.assign(request, { method: 'POST', url: '/api/report', headers: {} });
+    const chunks = [];
+    const result = {
+      writeHead(status, headers) { this.status = status; this.headers = headers; },
+      write(chunk) { chunks.push(Buffer.from(chunk)); },
+      end(chunk) { if (chunk) chunks.push(Buffer.from(chunk)); resolve({ status: this.status, headers: this.headers, body: Buffer.concat(chunks) }); }
+    };
+    server.emit('request', request, result);
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['Content-Type'], 'application/pdf');
+  assert.equal(response.body.subarray(0, 5).toString(), '%PDF-');
 });
