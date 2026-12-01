@@ -10,5 +10,8 @@
 .channel-options input { position: absolute; opacity: 0; pointer-events: none; }
 .channel-options span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: #f4f0e8; color: #526268; cursor: pointer; }
 .channel-options input:checked + span { background: var(--teal); border-color: var(--teal); color: #fff; }
+.otp-contact-fields { display: grid; grid-template-columns: minmax(165px, .85fr) minmax(0, 1.15fr); gap: 8px; }
+.otp-contact-fields select[hidden] { display: none; }
+.otp-contact-fields select[hidden] + input { grid-column: 1 / -1; }
 .otp-sent { margin: 0; color: var(--teal); font-weight: 600; font-size: .86rem; }
-@media (max-width: 540px) { .otp-dialog { padding: 21px; } .channel-options { grid-template-columns: 1fr; } }
+@media (max-width: 540px) { .otp-dialog { padding: 21px; } .channel-options { grid-template-columns: 1fr; } .otp-contact-fields { grid-template-columns: 1fr; } }

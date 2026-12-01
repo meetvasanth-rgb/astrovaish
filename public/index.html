@@ -42,7 +42,7 @@
           <section class="services">
             <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" data-panel="forecast-panel" type="button">Horoscopes</button></nav>
             <div id="kundli-panel" class="service-panel panel">
-              <span class="section-number">PREMIUM KUNDLI</span><h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p><div class="service-highlight">150+ pages · white-label PDF</div>
+              <span class="section-number">PREMIUM KUNDLI</span><h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
               <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
             </div>
             <div id="rahu-panel" class="service-panel panel" hidden>
@@ -69,7 +69,40 @@
             <label><input type="radio" name="channel" value="sms"><span>SMS</span></label>
             <label><input type="radio" name="channel" value="whatsapp"><span>WhatsApp</span></label>
           </div>
-          <label id="otp-contact-label">Email address <input id="otp-contact" name="contact" type="email" autocomplete="email" required></label>
+          <label id="otp-contact-label">
+            <span id="otp-contact-caption">Email address</span>
+            <span id="otp-contact-fields" class="otp-contact-fields">
+              <select id="otp-country" name="countryCode" aria-label="Country code" hidden>
+                <option value="+91" selected>India (+91)</option>
+                <option value="+1">United States / Canada (+1)</option>
+                <option value="+44">United Kingdom (+44)</option>
+                <option value="+971">United Arab Emirates (+971)</option>
+                <option value="+65">Singapore (+65)</option>
+                <option value="+60">Malaysia (+60)</option>
+                <option value="+61">Australia (+61)</option>
+                <option value="+64">New Zealand (+64)</option>
+                <option value="+974">Qatar (+974)</option>
+                <option value="+966">Saudi Arabia (+966)</option>
+                <option value="+968">Oman (+968)</option>
+                <option value="+973">Bahrain (+973)</option>
+                <option value="+965">Kuwait (+965)</option>
+                <option value="+49">Germany (+49)</option>
+                <option value="+33">France (+33)</option>
+                <option value="+39">Italy (+39)</option>
+                <option value="+34">Spain (+34)</option>
+                <option value="+31">Netherlands (+31)</option>
+                <option value="+41">Switzerland (+41)</option>
+                <option value="+81">Japan (+81)</option>
+                <option value="+82">South Korea (+82)</option>
+                <option value="+86">China (+86)</option>
+                <option value="+94">Sri Lanka (+94)</option>
+                <option value="+880">Bangladesh (+880)</option>
+                <option value="+977">Nepal (+977)</option>
+                <option value="+27">South Africa (+27)</option>
+              </select>
+              <input id="otp-contact" name="contact" type="email" autocomplete="email" required>
+            </span>
+          </label>
           <button id="otp-send" type="submit">Send verification code</button>
         </form>
         <form id="otp-code-form" hidden>

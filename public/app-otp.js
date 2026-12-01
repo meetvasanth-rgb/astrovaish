@@ -18,8 +18,9 @@ const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
 const otpContactForm = document.querySelector('#otp-contact-form');
 const otpCodeForm = document.querySelector('#otp-code-form');
-const otpContactLabel = document.querySelector('#otp-contact-label');
+const otpContactCaption = document.querySelector('#otp-contact-caption');
 const otpContact = document.querySelector('#otp-contact');
+const otpCountry = document.querySelector('#otp-country');
 const otpSend = document.querySelector('#otp-send');
 const otpVerify = document.querySelector('#otp-verify');
 const otpChange = document.querySelector('#otp-change');
@@ -70,12 +71,23 @@ function selectedChannel() {
 function updateContactField() {
   const channel = selectedChannel();
   const email = channel === 'email';
-  otpContactLabel.firstChild.textContent = email ? 'Email address ' : `${channel === 'whatsapp' ? 'WhatsApp' : 'Mobile'} number with country code `;
+  otpContactCaption.textContent = email ? 'Email address' : `${channel === 'whatsapp' ? 'WhatsApp' : 'Mobile'} number`;
   otpContact.type = email ? 'email' : 'tel';
   otpContact.autocomplete = email ? 'email' : 'tel';
-  otpContact.placeholder = email ? 'you@example.com' : '+919876543210';
+  otpContact.inputMode = email ? 'email' : 'numeric';
+  otpContact.placeholder = email ? 'you@example.com' : '';
+  otpContact.setAttribute('aria-label', email ? 'Email address' : 'Mobile number without country code');
+  otpCountry.hidden = email;
+  otpCountry.disabled = email;
   otpContact.value = '';
   message(otpMessage);
+}
+
+function verificationContact() {
+  if (selectedChannel() === 'email') return otpContact.value.trim();
+  const localNumber = otpContact.value.replace(/\D/g, '').replace(/^0/, '');
+  if (localNumber.length < 6 || localNumber.length > 14) throw new Error('Enter a valid mobile number.');
+  return `${otpCountry.value}${localNumber}`;
 }
 
 function openOtp(action = null) {
@@ -108,7 +120,7 @@ otpContactForm.addEventListener('submit', async event => {
   try {
     const result = await requestJson('/api/auth/otp/request', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ name:birthForm.elements.name.value, channel:selectedChannel(), contact:otpContact.value })
+      body:JSON.stringify({ name:birthForm.elements.name.value, channel:selectedChannel(), contact:verificationContact() })
     });
     challengeId = result.challengeId;
     otpSent.textContent = `Code sent by ${result.channel === 'email' ? 'email' : result.channel === 'sms' ? 'SMS' : 'WhatsApp'} to ${result.destination}.`;
@@ -143,7 +155,7 @@ otpCodeForm.addEventListener('submit', async event => {
 otpChange.addEventListener('click', () => { challengeId = null; otpCodeForm.hidden = true; otpContactForm.hidden = false; otpCodeForm.reset(); message(otpMessage); });
 otpClose.addEventListener('click', closeOtp);
 otpDialog.addEventListener('cancel', event => { event.preventDefault(); closeOtp(); });
-accountButton.addEventListener('click', () => { if (currentUser) workspace.scrollIntoView({behavior:'smooth'}); else if (birthForm.elements.name.value.trim()) openOtp(); else birthForm.elements.name.focus(); });
+accountButton.addEventListener('click', () => { if (currentUser) workspace.scrollIntoView({behavior:'smooth'}); else openOtp(); });
 logoutButton.addEventListener('click', async () => { await fetch('/api/auth/logout',{method:'POST'}); showSignedOut(); });
 
 function usePlaceSuggestion() {
