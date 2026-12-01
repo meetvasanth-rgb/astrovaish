@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { createServer, validateBirth } from './server.mjs';
+import { createServer, geocodePlace, validateBirth } from './server.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 
@@ -9,6 +9,16 @@ test('birth validation accepts complete details and rejects invalid dates', () =
   assert.deepEqual(validateBirth(birth), birth);
   assert.throws(() => validateBirth({ ...birth, day: 31, month: 2 }), /real calendar date/);
   assert.throws(() => validateBirth({ ...birth, lat: 100 }), /Check lat/);
+});
+
+test('place names are converted into coordinates before calculation', async () => {
+  const result = await geocodePlace('Ramanathapuram, Tamil Nadu, India', async url => {
+    assert.match(String(url), /city=Ramanathapuram/);
+    assert.match(String(url), /state=Tamil\+Nadu/);
+    assert.match(String(url), /country=India/);
+    return { ok: true, async json() { return [{ display_name: 'Ramanathapuram, Tamil Nadu, India', category: 'place', type: 'town', lat: '9.37158', lon: '78.83077' }]; } };
+  });
+  assert.deepEqual(result, { place: 'Ramanathapuram, Tamil Nadu, India', lat: 9.37158, lon: 78.83077 });
 });
 
 test('server serves the page and requests credentials before an upstream call', async () => {

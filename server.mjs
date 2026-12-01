@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
-import { buildKundliPdf } from './report.mjs';
+import { buildKundliPdf } from './plain-report.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -40,12 +40,42 @@ export function validateBirth(input) {
   }
   const date = new Date(Date.UTC(out.year, out.month - 1, out.day));
   if (date.getUTCFullYear() !== out.year || date.getUTCMonth() !== out.month - 1 || date.getUTCDate() !== out.day) throw new Error('Enter a real calendar date.');
+  if (input.place !== undefined) {
+    if (typeof input.place !== 'string' || input.place.trim().length < 2 || input.place.trim().length > 160) throw new Error('Enter a valid place of birth.');
+    out.place = input.place.trim();
+  }
   return out;
 }
 
 function send(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
+}
+
+export async function geocodePlace(place, fetchImpl = fetch) {
+  const query = typeof place === 'string' ? place.trim() : '';
+  if (query.length < 2 || query.length > 160) throw new Error('Enter a town, city or village for the place of birth.');
+  const parts = query.split(',').map(part => part.trim()).filter(Boolean);
+  const params = new URLSearchParams({ format: 'jsonv2', limit: '5', addressdetails: '1', 'accept-language': 'en' });
+  if (parts.length >= 2) {
+    params.set('city', parts[0]);
+    params.set('country', parts.at(-1));
+    if (parts.length >= 3) params.set('state', parts.at(-2));
+    if (parts.length >= 4) params.set('county', parts.slice(1, -2).join(', '));
+  } else {
+    params.set('q', query);
+  }
+  const response = await fetchImpl(`https://nominatim.openstreetmap.org/search?${params}`, {
+    headers: { 'User-Agent': 'Astrovaish/1.0 (https://astrovaish.com)', Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error('The location service is temporarily unavailable. Please try again.');
+  const matches = await response.json();
+  const preferredTypes = new Set(['city', 'town', 'village', 'hamlet', 'municipality', 'locality']);
+  const match = Array.isArray(matches) ? matches.find(item => item?.category === 'place' && preferredTypes.has(item?.type)) || matches[0] : null;
+  const lat = Number(match?.lat), lon = Number(match?.lon);
+  if (!match || !Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('That place could not be found. Add the district, state or country and try again.');
+  return { place: String(match.display_name || query).slice(0, 160), lat, lon };
 }
 
 function cacheKey(birth) {
@@ -67,15 +97,16 @@ async function providerCall(endpoint, birth) {
   const user = process.env.ASTROLOGY_USER_ID;
   const key = process.env.ASTROLOGY_API_KEY;
   const headers = { 'Accept-Language': 'en' };
+  const providerBirth = Object.fromEntries(['day', 'month', 'year', 'hour', 'min', 'lat', 'lon', 'tzone'].map(name => [name, birth[name]]));
   let body;
   if (token) {
     headers['x-astrologyapi-key'] = token;
     headers['Content-Type'] = 'application/json';
-    body = JSON.stringify(birth);
+    body = JSON.stringify(providerBirth);
   } else {
     headers.Authorization = `Basic ${Buffer.from(`${user}:${key}`).toString('base64')}`;
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
-    body = new URLSearchParams(Object.entries(birth).map(([k, v]) => [k, String(v)])).toString();
+    body = new URLSearchParams(Object.entries(providerBirth).map(([k, v]) => [k, String(v)])).toString();
   }
   const response = await fetch(`https://json.astrologyapi.com/v1/${endpoint}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(20000) });
   const content = await response.text();
@@ -98,7 +129,15 @@ export function createServer() {
         return;
       }
     }
-    const pathname = new URL(req.url, 'http://localhost').pathname;
+    const requestUrl = new URL(req.url, 'http://localhost');
+    const pathname = requestUrl.pathname;
+    if (req.method === 'GET' && pathname === '/api/geocode') {
+      try {
+        return send(res, 200, await geocodePlace(requestUrl.searchParams.get('place')));
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+    }
     if (req.method === 'GET' && pathname === '/api/status') {
       return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), mode: process.env.ASTROLOGY_ACCESS_TOKEN ? 'Access token' : 'User ID + API key', reportCalls: endpointNames.length });
     }
@@ -112,7 +151,7 @@ export function createServer() {
         }
         const birth = validateBirth(JSON.parse(raw));
         const cached = cachedChart(birth);
-        if (cached) return send(res, 200, { ...cached, cacheHit: true });
+        if (cached) return send(res, 200, { ...cached, birth, cacheHit: true });
         const results = {};
         for (let start = 0; start < endpointNames.length; start += 4) {
           const batch = endpointNames.slice(start, start + 4);

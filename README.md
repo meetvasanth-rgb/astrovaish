@@ -2,7 +2,7 @@
 
 A private test page to compare AstrologyAPI's Vedic chart calculations with a reference horoscope and download an original Astrovaish-branded Kundli PDF. It uses three endpoints: `astro_details`, `planets`, and `current_vdasha`.
 
-The first expanded calculation makes up to 18 billable provider requests. Identical inputs are cached in server memory for 24 hours, and PDF generation uses that cached result without calling AstrologyAPI again. The 43-page report includes birth details, Panchang, Rasi and five divisional charts, planetary positions, complete Mahadasha, current Vimshottari periods, Shadbala, Bhavabala, Sarvashtakvarga, KP planets and cusps, Yogini dasha, dosha screening, original planet guidance, a twelve-house guide and responsible-use notes.
+The first expanded calculation makes up to 18 billable provider requests. Identical inputs are cached in server memory for 24 hours, and PDF generation uses that cached result without calling AstrologyAPI again. The 86-page report begins with plain-language answers about personality, career, business, money, property, relationships, family, wellbeing and current timing. It then preserves birth details, Panchang, Rasi and five divisional charts, planetary positions, complete Mahadasha, Shadbala, Bhavabala, Sarvashtakvarga, KP planets and cusps, Yogini dasha and dosha screening in a clearly separated technical appendix.
 
 The website uses a responsive white-and-gold interface. Run `npm run sample-report` to generate the visually verified development sample under `output/pdf/`; generated reports and render previews are intentionally excluded from Git.
 

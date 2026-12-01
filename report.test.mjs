@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildKundliPdf } from './report.mjs';
+import { buildKundliPdf } from './plain-report.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 const planets = [
@@ -11,7 +11,7 @@ const planets = [
   ['Rahu', 'Cancer', 4, 'Pushya', 10.4], ['Ketu', 'Capricorn', 10, 'Shravana', 10.4]
 ].map(([name, sign, house, nakshatra, normDegree]) => ({ name, sign, house, nakshatra, normDegree }));
 
-test('Kundli PDF is generated from cached chart-shaped data', async () => {
+test('plain-language Kundli PDF is generated from cached chart-shaped data', async () => {
   const pdf = await buildKundliPdf({
     name: 'vasanthkumar', birth,
     results: {
@@ -26,5 +26,5 @@ test('Kundli PDF is generated from cached chart-shaped data', async () => {
   });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.ok(pdf.length > 10_000);
-  assert.ok((pdf.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 40);
+  assert.ok((pdf.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 70);
 });
