@@ -26,4 +26,5 @@ test('Kundli PDF is generated from cached chart-shaped data', async () => {
   });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.ok(pdf.length > 10_000);
+  assert.ok((pdf.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 40);
 });

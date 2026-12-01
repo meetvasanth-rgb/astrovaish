@@ -26,8 +26,8 @@ function degreeLabel(planet) {
 
 function addPage(doc, kicker, title, intro) {
   doc.addPage();
-  doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9).text(kicker.toUpperCase(), 46, 44, { characterSpacing: 1.5 });
-  doc.fillColor(COLORS.ink).font('Times-Bold').fontSize(27).text(title, 46, 63);
+  doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9).text(kicker.toUpperCase(), 46, 44, { characterSpacing: 1.5, width: 503, lineBreak: false });
+  doc.fillColor(COLORS.ink).font('Times-Bold').fontSize(27).text(title, 46, 63, { width: 503, lineBreak: false });
   doc.moveTo(46, 101).lineTo(549, 101).lineWidth(1).strokeColor(COLORS.gold).stroke();
   if (intro) doc.fillColor(COLORS.muted).font('Helvetica').fontSize(9.5).text(intro, 46, 116, { width: 503, lineGap: 3 });
   doc.y = intro ? 157 : 119;
@@ -85,7 +85,7 @@ function drawSouthIndianChart(doc, planets) {
   const bySign = new Map(SIGNS.map(sign => [sign, []]));
   for (const planet of planets) {
     const list = bySign.get(clean(planet.sign));
-    if (list) list.push(clean(planet.name).slice(0, 3).toUpperCase());
+    if (list) list.push(clean(planet.chartLabel ?? planet.name).slice(0, 18).toUpperCase());
   }
   for (let i = 0; i < SIGNS.length; i += 1) {
     const [cx, cy] = CHART_CELLS[i];
@@ -117,6 +117,95 @@ function interpretation(doc, title, text) {
   doc.y = y + height + 12;
 }
 
+function dataOf(results, key) {
+  return results[key]?.ok ? results[key].data : null;
+}
+
+function valueOf(object, keys, fallback = '-') {
+  for (const key of keys) {
+    if (object?.[key] !== undefined && object?.[key] !== null && object?.[key] !== '') return object[key];
+  }
+  return fallback;
+}
+
+function tablePage(doc, kicker, title, intro, headers, rows, widths) {
+  addPage(doc, kicker, title, intro);
+  const x = 46;
+  const totalWidth = 503;
+  const resolved = widths || headers.map(() => totalWidth / headers.length);
+  let y = doc.y;
+  doc.rect(x, y, totalWidth, 28).fill(COLORS.ink);
+  let cursor = x;
+  headers.forEach((header, index) => {
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7).text(clean(header).toUpperCase(), cursor + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
+    cursor += resolved[index];
+  });
+  y += 28;
+  const visibleRows = rows.length ? rows.slice(0, 16) : [['No calculation data returned for this section.']];
+  visibleRows.forEach((row, rowIndex) => {
+    const values = Array.isArray(row) ? row : [row];
+    doc.rect(x, y, totalWidth, 31).fill(rowIndex % 2 ? COLORS.paper : '#f5f7f6');
+    let cellX = x;
+    headers.forEach((_, index) => {
+      doc.fillColor(COLORS.ink).font(index === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8).text(clean(values[index]), cellX + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
+      cellX += resolved[index];
+    });
+    doc.moveTo(x, y + 31).lineTo(x + totalWidth, y + 31).strokeColor(COLORS.line).stroke();
+    y += 31;
+  });
+  doc.y = y + 10;
+}
+
+function chartPlanets(data) {
+  if (!Array.isArray(data)) return [];
+  const output = [];
+  data.forEach((entry, index) => {
+    const rawSign = valueOf(entry, ['sign_name', 'signName', 'rashi', 'sign'], index + 1);
+    const number = Number(rawSign);
+    const sign = Number.isFinite(number) ? SIGNS[(Math.max(1, number) - 1) % 12] : clean(rawSign);
+    const label = valueOf(entry, ['planet_small', 'planet', 'planets', 'planet_names', 'name'], '-');
+    const chartLabel = Array.isArray(label) ? label.join(' ') : clean(label);
+    if (chartLabel !== '-') output.push({ name: chartLabel, chartLabel, sign });
+  });
+  return output;
+}
+
+function objectSummary(value) {
+  if (!value) return 'No data returned.';
+  if (typeof value === 'string') return clean(value);
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  const entries = Object.entries(value).filter(([, item]) => ['string', 'number', 'boolean'].includes(typeof item)).slice(0, 8);
+  return entries.length ? entries.map(([key, item]) => `${key.replaceAll('_', ' ')}: ${clean(item)}`).join(' | ') : 'Detailed calculation returned; see the raw response in the web interface.';
+}
+
+const PLANET_GUIDANCE = {
+  Ascendant: ['Identity and approach', 'The ascendant describes the visible style of meeting life and establishes the house sequence.', 'Read its sign together with the condition of its ruling planet.'],
+  Sun: ['Purpose and vitality', 'The Sun describes identity, confidence, authority and the wish to contribute.', 'Its house shows where clarity and responsible leadership are developed.'],
+  Moon: ['Mind and emotional rhythm', 'The Moon reflects habits, responsiveness, memory and the way security is cultivated.', 'Its nakshatra and dasha sequence add timing and nuance.'],
+  Mars: ['Drive and decisive action', 'Mars describes courage, assertion, competition and the handling of friction.', 'Constructive expression requires direction rather than impulsiveness.'],
+  Mercury: ['Learning and communication', 'Mercury describes analysis, speech, trade, adaptability and practical intelligence.', 'Its sign and house show the preferred style and field of problem-solving.'],
+  Jupiter: ['Growth and judgment', 'Jupiter describes meaning, counsel, ethics, expansion and the ability to see a wider pattern.', 'Strength and house rulership determine where opportunity is best supported.'],
+  Venus: ['Values and relationship', 'Venus describes attraction, harmony, aesthetics, agreement and the use of resources.', 'Its condition helps frame relationship style without guaranteeing outcomes.'],
+  Saturn: ['Structure and maturity', 'Saturn describes duty, endurance, boundaries, delay and the rewards of sustained effort.', 'Its placement often develops through patience and repeated practice.'],
+  Rahu: ['Amplification and appetite', 'Rahu highlights experimentation, ambition and unfamiliar territory that can become absorbing.', 'Balance comes from testing desire against long-term values.'],
+  Ketu: ['Release and refinement', 'Ketu highlights detachment, inherited skill and areas that may feel complete yet require integration.', 'Its axis with Rahu is read as one developmental pattern.']
+};
+
+const HOUSE_GUIDANCE = [
+  ['Self and direction', 'Identity, physical presence, initiative and the overall orientation of the chart.'],
+  ['Resources and speech', 'Family resources, accumulated wealth, food, values and the use of voice.'],
+  ['Effort and communication', 'Skills, courage, writing, short journeys, siblings and self-directed effort.'],
+  ['Home and inner foundation', 'Home, property, mother figures, education and emotional rootedness.'],
+  ['Creativity and discernment', 'Study, children, creativity, intelligence, romance and meaningful expression.'],
+  ['Work and problem-solving', 'Daily service, health routines, competition, obstacles and practical improvement.'],
+  ['Partnership and exchange', 'Marriage, business alliances, contracts, negotiation and one-to-one relationships.'],
+  ['Change and shared matters', 'Transformation, longevity, research, vulnerability, inheritance and shared resources.'],
+  ['Meaning and higher learning', 'Belief, teachers, ethics, long journeys, philosophy and accumulated merit.'],
+  ['Career and responsibility', 'Public role, vocation, authority, achievement and visible contribution.'],
+  ['Networks and gains', 'Friends, communities, ambitions, income from work and long-range objectives.'],
+  ['Rest and release', 'Solitude, sleep, expenses, foreign settings, contemplation and completion.']
+];
+
 export async function buildKundliPdf({ name = 'Astrovaish Client', birth, results }) {
   const detail = results.astro_details?.data || {};
   const planets = Array.isArray(results.planets?.data) ? results.planets.data : [];
@@ -140,6 +229,13 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
   doc.fillColor('#aebcbd').fontSize(9).text(`Latitude ${birth.lat}  |  Longitude ${birth.lon}`, 46, 438);
   doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9).text('SIDEREAL  /  VEDIC  /  EXPERIMENTAL REPORT', 46, 726, { characterSpacing: 1.3 });
   doc.fillColor('#8ea0a2').font('Helvetica').fontSize(8).text('Calculated with AstrologyAPI. Interpretive text is educational and should not replace professional, medical, legal or financial advice.', 46, 754, { width: 430, lineGap: 3 });
+
+  addPage(doc, 'Report guide', 'Contents and calculation map', 'This expanded edition separates calculation tables from interpretive guidance so every conclusion can be traced back to a chart factor.');
+  infoGrid(doc, [
+    ['01', 'Birth foundation'], ['02', 'Panchang'], ['03', 'Rasi and divisional charts'], ['04', 'Planetary positions'],
+    ['05', 'Strength and Ashtakavarga'], ['06', 'KP planets and cusps'], ['07', 'Vimshottari and Yogini dashas'], ['08', 'Dosha checks'],
+    ['09', 'Planet guidance'], ['10', 'Twelve-house guide'], ['11', 'Calculation notes'], ['Cache', '24 hours in server memory']
+  ]);
 
   addPage(doc, '01 / Foundation', 'Birth details and chart signature', 'The calculation inputs and headline placements used throughout this report. Small changes to time, timezone or coordinates can change sensitive chart factors.');
   infoGrid(doc, [
@@ -171,9 +267,87 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
   interpretation(doc, 'Major period', 'The Mahadasha is the broad background cycle. Its results are judged through the ruling planet, its house ownership, placement, dignity, aspects and supporting divisional charts.');
   interpretation(doc, 'Nested periods', 'Antardasha and Pratyantardasha narrow the timing. A useful interpretation considers all active rulers together rather than treating any single label as a guaranteed event.');
 
-  addPage(doc, '05 / Reference', 'Calculation notes', 'What this first Astrovaish report includes, how it controls API usage and where to extend the analysis.');
+  const panchang = dataOf(results, 'basic_panchang') || {};
+  addPage(doc, '05 / Panchang', 'Panchang and birth-day qualities', 'The Panchang describes the lunar day, constellation and supporting calendar factors at birth. Field names are preserved from the provider response where available.');
+  infoGrid(doc, [
+    ['Tithi', valueOf(panchang, ['tithi', 'tithi_name'], valueOf(detail, ['Tithi']))],
+    ['Nakshatra', valueOf(panchang, ['nakshatra', 'nakshatra_name'], valueOf(detail, ['Naksahtra']))],
+    ['Yoga', valueOf(panchang, ['yog', 'yoga', 'yoga_name'], valueOf(detail, ['Yog']))],
+    ['Karana', valueOf(panchang, ['karan', 'karana', 'karana_name'], valueOf(detail, ['Karan']))],
+    ['Sunrise', valueOf(panchang, ['sunrise'])], ['Sunset', valueOf(panchang, ['sunset'])],
+    ['Vaar', valueOf(panchang, ['day', 'day_name', 'vaar'])], ['Paksha', valueOf(panchang, ['paksha'])],
+    ['Moon sign', valueOf(detail, ['sign'])], ['Sign lord', valueOf(detail, ['SignLord', 'sign_lord'])],
+    ['Ascendant', valueOf(detail, ['ascendant'])], ['Ascendant lord', valueOf(detail, ['AscendantLord', 'ascendant_lord'])]
+  ]);
+  doc.moveDown(0.5);
+  interpretation(doc, 'Using Panchang responsibly', 'Panchang factors refine the atmosphere of the birth moment. They are interpreted alongside the complete chart rather than used as isolated labels.');
+
+  const chartSpecs = [
+    ['D9', 'Navamsa', 'Marriage, dharma and the maturation of planetary promise'],
+    ['D2', 'Hora', 'Resources, wealth patterns and material stewardship'],
+    ['D7', 'Saptamsa', 'Children, continuity and creative responsibility'],
+    ['D10', 'Dasamsa', 'Career, contribution and professional development'],
+    ['D12', 'Dwadasamsa', 'Parents, ancestry and inherited patterns']
+  ];
+  chartSpecs.forEach(([id, title, intro], index) => {
+    addPage(doc, `06.${index + 1} / Divisional chart`, `${title} (${id})`, intro);
+    const chartData = chartPlanets(dataOf(results, `horo_chart/${id}`));
+    drawSouthIndianChart(doc, chartData);
+    doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text(chartData.length ? 'Calculated divisional placements returned by AstrologyAPI.' : 'This chart was not returned. The report remains usable with the sections that succeeded.', 83, doc.y, { width: 428, align: 'center' });
+  });
+
+  const majorDasha = dataOf(results, 'major_vdasha');
+  tablePage(doc, '07 / Vimshottari', 'Complete Mahadasha sequence', 'The nine major planetary periods provide the long-range timing backbone of Vimshottari dasha.', ['Planet', 'Start', 'End'], Array.isArray(majorDasha) ? majorDasha.map(item => [item.planet, item.start, item.end]) : [], [120, 190, 193]);
+
+  const shadbala = dataOf(results, 'shadbala');
+  tablePage(doc, '08.1 / Strength', 'Shadbala - planetary strength', 'Six-fold strength measures the capacity of the seven classical planets. It is a weighting tool, not a good-or-bad score.', ['Planet', 'Rupas', '% minimum', 'Strong'], Array.isArray(shadbala) ? shadbala.map(item => [item.name ?? item.id, Number(item.total_shadbala_rupa ?? 0).toFixed(2), Number(item.strength_percent_of_minimum ?? 0).toFixed(1), item.is_strong ? 'Yes' : 'No']) : [], [150, 110, 130, 113]);
+
+  const bhavabala = dataOf(results, 'bhavabala');
+  const bhavaRows = Array.isArray(bhavabala?.houses) ? bhavabala.houses.map(item => [item.id, item.name ?? `House ${item.id}`, item.bhava_sign, Number(item.total_bhavabala_rupa ?? 0).toFixed(2), Number(item.strength_percent_of_baseline ?? 0).toFixed(1)]) : [];
+  tablePage(doc, '08.2 / Strength', 'Bhavabala - house strength', `Strongest house: ${clean(bhavabala?.summary?.strongest_house_id)}. Weakest house: ${clean(bhavabala?.summary?.weakest_house_id)}.`, ['#', 'House', 'Sign', 'Rupas', '% base'], bhavaRows, [45, 130, 105, 105, 118]);
+
+  const sarva = dataOf(results, 'sarvashtak');
+  let sarvaRows = [];
+  if (Array.isArray(sarva)) sarvaRows = sarva.map((item, index) => [item.sign_name ?? item.sign ?? SIGNS[index], item.total ?? item.ashtak_points?.total ?? objectSummary(item.ashtak_points)]);
+  else if (sarva?.ashtak_points && typeof sarva.ashtak_points === 'object') sarvaRows = Object.entries(sarva.ashtak_points).map(([sign, points]) => [sign, points?.total ?? objectSummary(points)]);
+  tablePage(doc, '09 / Ashtakavarga', 'Sarvashtakvarga', 'Combined bindu totals help compare the relative support available across the twelve signs.', ['Sign', 'Total bindus'], sarvaRows, [250, 253]);
+
+  const kpPlanets = dataOf(results, 'kp_planets');
+  tablePage(doc, '10.1 / KP', 'Krishnamurti Paddhati planets', 'KP adds star lords and sub-lords to the planetary positions for fine-grained event analysis.', ['Planet', 'Sign', 'Star lord', 'Sub lord'], Array.isArray(kpPlanets) ? kpPlanets.map(item => [item.name ?? item.planet, item.sign, item.star_lord, item.sub_lord]) : [], [110, 120, 136, 137]);
+  const kpCusps = dataOf(results, 'kp_house_cusps');
+  tablePage(doc, '10.2 / KP', 'KP house cusps', 'House cusps provide the sign, nakshatra lord and sub-lord for each area of life.', ['Cusp', 'Sign', 'Star lord', 'Sub lord'], Array.isArray(kpCusps) ? kpCusps.map(item => [item.house_id ?? item.cusp ?? item.house, item.sign, item.star_lord, item.sub_lord]) : [], [90, 130, 142, 141]);
+
+  const yogini = dataOf(results, 'major_yogini_dasha');
+  tablePage(doc, '11 / Yogini dasha', 'Major Yogini dasha', 'Yogini dasha is a complementary eight-part timing system used alongside the natal chart and Vimshottari sequence.', ['Yogini', 'Start', 'End'], Array.isArray(yogini) ? yogini.map(item => [item.dasha_name ?? item.name ?? item.planet, item.start ?? item.start_date, item.end ?? item.end_date]) : [], [140, 180, 183]);
+
+  const manglik = dataOf(results, 'simple_manglik');
+  const kaalSarp = dataOf(results, 'kalsarpa_details');
+  addPage(doc, '12 / Dosha checks', 'Dosha screening', 'These provider calculations are screening signals. A complete judgment considers exceptions, cancellation conditions, divisional charts and the broader horoscope.');
+  interpretation(doc, 'Manglik calculation', objectSummary(manglik));
+  interpretation(doc, 'Kaal Sarp calculation', objectSummary(kaalSarp));
+  interpretation(doc, 'Interpretation boundary', 'A dosha label is not a diagnosis or a guaranteed event. It should be reviewed with the full chart, strength measures and timing periods before any remedy is considered.');
+
+  const planetLookup = new Map(planets.map(planet => [clean(planet.name), planet]));
+  Object.entries(PLANET_GUIDANCE).forEach(([nameKey, guidance], index) => {
+    const planet = planetLookup.get(nameKey) || {};
+    addPage(doc, `13.${index + 1} / Planet guidance`, `${nameKey} in ${clean(planet.sign)}`, `${clean(planet.nakshatra)} nakshatra · House ${clean(planet.house)} · ${degreeLabel(planet)}`);
+    interpretation(doc, guidance[0], guidance[1]);
+    interpretation(doc, 'Placement focus', `${nameKey} is calculated in ${clean(planet.sign)} and House ${clean(planet.house)}. This combines the planet's natural themes with the sign's style and the house's field of experience.`);
+    interpretation(doc, 'Reflective guidance', guidance[2]);
+  });
+
+  HOUSE_GUIDANCE.forEach(([title, description], index) => {
+    const occupants = planets.filter(planet => Number(planet.house) === index + 1).map(planet => clean(planet.name));
+    const bhava = Array.isArray(bhavabala?.houses) ? bhavabala.houses.find(item => Number(item.id) === index + 1) : null;
+    addPage(doc, `14.${index + 1} / House guide`, `House ${index + 1} - ${title}`, description);
+    interpretation(doc, 'Chart occupants', occupants.length ? `${occupants.join(', ')} ${occupants.length === 1 ? 'is' : 'are'} placed in this house in the Rasi chart.` : 'No planet is placed directly in this house. The house remains active through its sign, lord, aspects and timing periods.');
+    interpretation(doc, 'Strength context', bhava ? `Bhavabala: ${Number(bhava.total_bhavabala_rupa ?? 0).toFixed(2)} rupas and ${Number(bhava.strength_percent_of_baseline ?? 0).toFixed(1)}% of baseline.` : 'Bhavabala was not returned for this house, so no numerical strength claim is made.');
+    interpretation(doc, 'How to use this page', 'Read this house together with its ruling planet, relevant divisional chart and the active dasha. Avoid treating a single placement as a fixed prediction.');
+  });
+
+  addPage(doc, '15 / Reference', 'Calculation notes', 'What this expanded Astrovaish report includes, how it controls API usage and where to extend the analysis.');
   section(doc, 'Included in this edition');
-  const bullets = ['Validated birth inputs and headline chart factors', 'South Indian Rasi sign map', 'Planetary sign, house, degree, nakshatra and motion table', 'Current Mahadasha, Antardasha and Pratyantardasha', 'Original Astrovaish explanatory text and calculation disclaimer'];
+  const bullets = ['Validated birth inputs, Panchang and headline chart factors', 'Rasi plus D2, D7, D9, D10 and D12 divisional charts', 'Planetary positions, Shadbala, Bhavabala and Sarvashtakvarga', 'KP planets and cusps, Vimshottari and Yogini dashas', 'Manglik and Kaal Sarp screening', 'Original Astrovaish planet and twelve-house guidance'];
   bullets.forEach(item => {
     doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(11).text('•', 52, doc.y);
     doc.fillColor(COLORS.ink).font('Helvetica').fontSize(10).text(item, 70, doc.y - 12, { width: 460 });

@@ -6,7 +6,12 @@ import { timingSafeEqual } from 'node:crypto';
 import { buildKundliPdf } from './report.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const endpointNames = ['astro_details', 'planets', 'current_vdasha'];
+const endpointNames = [
+  'astro_details', 'planets', 'basic_panchang',
+  'horo_chart/D9', 'horo_chart/D2', 'horo_chart/D7', 'horo_chart/D10', 'horo_chart/D12',
+  'current_vdasha', 'major_vdasha', 'shadbala', 'bhavabala', 'sarvashtak',
+  'kp_planets', 'kp_house_cusps', 'major_yogini_dasha', 'simple_manglik', 'kalsarpa_details'
+];
 const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const chartCache = new Map();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -95,7 +100,7 @@ export function createServer() {
     }
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (req.method === 'GET' && pathname === '/api/status') {
-      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), mode: process.env.ASTROLOGY_ACCESS_TOKEN ? 'Access token' : 'User ID + API key' });
+      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), mode: process.env.ASTROLOGY_ACCESS_TOKEN ? 'Access token' : 'User ID + API key', reportCalls: endpointNames.length });
     }
     if (req.method === 'POST' && pathname === '/api/chart') {
       if (!process.env.ASTROLOGY_ACCESS_TOKEN && !(process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)) return send(res, 503, { error: 'Add AstrologyAPI credentials to .env, then restart the server.' });
@@ -109,9 +114,12 @@ export function createServer() {
         const cached = cachedChart(birth);
         if (cached) return send(res, 200, { ...cached, cacheHit: true });
         const results = {};
-        for (const endpoint of endpointNames) {
-          try { results[endpoint] = await providerCall(endpoint, birth); }
-          catch { results[endpoint] = { ok: false, error: 'Could not reach AstrologyAPI. Check the connection and try again.' }; }
+        for (let start = 0; start < endpointNames.length; start += 4) {
+          const batch = endpointNames.slice(start, start + 4);
+          await Promise.all(batch.map(async endpoint => {
+            try { results[endpoint] = await providerCall(endpoint, birth); }
+            catch { results[endpoint] = { ok: false, error: 'Could not reach AstrologyAPI. Check the connection and try again.' }; }
+          }));
         }
         const value = { birth, results };
         chartCache.set(cacheKey(birth), { createdAt: Date.now(), value });

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "sample-report": "node scripts/generate-sample-report.mjs"
   },
   "engines": {
     "node": ">=18"
