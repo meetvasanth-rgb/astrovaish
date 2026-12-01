@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { buildKundliPdf } from './plain-report.mjs';
+import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
+import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, registerUser, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -15,7 +17,10 @@ const endpointNames = [
 const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const chartCache = new Map();
 const premiumReportCache = new Map();
+const forecastCache = new Map();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
+const FORECAST_TTL = 6 * 60 * 60 * 1000;
+const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 
 async function loadEnv() {
   try {
@@ -48,9 +53,18 @@ export function validateBirth(input) {
   return out;
 }
 
-function send(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+function send(res, status, data, extraHeaders = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders });
   res.end(JSON.stringify(data));
+}
+
+async function readJson(req, limit = 16_384) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > limit) throw new Error('Request is too large.');
+  }
+  return JSON.parse(raw || '{}');
 }
 
 export async function geocodePlace(place, fetchImpl = fetch) {
@@ -157,7 +171,7 @@ function cachedChart(birth) {
   return entry.value;
 }
 
-async function providerCall(endpoint, birth) {
+export async function providerCall(endpoint, birth, fetchImpl = fetch) {
   const token = process.env.ASTROLOGY_ACCESS_TOKEN;
   const user = process.env.ASTROLOGY_USER_ID;
   const key = process.env.ASTROLOGY_API_KEY;
@@ -173,7 +187,7 @@ async function providerCall(endpoint, birth) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     body = new URLSearchParams(Object.entries(providerBirth).map(([k, v]) => [k, String(v)])).toString();
   }
-  const response = await fetch(`https://json.astrologyapi.com/v1/${endpoint}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(20000) });
+  const response = await fetchImpl(`https://json.astrologyapi.com/v1/${endpoint}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(20000) });
   const content = await response.text();
   let data;
   try { data = JSON.parse(content); } catch { data = { message: 'The provider returned a non-JSON response.' }; }
@@ -181,11 +195,34 @@ async function providerCall(endpoint, birth) {
   return { ok: true, data };
 }
 
+export async function forecastProviderCall(endpoint, payload = {}, fetchImpl = fetch, env = process.env) {
+  const headers = { 'Accept-Language': 'en' };
+  let body;
+  if (env.ASTROLOGY_ACCESS_TOKEN) {
+    headers['x-astrologyapi-key'] = env.ASTROLOGY_ACCESS_TOKEN;
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(payload);
+  } else if (env.ASTROLOGY_USER_ID && env.ASTROLOGY_API_KEY) {
+    headers.Authorization = `Basic ${Buffer.from(`${env.ASTROLOGY_USER_ID}:${env.ASTROLOGY_API_KEY}`).toString('base64')}`;
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    body = new URLSearchParams(Object.entries(payload).map(([key, value]) => [key, String(value)])).toString();
+  } else throw new Error('AstrologyAPI credentials are not configured.');
+  const response = await fetchImpl(`https://json.astrologyapi.com/v1/${endpoint}`, { method:'POST', headers, body, signal:AbortSignal.timeout(20000) });
+  const content = await response.text();
+  let data; try { data = JSON.parse(content); } catch { data = {}; }
+  if (!response.ok) throw new Error(String(data?.message || data?.error || 'The forecast provider rejected this request.').slice(0,300));
+  return data;
+}
+
+function safeFilename(name) {
+  return (typeof name === 'string' ? name : '').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase() || 'client';
+}
+
 export function createServer() {
   return http.createServer(async (req, res) => {
     const previewUser = process.env.PREVIEW_USER;
     const previewPassword = process.env.PREVIEW_PASSWORD;
-    if (previewUser && previewPassword) {
+    if (process.env.ENABLE_PREVIEW_AUTH === 'true' && previewUser && previewPassword) {
       const expected = Buffer.from(`Basic ${Buffer.from(`${previewUser}:${previewPassword}`).toString('base64')}`);
       const supplied = Buffer.from(req.headers?.authorization || '');
       if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
@@ -196,6 +233,31 @@ export function createServer() {
     }
     const requestUrl = new URL(req.url, 'http://localhost');
     const pathname = requestUrl.pathname;
+    if (req.method === 'POST' && pathname === '/api/auth/register') {
+      try {
+        const user = await registerUser(await readJson(req));
+        const session = await createSession(user.id);
+        return send(res, 201, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, Boolean(process.env.RAILWAY_ENVIRONMENT)) });
+      } catch (error) { return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid registration request.' : error.message }); }
+    }
+    if (req.method === 'POST' && pathname === '/api/auth/login') {
+      try {
+        const user = await verifyUser(await readJson(req));
+        const session = await createSession(user.id);
+        return send(res, 200, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, Boolean(process.env.RAILWAY_ENVIRONMENT)) });
+      } catch (error) { return send(res, 401, { error: error instanceof SyntaxError ? 'Invalid login request.' : error.message }); }
+    }
+    if (req.method === 'POST' && pathname === '/api/auth/logout') {
+      await deleteSession(req);
+      return send(res, 200, { ok:true }, { 'Set-Cookie': clearSessionCookie(Boolean(process.env.RAILWAY_ENVIRONMENT)) });
+    }
+    if (req.method === 'GET' && pathname === '/api/auth/me') {
+      const user = await userFromRequest(req);
+      return send(res, user ? 200 : 401, user ? { user } : { error:'Sign in to continue.' });
+    }
+    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const currentUser = protectedApi ? await userFromRequest(req) : null;
+    if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
     if (req.method === 'GET' && pathname === '/api/places') {
       try {
         return send(res, 200, { places: await searchPlaces(requestUrl.searchParams.get('query')) });
@@ -211,16 +273,12 @@ export function createServer() {
       }
     }
     if (req.method === 'GET' && pathname === '/api/status') {
-      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), mode: process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY ? 'User ID + API key' : 'Access token', reportCalls: 1, reportType: '150-page Premium Kundli' });
+      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), accounts: usingPersistentAccounts(), reportType: '150-page Premium Kundli' });
     }
     if (req.method === 'POST' && pathname === '/api/premium-report') {
       try {
-        let raw = '';
-        for await (const chunk of req) {
-          raw += chunk;
-          if (raw.length > 16_384) return send(res, 413, { error: 'Request is too large.' });
-        }
-        const payload = JSON.parse(raw);
+        await consumeUsage(currentUser.id,'Premium Kundli',2);
+        const payload = await readJson(req);
         const report = await createPremiumReport(payload);
         const id = randomUUID();
         const safeName = report.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
@@ -229,6 +287,40 @@ export function createServer() {
       } catch (error) {
         return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid report request.' : error.message });
       }
+    }
+    if (req.method === 'POST' && pathname === '/api/rahu-ketu-report') {
+      try {
+        await consumeUsage(currentUser.id,'Rahu–Ketu report',3);
+        const payload = await readJson(req);
+        const birth = validateBirth(payload.birth);
+        const now = new Date();
+        const transitBirth = { ...birth, day:now.getUTCDate(), month:now.getUTCMonth()+1, year:now.getUTCFullYear(), hour:12, min:0 };
+        const [natal, transit] = await Promise.all([providerCall('planets',birth),providerCall('planets',transitBirth)]);
+        if (!natal.ok) throw new Error(natal.error); if (!transit.ok) throw new Error(transit.error);
+        const analysis = analyseRahuKetu({ natalPlanets:natal.data, transitPlanets:transit.data, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
+        const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0,80) : 'Astrovaish Client';
+        const pdf = await buildRahuKetuPdf({name,birth,analysis});
+        res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-rahu-ketu-report.pdf"`,'Cache-Control':'no-store'}); res.end(pdf); return;
+      } catch (error) { return send(res,400,{error:error instanceof SyntaxError?'Invalid Rahu–Ketu request.':error.message}); }
+    }
+    if (req.method === 'POST' && pathname === '/api/forecast') {
+      try {
+        await consumeUsage(currentUser.id,'horoscope',20);
+        const payload = await readJson(req);
+        const type = String(payload.type||'').toLowerCase();
+        if (type === 'vedic') {
+          const birth = validateBirth(payload.birth);
+          const key = `vedic|${cacheKey(birth)}|${new Date().toISOString().slice(0,10)}`;
+          const cached = forecastCache.get(key); if (cached && Date.now()-cached.createdAt<FORECAST_TTL) return send(res,200,{type,data:cached.data,cacheHit:true});
+          const data = await forecastProviderCall('daily_nakshatra_prediction',birth); forecastCache.set(key,{createdAt:Date.now(),data}); return send(res,200,{type,data,cacheHit:false});
+        }
+        const sign = String(payload.sign||'').toLowerCase();
+        if (!SIGNS.includes(sign) || !['daily','weekly','monthly'].includes(type)) throw new Error('Choose a valid sign and forecast period.');
+        const endpoints = {daily:`sun_sign_prediction/daily/${sign}`,weekly:`horoscope_prediction/weekly/${sign}`,monthly:`horoscope_prediction/monthly/${sign}`};
+        const key = `${type}|${sign}|${new Date().toISOString().slice(0,10)}`;
+        const cached = forecastCache.get(key); if (cached && Date.now()-cached.createdAt<FORECAST_TTL) return send(res,200,{type,sign,data:cached.data,cacheHit:true});
+        const data = await forecastProviderCall(endpoints[type],{timezone:5.5}); forecastCache.set(key,{createdAt:Date.now(),data}); return send(res,200,{type,sign,data,cacheHit:false});
+      } catch (error) { return send(res,400,{error:error instanceof SyntaxError?'Invalid forecast request.':error.message}); }
     }
     const premiumDownload = pathname.match(/^\/api\/premium-report\/([0-9a-f-]+)$/i);
     if (req.method === 'GET' && premiumDownload) {
@@ -327,9 +419,10 @@ export function createServer() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await loadEnv();
+  await initialiseAccounts();
   const port = Number(process.env.PORT) || 3000;
-  if (process.env.RAILWAY_ENVIRONMENT && !(process.env.PREVIEW_USER && process.env.PREVIEW_PASSWORD)) {
-    throw new Error('Set PREVIEW_USER and PREVIEW_PASSWORD before exposing this test page on Railway.');
+  if (process.env.RAILWAY_ENVIRONMENT && !process.env.DATABASE_URL) {
+    throw new Error('Connect a PostgreSQL database before enabling Astrovaish customer accounts.');
   }
   const host = process.env.RAILWAY_ENVIRONMENT ? '0.0.0.0' : '127.0.0.1';
   createServer().listen(port, host, () => console.log(`AstroVaish test page listening on ${host}:${port}`));

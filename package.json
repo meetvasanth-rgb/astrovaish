@@ -5,12 +5,14 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
-    "sample-report": "node scripts/generate-sample-report.mjs"
+    "sample-report": "node scripts/generate-sample-report.mjs",
+    "sample-rahu": "node scripts/generate-rahu-sample.mjs"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "pdfkit": "^0.17.2"
+    "pdfkit": "^0.17.2",
+    "pg": "^8.23.1"
   }
 }

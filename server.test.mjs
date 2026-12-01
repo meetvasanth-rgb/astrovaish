@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { createPremiumReport, createServer, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
+import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
+import { consumeUsage, createSession, registerUser, userFromRequest, verifyUser } from './auth.mjs';
+import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 
@@ -62,7 +64,7 @@ test('server serves the page and requests credentials before an upstream call', 
   try {
     const page = await request('GET', '/');
     assert.equal(page.status, 200);
-    assert.match(page.body, /AstroVaish/);
+    assert.match(page.body, /ASTROVAISH/);
     const status = JSON.parse((await request('GET', '/api/status')).body);
     assert.equal(status.configured, false);
     const response = await request('POST', '/api/chart');
@@ -78,6 +80,7 @@ test('server serves the page and requests credentials before an upstream call', 
 test('preview login protects the webpage and API routes', async () => {
   process.env.PREVIEW_USER = 'reviewer';
   process.env.PREVIEW_PASSWORD = 'test-secret';
+  process.env.ENABLE_PREVIEW_AUTH = 'true';
   const server = createServer();
   const request = (url, authorization) => new Promise(resolve => {
     const response = {
@@ -94,7 +97,41 @@ test('preview login protects the webpage and API routes', async () => {
   } finally {
     delete process.env.PREVIEW_USER;
     delete process.env.PREVIEW_PASSWORD;
+    delete process.env.ENABLE_PREVIEW_AUTH;
   }
+});
+
+test('customer accounts create secure sessions and protect passwords', async () => {
+  const email = `person-${Date.now()}@example.com`;
+  const user = await registerUser({ name: 'Test Person', email, password: 'a-strong-password' });
+  assert.deepEqual(await verifyUser({ email, password: 'a-strong-password' }), user);
+  await assert.rejects(() => verifyUser({ email, password: 'wrong-password' }), /incorrect/);
+  const session = await createSession(user.id);
+  const found = await userFromRequest({ headers: { cookie: `astrovaish_session=${session.token}` } });
+  assert.equal(found.email, email);
+  assert.equal(await consumeUsage(user.id,'test feature',1),1);
+  await assert.rejects(() => consumeUsage(user.id,'test feature',1),/limit/);
+});
+
+test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () => {
+  const analysis = analyseRahuKetu({
+    natalPlanets: [{ name:'Ascendant', sign:'Aries' }, { name:'Moon', sign:'Virgo', nakshatra:'Hasta' }],
+    transitPlanets: [{ name:'Rahu', sign:'Capricorn', nakshatra:'Dhanishta' }, { name:'Ketu', sign:'Cancer', nakshatra:'Ashlesha' }],
+    asOf:'5 December 2026'
+  });
+  assert.equal(analysis.rahu.house, 10);
+  assert.equal(analysis.ketu.house, 4);
+  const pdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis });
+  assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
+});
+
+test('horoscope calls use the existing access token and requested endpoint', async () => {
+  const result = await forecastProviderCall('sun_sign_prediction/daily/virgo',{timezone:5.5},async (url,options)=>{
+    assert.match(url,/sun_sign_prediction\/daily\/virgo$/);
+    assert.equal(options.headers['x-astrologyapi-key'],'token');
+    return {ok:true,async text(){return JSON.stringify({prediction:{health:'Keep routines steady.'}});}};
+  },{ASTROLOGY_ACCESS_TOKEN:'token'});
+  assert.equal(result.prediction.health,'Keep routines steady.');
 });
 
 test('report download works from the browser-held chart after a server restart', async () => {

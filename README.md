@@ -1,22 +1,35 @@
-# AstroVaish · API Lab
+# Astrovaish
 
-A private test page to compare AstrologyAPI's Vedic chart calculations with a reference horoscope and download an original Astrovaish-branded Kundli PDF. It uses three endpoints: `astro_details`, `planets`, and `current_vdasha`.
+Astrovaish is a white-and-gold Vedic astrology web application with private customer accounts and four services:
 
-Astrovaish uses AstrologyAPI's white-label Premium Kundli endpoint to generate a comprehensive 150-page report in one paid provider call. The completed PDF includes detailed birth charts, planetary analysis, Dashas, Yogas and personalised guidance for career, marriage, finance, health and relationships. The returned report link is cached in server memory for 24 hours, and downloading the completed PDF makes no additional paid provider call.
+- AstrologyAPI Premium Kundli PDF generation
+- An original Astrovaish Rahu–Ketu transit PDF based on natal and current sidereal positions
+- Daily, weekly and monthly sun-sign horoscopes
+- Personalised Vedic daily Nakshatra forecasts
 
-The website uses a responsive white-and-gold interface. Run `npm run sample-report` to generate the visually verified development sample under `output/pdf/`; generated reports and render previews are intentionally excluded from Git.
+## Local setup
 
-## Run
-
-1. Install Node.js 18 or newer.
+1. Install Node.js 18 or newer and run `npm install`.
 2. Copy `.env.example` to `.env`.
-3. From the AstrologyAPI dashboard, add either an access token (`ASTROLOGY_ACCESS_TOKEN`) or a subscription User ID and API key (`ASTROLOGY_USER_ID` and `ASTROLOGY_API_KEY`). The access token takes precedence when both are supplied.
-4. Run `npm start`, then open http://localhost:3000.
+3. Add an AstrologyAPI access token or the subscription User ID and API key.
+4. Run `npm start` and open `http://127.0.0.1:3000`.
 
-## Railway preview
+Without `DATABASE_URL`, local development uses an in-memory account store. Production requires PostgreSQL so customer accounts and sessions survive deployments.
 
-Create a **private** GitHub repository named `astrovaish` and push these project files, excluding `.env` and ZIP archives. In Railway, create a new project from that repository. Deploy it as a Node service with start command `npm start`. Railway supplies `PORT`; the server binds to `0.0.0.0` there. Add `ASTROLOGY_ACCESS_TOKEN` (or the User ID/key pair), `PREVIEW_USER`, and a strong `PREVIEW_PASSWORD` to the service Variables. The Railway deployment refuses to start without both preview login values so public visitors cannot spend API credits. Set a Railway-generated domain first, then add the registered custom domain in service Settings → Networking → Public Networking. Add the CNAME and TXT records Railway displays in the domain's DNS settings; do not guess the record values.
+## Railway deployment
 
-Locally, the server binds to your computer only. Credentials stay on the server and are never included in browser responses. Birth inputs are submitted to AstrologyAPI and cached only in the running server's memory for up to 24 hours; restarting the service clears the cache. The sample Ramanathapuram coordinates represent the city center approximately, so use the exact report coordinates when available.
+Connect the `meetvasanth-rgb/astrovaish` GitHub repository to its own Railway project. Add a PostgreSQL service and expose its `DATABASE_URL` to the Astrovaish service. Keep the AstrologyAPI credentials server-side. Railway supplies `PORT`; Astrovaish binds to `0.0.0.0` there.
 
-API references: [authentication](https://www.astrologyapi.com/developers/v1/guides/tokens-vs-api-keys), [astro details](https://astrologyapi.com/developers/v1/vedic/astro_details), [planets](https://astrologyapi.com/developers/v1/vedic/planets), [dasha](https://astrologyapi.com/developers/v1/vedic/current_vdasha).
+The old preview Basic Authentication gate is now optional. Set `ENABLE_PREVIEW_AUTH=true` only when you deliberately want the entire website hidden behind `PREVIEW_USER` and `PREVIEW_PASSWORD`. Customer accounts otherwise protect the paid report and forecast endpoints.
+
+## Account and credit protection
+
+Passwords use salted scrypt hashes. Browser sessions use random, hashed, HTTP-only cookies with a 30-day expiry. Production sessions are stored in PostgreSQL. Per-account daily limits protect the AstrologyAPI wallet:
+
+- 2 Premium Kundli reports
+- 3 Rahu–Ketu reports
+- 20 horoscope requests
+
+Forecast responses are cached for six hours. Premium PDF links are cached in memory for 24 hours.
+
+Birth details are sent to AstrologyAPI only when the customer requests a calculation. Astrology is presented for reflection and does not replace medical, legal or financial advice.
