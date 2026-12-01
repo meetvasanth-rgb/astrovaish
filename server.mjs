@@ -6,6 +6,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, registerUser, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
+import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -247,6 +248,19 @@ export function createServer() {
         return send(res, 200, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, Boolean(process.env.RAILWAY_ENVIRONMENT)) });
       } catch (error) { return send(res, 401, { error: error instanceof SyntaxError ? 'Invalid login request.' : error.message }); }
     }
+    if (req.method === 'POST' && pathname === '/api/auth/otp/request') {
+      try {
+        const challenge = await requestOtp(await readJson(req));
+        return send(res, 200, challenge);
+      } catch (error) { return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid verification request.' : error.message }); }
+    }
+    if (req.method === 'POST' && pathname === '/api/auth/otp/verify') {
+      try {
+        const user = await verifyOtp(await readJson(req));
+        const session = await createSession(user.id);
+        return send(res, 200, { user }, { 'Set-Cookie':sessionCookie(session.token, session.expiresAt, Boolean(process.env.RAILWAY_ENVIRONMENT)) });
+      } catch (error) { return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid verification request.' : error.message }); }
+    }
     if (req.method === 'POST' && pathname === '/api/auth/logout') {
       await deleteSession(req);
       return send(res, 200, { ok:true }, { 'Set-Cookie': clearSessionCookie(Boolean(process.env.RAILWAY_ENVIRONMENT)) });
@@ -273,7 +287,16 @@ export function createServer() {
       }
     }
     if (req.method === 'GET' && pathname === '/api/status') {
-      return send(res, 200, { configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)), accounts: usingPersistentAccounts(), reportType: '150-page Premium Kundli' });
+      return send(res, 200, {
+        configured: Boolean(process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)),
+        accounts: usingPersistentAccounts(),
+        otp: {
+          email:Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_EMAIL_WIDGET_ID),
+          sms:Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_SMS_WIDGET_ID),
+          whatsapp:Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_WHATSAPP_WIDGET_ID)
+        },
+        reportType: '150-page Premium Kundli'
+      });
     }
     if (req.method === 'POST' && pathname === '/api/premium-report') {
       try {
@@ -407,7 +430,7 @@ export function createServer() {
       } catch { send(res, 404, { error: 'Not found.' }); }
       return;
     }
-    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/styles.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
     const filename = pathname === '/' ? 'index.html' : pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
@@ -420,6 +443,7 @@ export function createServer() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await loadEnv();
   await initialiseAccounts();
+  await initialiseOtpAccounts();
   const port = Number(process.env.PORT) || 3000;
   if (process.env.RAILWAY_ENVIRONMENT && !process.env.DATABASE_URL) {
     throw new Error('Connect a PostgreSQL database before enabling Astrovaish customer accounts.');

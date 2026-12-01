@@ -9,6 +9,12 @@ const memorySessions = new Map();
 const memoryUsage = new Map();
 let pool = null;
 
+export function rememberPasswordlessUser(user) {
+  const stored = { ...user, passwordHash: null, passwordSalt: null };
+  memoryUsers.set(stored.email || `phone:${stored.phone}`, stored);
+  return stored;
+}
+
 function normaliseEmail(value) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180) throw new Error('Enter a valid email address.');
@@ -114,7 +120,7 @@ export async function userFromRequest(req) {
   if (!token) return null;
   const hash = tokenHash(token);
   if (pool) {
-    const result = await pool.query(`SELECT u.id,u.name,u.email FROM astrovaish_sessions s JOIN astrovaish_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash]);
+    const result = await pool.query(`SELECT u.id,u.name,u.email,u.phone FROM astrovaish_sessions s JOIN astrovaish_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash]);
     return result.rowCount ? result.rows[0] : null;
   }
   const session = memorySessions.get(hash);

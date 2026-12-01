@@ -1,6 +1,6 @@
 # Astrovaish
 
-Astrovaish is a white-and-gold Vedic astrology web application with private customer accounts and four services:
+Astrovaish is a white-and-gold Vedic astrology web application with passwordless customer accounts and four services:
 
 - AstrologyAPI Premium Kundli PDF generation
 - An original Astrovaish Rahu–Ketu transit PDF based on natal and current sidereal positions
@@ -20,11 +20,13 @@ Without `DATABASE_URL`, local development uses an in-memory account store. Produ
 
 Connect the `meetvasanth-rgb/astrovaish` GitHub repository to its own Railway project. Add a PostgreSQL service and expose its `DATABASE_URL` to the Astrovaish service. Keep the AstrologyAPI credentials server-side. Railway supplies `PORT`; Astrovaish binds to `0.0.0.0` there.
 
-The old preview Basic Authentication gate is now optional. Set `ENABLE_PREVIEW_AUTH=true` only when you deliberately want the entire website hidden behind `PREVIEW_USER` and `PREVIEW_PASSWORD`. Customer accounts otherwise protect the paid report and forecast endpoints.
+The homepage and birth-details form remain open to every visitor. When a visitor requests a report or forecast, Astrovaish asks for an Email, SMS or WhatsApp OTP. After successful verification it creates or signs in the customer automatically, then continues the requested calculation. MSG91 supplies the OTP delivery and verification. Configure `MSG91_AUTH_KEY` plus separate Email, SMS and WhatsApp OTP Widget IDs so the visitor can choose the delivery channel.
+
+The old preview Basic Authentication gate is optional. Set `ENABLE_PREVIEW_AUTH=true` only when you deliberately want the entire website hidden behind `PREVIEW_USER` and `PREVIEW_PASSWORD`.
 
 ## Account and credit protection
 
-Passwords use salted scrypt hashes. Browser sessions use random, hashed, HTTP-only cookies with a 30-day expiry. Production sessions are stored in PostgreSQL. Per-account daily limits protect the AstrologyAPI wallet:
+Existing password accounts remain compatible, while new customers use MSG91 OTP and do not need a password. Browser sessions use random, hashed, HTTP-only cookies with a 30-day expiry. Production sessions are stored in PostgreSQL. Per-account daily limits protect the AstrologyAPI wallet:
 
 - 2 Premium Kundli reports
 - 3 Rahu–Ketu reports

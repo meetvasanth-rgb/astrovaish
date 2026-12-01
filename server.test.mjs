@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, registerUser, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
+import { requestOtp, verifyOtp } from './otp-auth.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 
@@ -111,6 +112,17 @@ test('customer accounts create secure sessions and protect passwords', async () 
   assert.equal(found.email, email);
   assert.equal(await consumeUsage(user.id,'test feature',1),1);
   await assert.rejects(() => consumeUsage(user.id,'test feature',1),/limit/);
+});
+
+test('OTP verification automatically creates a passwordless account', async () => {
+  const challenge = await requestOtp({ name:'OTP Person', channel:'whatsapp', contact:'+919876543210' }, { OTP_TEST_MODE:'true' });
+  assert.equal(challenge.channel, 'whatsapp');
+  assert.equal(challenge.testCode, '123456');
+  const user = await verifyOtp({ challengeId:challenge.challengeId, code:challenge.testCode }, { OTP_TEST_MODE:'true' });
+  assert.equal(user.name, 'OTP Person');
+  assert.equal(user.phone, '+919876543210');
+  const session = await createSession(user.id);
+  assert.equal((await userFromRequest({ headers:{ cookie:`astrovaish_session=${session.token}` } })).phone, '+919876543210');
 });
 
 test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () => {
