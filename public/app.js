@@ -15,20 +15,6 @@ let downloadName = 'astrovaish-premium-kundli.pdf';
 let placeSearchTimer = null;
 let placeSearchController = null;
 
-async function checkConnection() {
-  try {
-    const response = await fetch('/api/status');
-    const status = await response.json();
-    connection.textContent = status.configured
-      ? `● Premium Kundli API configured · ${status.mode}`
-      : '○ Add AstrologyAPI credentials and restart the service.';
-    connection.className = `connection ${status.configured ? 'good' : 'bad'}`;
-  } catch {
-    connection.textContent = 'Could not connect to the Astrovaish service.';
-    connection.className = 'connection bad';
-  }
-}
-
 function usePlaceSuggestion() {
   const option = [...placeOptions.options].find(item => item.value === placeInput.value);
   if (!option) {
@@ -103,7 +89,7 @@ form.addEventListener('submit', async event => {
       place: lastGeocode.place,
       lat: lastGeocode.lat,
       lon: lastGeocode.lon,
-      tzone: Number(values.get('tzone'))
+      tzone: 5.5
     };
     button.firstChild.textContent = 'Generating 150-page report… ';
     state.textContent = 'GENERATING';
@@ -122,12 +108,14 @@ form.addEventListener('submit', async event => {
     reportTitle.textContent = 'Your 150-page Kundli is ready';
     reportMessage.textContent = 'Download the complete personalised Astrovaish report. Repeated template pages have been removed.';
     reportButton.hidden = false;
-    connection.textContent = 'Premium Kundli generated successfully. Downloading it makes no additional paid API call.';
+    connection.hidden = false;
+    connection.textContent = 'Premium Kundli generated successfully.';
     connection.className = 'connection good';
   } catch (error) {
     state.textContent = 'ERROR';
     reportTitle.textContent = 'Report generation needs attention';
     reportMessage.textContent = error.message;
+    connection.hidden = false;
     connection.textContent = error.message;
     connection.className = 'connection bad';
   } finally {
@@ -156,9 +144,11 @@ reportButton.addEventListener('click', async () => {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    connection.hidden = false;
     connection.textContent = 'Premium Kundli downloaded · check your Downloads folder.';
     connection.className = 'connection good';
   } catch (error) {
+    connection.hidden = false;
     connection.textContent = error.message;
     connection.className = 'connection bad';
   } finally {
@@ -166,5 +156,3 @@ reportButton.addEventListener('click', async () => {
     reportButton.firstChild.textContent = 'Download Kundli ';
   }
 });
-
-checkConnection();
