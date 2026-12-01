@@ -125,6 +125,34 @@ test('OTP verification automatically creates a passwordless account', async () =
   assert.equal((await userFromRequest({ headers:{ cookie:`astrovaish_session=${session.token}` } })).phone, '+919876543210');
 });
 
+test('OTP login accepts a country-prefixed phone without requiring birth details', async () => {
+  let requestBody;
+  const challenge = await requestOtp({ name:'', channel:'sms', contact:'+919111111111' }, {
+    MSG91_AUTH_KEY:'auth', MSG91_SMS_WIDGET_ID:'widget'
+  }, async (_url, options) => {
+    requestBody = JSON.parse(options.body);
+    return { ok:true, async json() { return { type:'success', message:'provider-request' }; } };
+  });
+  assert.equal(requestBody.identifier, '919111111111');
+  assert.equal(requestBody.authkey, 'auth');
+  assert.equal(challenge.channel, 'sms');
+});
+
+test('OTP provider retries the compatible MSG91 host after an invalid request response', async () => {
+  const urls = [];
+  await requestOtp({ name:'Retry Person', channel:'email', contact:'retry-person@example.com' }, {
+    MSG91_AUTH_KEY:'auth', MSG91_EMAIL_WIDGET_ID:'widget'
+  }, async url => {
+    urls.push(String(url));
+    if (urls.length === 1) return { ok:false, status:403, async json() { return { type:'error', message:'Invalid request' }; } };
+    return { ok:true, status:200, async json() { return { type:'success', message:'provider-request' }; } };
+  });
+  assert.deepEqual(urls, [
+    'https://api.msg91.com/api/v5/widget/sendOtp',
+    'https://control.msg91.com/api/v5/widget/sendOtp'
+  ]);
+});
+
 test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () => {
   const analysis = analyseRahuKetu({
     natalPlanets: [{ name:'Ascendant', sign:'Aries' }, { name:'Moon', sign:'Virgo', nakshatra:'Hasta' }],

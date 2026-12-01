@@ -21,7 +21,8 @@ function normalisePhone(value) {
 
 function cleanName(value) {
   const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-  if (name.length < 2 || name.length > 80) throw new Error('Enter your name in the birth details.');
+  if (!name) return 'Astrovaish User';
+  if (name.length < 2 || name.length > 80) throw new Error('Enter a valid name.');
   return name;
 }
 
@@ -54,15 +55,22 @@ function providerError(data, fallback) {
 }
 
 async function msg91(url, body, env, fetchImpl) {
-  const response = await fetchImpl(url, {
-    method: 'POST',
-    headers: { authkey: env.MSG91_AUTH_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(12_000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data?.type !== 'success') throw new Error(providerError(data, 'The verification service is temporarily unavailable.'));
-  return data.message;
+  const endpoints = [url];
+  if (url.startsWith('https://api.msg91.com/')) endpoints.push(url.replace('https://api.msg91.com/', 'https://control.msg91.com/'));
+  let lastError = 'The verification service is temporarily unavailable.';
+  for (const endpoint of endpoints) {
+    const response = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: { authkey: env.MSG91_AUTH_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, authkey:env.MSG91_AUTH_KEY }),
+      signal: AbortSignal.timeout(12_000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data?.type === 'success') return data.message;
+    lastError = providerError(data, lastError);
+    if (response.status !== 403 || endpoint === endpoints.at(-1)) break;
+  }
+  throw new Error(lastError);
 }
 
 export async function initialiseOtpAccounts(env = process.env) {
