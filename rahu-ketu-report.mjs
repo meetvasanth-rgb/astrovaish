@@ -33,6 +33,10 @@ const AXES = {
 
 const NAKSHATRAS = ['Ashwini','Bharani','Krittika','Rohini','Mrigashira','Ardra','Punarvasu','Pushya','Ashlesha','Magha','Purva Phalguni','Uttara Phalguni','Hasta','Chitra','Swati','Vishakha','Anuradha','Jyeshtha','Mula','Purva Ashadha','Uttara Ashadha','Shravana','Dhanishta','Shatabhisha','Purva Bhadrapada','Uttara Bhadrapada','Revati'];
 const NAKSHATRA_LORDS = ['Ketu','Venus','Sun','Moon','Mars','Rahu','Jupiter','Saturn','Mercury','Ketu','Venus','Sun','Moon','Mars','Rahu','Jupiter','Saturn','Mercury','Ketu','Venus','Sun','Moon','Mars','Rahu','Jupiter','Saturn','Mercury'];
+const NAKSHATRA_FOCUS = {
+  Ashwini:['quick beginnings and recovery','rushing before the direction is clear'],Bharani:['discipline and carrying responsibility','control, pressure or silent resentment'],Krittika:['discernment and decisive correction','criticism that cuts more than it clarifies'],Rohini:['growth, resources and attraction','possessiveness or comfort becoming excess'],Mrigashira:['research, curiosity and searching','restless comparison without commitment'],Ardra:['truth after disruption and emotional release','provocation, upheaval or destructive speech'],Punarvasu:['renewal and returning to what works','repeating the past instead of learning from it'],Pushya:['nourishment, teaching and dependable support','over-responsibility or dependence on approval'],Ashlesha:['strategy, bonds and hidden motives','manipulation, suspicion or emotional entanglement'],Magha:['legacy, leadership and ancestral duty','status anxiety or entitlement'],
+  'Purva Phalguni':['creativity, pleasure and mutual affection','indulgence or avoiding necessary effort'],'Uttara Phalguni':['agreements, patronage and durable commitment','unequal obligations or staying from duty alone'],Hasta:['practical skill and making ideas tangible','micromanagement or trying to control every outcome'],Chitra:['design, visibility and building something distinctive','appearance being valued above substance'],Swati:['independence, trade and flexible movement','drifting, inconsistency or isolation'],Vishakha:['focused ambition and reaching a chosen goal','obsession with winning or divided loyalties'],Anuradha:['friendship, devotion and organised cooperation','loyalty becoming self-neglect'],Jyeshtha:['authority, protection and mature responsibility','defensiveness, rivalry or carrying everything alone'],Mula:['root causes, research and radical simplification','destroying a structure before understanding it'],'Purva Ashadha':['conviction, advocacy and inner renewal','certainty that refuses useful feedback'],'Uttara Ashadha':['endurance, integrity and lasting achievement','rigidity or success pursued without rest'],Shravana:['listening, learning and reputation through communication','gossip, mixed messages or following borrowed opinions'],Dhanishta:['timing, performance, wealth and productive networks','comparison, overextension or chasing applause'],Shatabhisha:['systems, privacy, healing and independent inquiry','withdrawal or trying to solve everything alone'],'Purva Bhadrapada':['ideals, intensity and courageous reform','extremes, cynicism or moral pressure'],'Uttara Bhadrapada':['depth, patience and emotional steadiness','passivity or carrying unspoken heaviness'],Revati:['completion, guidance and safe transitions','delay, escapism or rescuing others without limits']
+};
 
 function clean(value, fallback='Not available') { return value === undefined || value === null || value === '' ? fallback : String(value); }
 function findPlanet(rows, name) { return Array.isArray(rows) ? rows.find(row => clean(row?.name,'').toLowerCase() === name.toLowerCase()) : null; }
@@ -46,10 +50,21 @@ function nodePlacement(planet, ascendantSign, moonSign) {
 }
 function degreeText(value){return Number.isFinite(Number(value))?`${Number(value).toFixed(2)}°`:'Not available';}
 function nakshatraLord(name){const i=NAKSHATRAS.indexOf(name);return i<0?null:NAKSHATRA_LORDS[i];}
+function nakshatraFocus(name){return NAKSHATRA_FOCUS[name]||['a changing area of attention','acting without enough context'];}
 function houseText(number){return HOUSES[number]||{name:'Placement unavailable',gain:'The calculation did not return a usable house.',risk:'Avoid drawing a conclusion from missing data.',action:'Check the birth details and regenerate the report.'};}
 function axisText(a,b){const key=[a,b].filter(Boolean).sort((x,y)=>x-y).join('-');return AXES[key]||'two opposite life areas that need to be balanced rather than treated separately.';}
+function reportDate(value){if(!value)return 'Not available';const date=new Date(`${String(value).slice(0,10)}T00:00:00Z`);return Number.isNaN(date.getTime())?clean(value):date.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});}
+function activeDasha(response,date){
+  const target=new Date(date).getTime(),roots=response?.data?.dasha_periods||[];
+  const active=[];let list=roots;
+  for(let depth=0;depth<3&&Array.isArray(list);depth++){
+    const item=list.find(row=>new Date(row.start).getTime()<=target&&target<new Date(row.end).getTime());
+    if(!item)break;active.push({name:item.name,start:item.start,end:item.end});list=item.antardasha||item.pratyantardasha;
+  }
+  return active;
+}
 
-export function analyseRahuKetu({ natalPlanets, transitPlanets, asOf, source='Prokerala API' }) {
+export function analyseRahuKetu({ natalPlanets, transitPlanets, cycle=null, dasha=null, asOf, source='Prokerala API' }) {
   const ascendant=findPlanet(natalPlanets,'Ascendant');
   const moon=findPlanet(natalPlanets,'Moon');
   const ascendantSign=ascendant?.sign;
@@ -61,7 +76,7 @@ export function analyseRahuKetu({ natalPlanets, transitPlanets, asOf, source='Pr
     asOf,source,ascendantSign,moonSign,birthNakshatra:moon?.nakshatra,birthPada:moon?.pada,
     natalRahu:nodePlacement(findPlanet(natalPlanets,'Rahu'),ascendantSign,moonSign),
     natalKetu:nodePlacement(findPlanet(natalPlanets,'Ketu'),ascendantSign,moonSign),
-    rahu,ketu
+    rahu,ketu,cycle,dasha:activeDasha(dasha,cycle?.selected?.start||new Date().toISOString())
   };
 }
 
@@ -117,14 +132,29 @@ export async function buildRahuKetuPdf({name,birth,analysis}){
   doc.fillColor(C.ink).font('Times-Bold').fontSize(39).text('Rahu–Ketu',46,142);doc.fillColor(C.gold).font('Times-Italic').fontSize(28).text('Personal Transit Guide',46,194);
   doc.image(GANESHA,304,82,{fit:[225,350]});doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(18).text(name,46,312,{width:245});
   doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,345,{width:245,lineGap:4});
-  doc.roundedRect(46,676,503,64,8).fill(C.mint);doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(11).text(`CALCULATED FOR ${analysis.asOf}`,62,692);doc.fillColor(C.ink).font('Helvetica').fontSize(9).text('Verified positions from Prokerala · original plain-language interpretation by Astrovaish',62,715,{width:465});
+  doc.roundedRect(46,662,503,78,8).fill(C.mint);doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(11).text(analysis.cycle?.selected?`${reportDate(analysis.cycle.selected.start).toUpperCase()} – ${reportDate(analysis.cycle.selected.end).toUpperCase()}`:`CALCULATED FOR ${analysis.asOf}`,62,680,{width:465});doc.fillColor(C.ink).font('Helvetica').fontSize(9).text('Future-cycle positions verified through Prokerala · original plain-language interpretation by Astrovaish',62,710,{width:465});
   doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('Astrology is interpretive. Use this guide for reflection, never as medical, legal or financial advice.',46,766,{width:500});
 
-  page(doc,'Start here: your report in one minute','The transit is read primarily from your birth Moon—the standard reference for Vedic gochara—with your Ascendant supplying practical context.');
-  card(doc,'The headline',`Your current Rahu–Ketu axis is about ${axis}`,C.mint);
+  page(doc,'Start here: your report in one minute','This report follows the complete Rahu–Ketu sign cycle, not only the position on the day you downloaded it. The birth Moon is the primary Vedic reference; the Ascendant adds practical context.');
+  card(doc,analysis.cycle?.useUpcoming?'Why this report looks ahead':'The cycle covered',analysis.cycle?.useUpcoming?`The current cycle ends on ${reportDate(analysis.cycle.current.end)}. Because that transition is close, the main reading covers the next full cycle from ${reportDate(analysis.cycle.selected.start)} to ${reportDate(analysis.cycle.selected.end)}.`:`This full cycle runs from ${reportDate(analysis.cycle?.selected?.start)} to ${reportDate(analysis.cycle?.selected?.end)}.`,C.mint);
+  card(doc,'The headline',`Your Rahu–Ketu axis for this cycle is about ${axis}`,C.mint);
   card(doc,`Rahu · House ${clean(analysis.rahu.house)} from Moon`,`${rh.gain} Risk: ${rh.risk} Best response: ${rh.action}`,C.pale);
   card(doc,`Ketu · House ${clean(analysis.ketu.house)} from Moon`,`${kh.name} is the area to simplify and observe without avoidance. Best response: ${kh.action}`,C.rose);
-  card(doc,'How to use this report','Read the opportunity and caution together, then note what is actually happening. A transit suggests themes; it does not guarantee an event.');
+  card(doc,'How to use this report','Begin with the cycle headline, then use the stage dates to see when the emphasis changes. Read opportunity and caution together; a transit suggests themes and timing, not a guaranteed event.');
+
+  if(analysis.cycle?.selected){
+    page(doc,'The complete transit period','Exact sign boundaries are calculated from Prokerala positions. This is the period the interpretation covers.');
+    factRow(doc,'Cycle begins',reportDate(analysis.cycle.selected.start));factRow(doc,'Cycle ends',reportDate(analysis.cycle.selected.end));factRow(doc,'Rahu sign',analysis.rahu.sign);factRow(doc,'Ketu sign',analysis.ketu.sign);factRow(doc,'From birth Moon',`Rahu House ${analysis.rahu.moonHouse} · Ketu House ${analysis.ketu.moonHouse}`);factRow(doc,'From Ascendant',`Rahu House ${analysis.rahu.ascendantHouse} · Ketu House ${analysis.ketu.ascendantHouse}`);factRow(doc,'Calculation calls',`${analysis.cycle.apiCalls} Prokerala position checks, cached during generation`);
+    card(doc,'What changes at the boundary',`Until ${reportDate(analysis.cycle.current.end)}, Rahu remains in ${analysis.cycle.current.rahu.sign} and Ketu in ${analysis.cycle.current.ketu.sign}. From the boundary onward, the ${analysis.rahu.sign}–${analysis.ketu.sign} axis becomes the main background influence.`,C.pale);
+
+    page(doc,'Your Nakshatra timeline','The sign cycle contains distinct stages. Each stage changes the style of the same house-axis story.');
+    for(const stage of analysis.cycle.selected.stages||[]){const rf=nakshatraFocus(stage.rahu.nakshatra),kf=nakshatraFocus(stage.ketu.nakshatra);card(doc,`${reportDate(stage.start)} – ${reportDate(stage.end)}`,`Rahu in ${stage.rahu.nakshatra} intensifies ${rf[0]} within ${rh.name.toLowerCase()}; watch for ${rf[1]}. Ketu in ${stage.ketu.nakshatra} asks you to simplify ${kf[0]} within ${kh.name.toLowerCase()}; do not let detachment become ${kf[1]}.`,C.pale);}
+
+    page(doc,'Dasha overlay','Transit describes the weather; Dasha shows which natal themes have the stronger personal timing. The overlap below is calculated for the start of this cycle.');
+    if(analysis.dasha?.length)analysis.dasha.forEach((period,index)=>card(doc,['Mahadasha','Antardasha','Pratyantardasha'][index]||`Level ${index+1}`,`${period.name} · ${reportDate(period.start)} to ${reportDate(period.end)}`,index===0?C.mint:C.pale));
+    else card(doc,'Dasha unavailable','Prokerala did not return an active Dasha period for the selected cycle date. The report does not invent one.',C.rose);
+    card(doc,'How to combine them',`Give more weight to events that repeat the same topic across the Dasha and the Rahu–Ketu house axis. If they point to different areas, treat the transit as background pressure rather than a standalone prediction.`);
+  }
 
   page(doc,'Birth details and calculation basis','These are the inputs and reference points used for every interpretation that follows.');
   factRow(doc,'Name',name);factRow(doc,'Birth date',`${birth.day}/${birth.month}/${birth.year}`);factRow(doc,'Birth time',`${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`);factRow(doc,'Birth place',birth.place);factRow(doc,'Coordinates',`${birth.lat}, ${birth.lon}`);factRow(doc,'Ascendant',analysis.ascendantSign);factRow(doc,'Moon sign',analysis.moonSign);factRow(doc,'Birth star',`${clean(analysis.birthNakshatra)}${analysis.birthPada?` · Pada ${analysis.birthPada}`:''}`);factRow(doc,'Ayanamsa','Lahiri / Chitra Paksha');factRow(doc,'Provider',analysis.source);factRow(doc,'Transit snapshot',analysis.asOf);
@@ -138,9 +168,9 @@ export async function buildRahuKetuPdf({name,birth,analysis}){
   card(doc,'Natal Ketu',placementLine('Natal Ketu',analysis.natalKetu),C.rose);
   card(doc,'The long-term lesson',`Rahu in ${clean(analysis.natalRahu.sign)} points to qualities repeatedly explored and amplified. Ketu in ${clean(analysis.natalKetu.sign)} shows responses that can feel instinctive but become disconnected when used automatically. Neither node is simply good or bad.`);
 
-  page(doc,'Your current transit chart','The moving Rahu–Ketu axis is shown alongside your birth Ascendant and Moon.');
-  chart(doc,[{sign:analysis.ascendantSign,label:'ASC'},{sign:analysis.moonSign,label:'MOON'},{sign:analysis.rahu.sign,label:'TRANSIT RAHU'},{sign:analysis.ketu.sign,label:'TRANSIT KETU'}],`Transit snapshot\n${analysis.asOf}`);
-  chartHeader(doc,'Your current transit chart','The moving Rahu–Ketu axis is shown alongside your birth Ascendant and Moon.');
+  page(doc,'Your cycle transit chart','The selected full-cycle Rahu–Ketu axis is shown alongside your birth Ascendant and Moon.');
+  chart(doc,[{sign:analysis.ascendantSign,label:'ASC'},{sign:analysis.moonSign,label:'MOON'},{sign:analysis.rahu.sign,label:'TRANSIT RAHU'},{sign:analysis.ketu.sign,label:'TRANSIT KETU'}],analysis.cycle?.selected?`${reportDate(analysis.cycle.selected.start)}\nto ${reportDate(analysis.cycle.selected.end)}`:`Transit snapshot\n${analysis.asOf}`);
+  chartHeader(doc,'Your cycle transit chart','The selected full-cycle Rahu–Ketu axis is shown alongside your birth Ascendant and Moon.');
 
   page(doc,'Exact transit positions','Moon-based houses drive the main prediction. Ascendant houses show where the same theme may become visible in practical life.');
   card(doc,'Rahu position',placementLine('Transit Rahu',analysis.rahu),C.pale);

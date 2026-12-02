@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nakshatraFromLongitude, prokeralaAccessToken, prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaPlanetRows, resetProkeralaTokenForTests } from './prokerala.mjs';
+import { nakshatraFromLongitude, prokeralaAccessToken, prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, resetProkeralaTokenForTests } from './prokerala.mjs';
 
 test('Prokerala configuration and birth parameters stay server-side and use ISO timezone', () => {
   assert.equal(prokeralaConfigured({ PROKERALA_CLIENT_ID:'id', PROKERALA_CLIENT_SECRET:'secret' }), true);
@@ -42,4 +42,30 @@ test('Prokerala OAuth token is reused and API calls use Bearer authentication', 
   assert.equal(calls.length, 2);
   assert.equal(calls[1].options.headers.Authorization, 'Bearer access-token');
   assert.match(calls[1].url, /\/v2\/astrology\/kundli\?/);
+});
+
+test('Prokerala node cycle promotes a near-future ingress and finds its Nakshatra stages', async () => {
+  resetProkeralaTokenForTests();
+  const fetchImpl=async url=>{
+    if(String(url).endsWith('/token'))return {ok:true,async json(){return {access_token:'token',expires_in:3600};}};
+    const date=new URL(String(url)).searchParams.get('datetime').slice(0,10);
+    let rahuLongitude;
+    if(date<'2025-05-18')rahuLongitude=335;
+    else if(date<'2026-12-05')rahuLongitude=305;
+    else if(date<'2027-04-10')rahuLongitude=295;
+    else if(date<'2027-11-23')rahuLongitude=285;
+    else if(date<'2028-06-24')rahuLongitude=272;
+    else rahuLongitude=255;
+    const rasi=Math.floor(rahuLongitude/30),ketuLongitude=(rahuLongitude+180)%360,ketuRasi=Math.floor(ketuLongitude/30);
+    return {ok:true,async json(){return {data:{planet_position:[
+      {name:'Rahu',longitude:rahuLongitude,degree:rahuLongitude%30,rasi:{id:rasi}},
+      {name:'Ketu',longitude:ketuLongitude,degree:ketuLongitude%30,rasi:{id:ketuRasi}}
+    ]}};}};
+  };
+  const cycle=await prokeralaNodeCycle({birth:{day:11,month:6,year:1981,hour:3,min:52,lat:9.37,lon:78.83,tzone:5.5},referenceDate:new Date('2026-12-02T00:00:00Z'),env:{PROKERALA_CLIENT_ID:'id',PROKERALA_CLIENT_SECRET:'secret'},fetchImpl});
+  assert.equal(cycle.useUpcoming,true);
+  assert.equal(cycle.selected.start,'2026-12-05');
+  assert.equal(cycle.selected.end,'2028-06-24');
+  assert.equal(cycle.selected.rahu.sign,'Capricorn');
+  assert.ok(cycle.selected.stages.length>=3);
 });

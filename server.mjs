@@ -8,7 +8,7 @@ import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, registerUser, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, initialiseAiChat, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
-import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaPlanetRows } from './prokerala.mjs';
+import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -360,15 +360,16 @@ export function createServer() {
         const payload = await readJson(req);
         const birth = validateBirth(payload.birth);
         const now = new Date();
-        const transitBirth = { ...birth, day:now.getUTCDate(), month:now.getUTCMonth()+1, year:now.getUTCFullYear(), hour:12, min:0 };
-        let natalPlanets, transitPlanets, source;
         if (!prokeralaConfigured()) throw new Error('Prokerala is not configured for Rahu–Ketu reports.');
-        const [natal, transit] = await Promise.all([
+        const [natal, cycle, dasha] = await Promise.all([
           prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(birth),planets:'1,100,101,102'}),
-          prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(transitBirth),planets:'101,102'})
+          prokeralaNodeCycle({birth,referenceDate:now}),
+          prokeralaGet('astrology/dasha-periods',prokeralaBirthParams(birth))
         ]);
-        natalPlanets=prokeralaPlanetRows(natal); transitPlanets=prokeralaPlanetRows(transit); source='Prokerala API';
-        const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
+        const natalPlanets=prokeralaPlanetRows(natal);
+        const transitPlanets=[cycle.selected.rahu,cycle.selected.ketu];
+        const source='Prokerala API';
+        const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, cycle, dasha, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0,80) : 'Astrovaish Client';
         const pdf = await buildRahuKetuPdf({name,birth,analysis});
         res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-rahu-ketu-report.pdf"`,'Cache-Control':'no-store','X-Astrology-Provider':source}); res.end(pdf); return;
