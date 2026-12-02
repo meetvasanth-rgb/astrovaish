@@ -5,7 +5,7 @@ import { assessTempleChart, weeklyTempleVisit } from './temple-guidance.mjs';
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
 let pool = null;
-const SPECIALIST = 'rishi-dev-v3';
+const SPECIALISTS = { 'rishi-dev':'rishi-dev-v3', 'meera':'meera-v1' };
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const SIGN_LORDS = {
   Aries:'Mars', Taurus:'Venus', Gemini:'Mercury', Cancer:'Moon', Leo:'Sun', Virgo:'Mercury',
@@ -78,7 +78,7 @@ export async function saveAiProfile(userId, birth, natalPlanets) {
 
 export function cleanAiQuestion(value) {
   const question = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-  if (question.length < 3) throw new Error('Ask Rishi Dev a complete question.');
+  if (question.length < 3) throw new Error('Enter a complete question.');
   if (question.length > 600) throw new Error('Keep your question under 600 characters.');
   return question;
 }
@@ -197,34 +197,37 @@ function historicalMessage({ role, content }) {
   return { role, content };
 }
 
-export async function loadAiHistory(userId, limit = 10) {
+export async function loadAiHistory(userId, limit = 10, specialist = 'rishi-dev') {
+  const specialistKey = SPECIALISTS[specialist];
   if (pool) {
     const result = await pool.query(
       `SELECT role,content,created_at FROM (
         SELECT role,content,created_at FROM astrovaish_ai_messages
         WHERE user_id=$1 AND specialist=$3 ORDER BY created_at DESC LIMIT $2
       ) recent ORDER BY created_at ASC`,
-      [userId, Math.max(1, Math.min(20, limit)), SPECIALIST]
+      [userId, Math.max(1, Math.min(20, limit)), specialistKey]
     );
     return result.rows.map(historicalMessage);
   }
-  return (memoryMessages.get(userId) || []).slice(-limit).map(historicalMessage);
+  return (memoryMessages.get(`${userId}|${specialistKey}`) || []).slice(-limit).map(historicalMessage);
 }
 
-export async function saveAiMessage(userId, role, content) {
+export async function saveAiMessage(userId, role, content, specialist = 'rishi-dev') {
   if (!['user', 'assistant'].includes(role)) throw new Error('Invalid AI message role.');
   const text = String(content || '').trim().slice(0, 5000);
   if (!text) return;
+  const specialistKey = SPECIALISTS[specialist];
   if (pool) {
     await pool.query(
       'INSERT INTO astrovaish_ai_messages (id,user_id,specialist,role,content) VALUES ($1,$2,$3,$4,$5)',
-      [randomUUID(), userId, SPECIALIST, role, text]
+      [randomUUID(), userId, specialistKey, role, text]
     );
     return;
   }
-  const messages = memoryMessages.get(userId) || [];
+  const key = `${userId}|${specialistKey}`;
+  const messages = memoryMessages.get(key) || [];
   messages.push({ role, content: text });
-  memoryMessages.set(userId, messages.slice(-20));
+  memoryMessages.set(key, messages.slice(-20));
 }
 
 function verifiedFactSheet(chart) {
@@ -383,6 +386,42 @@ async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, max
   const reply = data?.choices?.[0]?.message?.content;
   if (typeof reply !== 'string' || !reply.trim()) throw new Error('Rishi Dev could not prepare an answer. Please try again.');
   return cleanReply(reply);
+}
+
+export function meeraConfigured(env = process.env) {
+  return Boolean(env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim());
+}
+
+export async function createMeeraReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
+  const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
+  if (!key) throw new Error('Meera is not configured yet.');
+  const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. Answer in the language of the current question. Aim for 110–170 words in short plain-text paragraphs.
+When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
+Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
+Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
+
+VERIFIED CHART FACTS:
+${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}
+${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, /\p{Script=Tamil}/u.test(question) ? 'ta' : 'en').title}` : ''}`;
+  const messages = history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.content === 'string')
+    .map(({ role, content }) => ({ role, content }));
+  messages.push({ role:'user', content:question });
+  const response = await fetchImpl('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01', 'Content-Type':'application/json' },
+    body:JSON.stringify({ model:env.CLAUDE_MODEL?.trim() || 'claude-sonnet-5-5', max_tokens:1400, system, messages }),
+    signal:AbortSignal.timeout(45_000)
+  }).catch(() => { throw new Error('Meera is temporarily unavailable. Please try again.'); });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) throw new Error('Meera’s Claude credentials need checking.');
+    if (response.status === 429) throw new Error('Meera is receiving too many requests. Please try again shortly.');
+    throw new Error('Meera is temporarily unavailable. Please try again.');
+  }
+  const reply = cleanReply((Array.isArray(data.content) ? data.content : []).filter(block => block.type === 'text')
+    .map(block => block.text).join('\n\n'));
+  if (!reply) throw new Error('Meera could not prepare an answer. Please try again.');
+  return reply;
 }
 
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {

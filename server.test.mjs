@@ -142,6 +142,52 @@ test('Rahu–Ketu requests reach transit calculation after the old daily limit',
   }
 });
 
+test('astrologer comparison calculates one chart and keeps both histories separate', async t => {
+  const user = await registerUser({ name:'Comparison Test', email:'astro-comparison@example.com', password:'a-strong-password' });
+  const session = await createSession(user.id);
+  const previousKey = process.env.CLAUDE_API_KEY;
+  process.env.CLAUDE_API_KEY = 'test-only';
+  const endpoints = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    endpoints.push(url);
+    if (url.endsWith('/planets')) return new Response(JSON.stringify([
+      { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }
+    ]));
+    if (url.endsWith('/current_vdasha')) return new Response('{}');
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
+    const payload = JSON.parse(options.body);
+    assert.match(payload.system, /Venus: Gemini; House 3/);
+    assert.deepEqual(payload.messages, [{ role:'user', content:'How is my love life?' }]);
+    return new Response(JSON.stringify({ content:[{ type:'text', text:'Make time to talk.' }] }));
+  });
+  try {
+    const server = createServer();
+    const request = (method, url, payload) => new Promise(resolve => {
+      const body = Readable.from(payload ? [Buffer.from(JSON.stringify(payload))] : []);
+      Object.assign(body, { method, url, headers:{ cookie:`astrovaish_session=${session.token}` } });
+      server.emit('request', body, {
+        writeHead(status) { this.status = status; },
+        end(data) { resolve({ status:this.status, data:JSON.parse(data) }); }
+      });
+    });
+    const compared = await request('POST', '/api/ai-chat', { birth, question:'How is my love life?', specialist:'compare' });
+    assert.equal(compared.status, 200);
+    assert.deepEqual(compared.data.answers.map(answer => answer.specialist), ['rishi-dev', 'meera']);
+    assert.match(compared.data.answers[0].reply, /Venus governs partnerships/);
+    assert.equal(compared.data.answers[1].reply, 'Make time to talk.');
+    assert.equal(endpoints.filter(url => url.endsWith('/planets')).length, 1);
+    assert.equal(endpoints.filter(url => url.endsWith('/current_vdasha')).length, 1);
+    assert.equal(endpoints.length, 3);
+    for (const specialist of ['rishi-dev', 'meera']) {
+      const history = await request('GET', `/api/ai-chat/history?specialist=${specialist}`);
+      assert.deepEqual(history.data.messages, []);
+    }
+  } finally {
+    if (previousKey === undefined) delete process.env.CLAUDE_API_KEY;
+    else process.env.CLAUDE_API_KEY = previousKey;
+  }
+});
+
 test('each account keeps one reusable birth profile', async () => {
   const userId=`birth-profile-${Date.now()}`;
   assert.equal(await loadBirthProfile(userId),null);
