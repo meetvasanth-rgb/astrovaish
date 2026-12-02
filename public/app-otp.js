@@ -20,6 +20,10 @@ const aiChatForm = document.querySelector('#ai-chat-form');
 const aiQuestion = document.querySelector('#ai-question');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
+const aiSpecialist = document.querySelector('#ai-specialist');
+const aiModeNote = document.querySelector('#ai-mode-note');
+const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera' };
+let aiHistoryRevision = 0;
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
 const otpContactForm = document.querySelector('#otp-contact-form');
@@ -230,11 +234,11 @@ document.querySelectorAll('.service-tab').forEach(tab => tab.addEventListener('c
   document.querySelectorAll('.service-panel').forEach(panel => { panel.hidden = panel.id !== tab.dataset.panel; });
 }));
 
-function aiBubble(role, content) {
+function aiBubble(role, content, specialist = aiSpecialist.value) {
   const bubble = document.createElement('div');
   bubble.className = `ai-bubble ${role}`;
   const label = document.createElement('strong');
-  label.textContent = role === 'assistant' ? 'Rishi Dev' : 'You';
+  label.textContent = role === 'assistant' ? (astrologerNames[specialist] || 'Astrovaish') : 'You';
   const text = document.createElement('p');
   text.textContent = content;
   bubble.append(label, text);
@@ -244,7 +248,10 @@ function aiBubble(role, content) {
 function renderAiHistory(messages) {
   aiChatLog.replaceChildren();
   if (!messages.length) {
-    aiChatLog.append(aiBubble('assistant', 'Complete your birth details, then ask what you would like to understand.'));
+    const prompt = aiSpecialist.value === 'compare'
+      ? 'Ask one question to see both answers together.'
+      : 'Complete your birth details, then ask what you would like to understand.';
+    aiChatLog.append(aiBubble('assistant', prompt));
     return;
   }
   messages.forEach(item => aiChatLog.append(aiBubble(item.role, item.content)));
@@ -252,40 +259,86 @@ function renderAiHistory(messages) {
 }
 
 async function loadAiHistory() {
-  if (!currentUser) return;
+  const revision = ++aiHistoryRevision;
+  const user = currentUser;
+  const specialist = aiSpecialist.value;
+  if (!user || specialist === 'compare') {
+    renderAiHistory([]);
+    return;
+  }
   try {
-    const result = await requestJson('/api/ai-chat/history');
-    renderAiHistory(result.messages || []);
-  } catch { renderAiHistory([]); }
+    const result = await requestJson(`/api/ai-chat/history?specialist=${encodeURIComponent(specialist)}`);
+    if (currentUser === user && aiHistoryRevision === revision) renderAiHistory(result.messages || []);
+  } catch {
+    if (currentUser === user && aiHistoryRevision === revision) renderAiHistory([]);
+  }
 }
 
-async function askRishiDev(details, question) {
+aiSpecialist.addEventListener('change', () => {
+  const specialist = aiSpecialist.value;
+  aiSend.textContent = specialist === 'compare' ? 'Compare answers' : `Ask ${astrologerNames[specialist]}`;
+  aiModeNote.textContent = {
+    'rishi-dev':'Ask one focused question about your birth chart or current Dasha.',
+    meera:'Meera uses Claude. Your question, Meera chat history, and relevant chart details are sent to Anthropic.',
+    compare:'Both answer the same question with the same chart details. Previous chats are left out, and the comparison is not saved. Meera uses Claude by Anthropic.'
+  }[specialist];
+  aiChatLog.replaceChildren();
+  message(aiMessage);
+  loadAiHistory();
+});
+
+async function askAstrologer(details, question, specialist) {
+  const user = currentUser;
+  const comparing = specialist === 'compare';
+  ++aiHistoryRevision;
   aiSend.disabled = true;
+  aiSpecialist.disabled = true;
+  if (comparing) aiChatLog.replaceChildren();
   aiChatLog.append(aiBubble('user', question));
   aiChatLog.scrollTop = aiChatLog.scrollHeight;
-  message(aiMessage, 'Rishi Dev is reading the verified chart details…');
+  message(aiMessage, comparing ? 'Preparing both answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
   try {
-    await saveActiveProfile(details);
+    if (!comparing) await saveActiveProfile(details);
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ birth:details.birth, question })
+      body:JSON.stringify({ birth:details.birth, question, specialist })
     });
-    aiChatLog.append(aiBubble('assistant', result.reply));
+    if (currentUser !== user) return;
+    if (comparing) {
+      const answers = document.createElement('div');
+      answers.className = 'ai-comparison-answers';
+      for (const answer of result.answers) {
+        answers.append(aiBubble('assistant', answer.reply || answer.error, answer.specialist));
+      }
+      aiChatLog.append(answers);
+      message(aiMessage, result.answers.every(answer => answer.reply) ? 'Both answers ready.' : 'One or more answers are unavailable.');
+    } else {
+      aiChatLog.append(aiBubble('assistant', result.reply, specialist));
+      message(aiMessage, 'Answer ready.', 'success');
+    }
     aiQuestion.value = '';
-    message(aiMessage, 'Answer ready.', 'success');
-  } catch (error) { message(aiMessage, error.message, 'error'); }
-  finally { aiSend.disabled = false; aiChatLog.scrollTop = aiChatLog.scrollHeight; }
+  } catch (error) {
+    if (currentUser === user) message(aiMessage, error.message, 'error');
+  } finally {
+    aiSend.disabled = false;
+    aiSpecialist.disabled = false;
+    aiChatLog.scrollTop = comparing ? 0 : aiChatLog.scrollHeight;
+  }
 }
 
 aiChatForm.addEventListener('submit', async event => {
   event.preventDefault();
   const question = aiQuestion.value.trim();
+  const specialist = aiSpecialist.value;
+  aiSend.disabled = true;
+  aiSpecialist.disabled = true;
   message(aiMessage, 'Checking your birth details…');
   try {
     const details = await birthPayload();
     message(aiMessage);
-    await withVerifiedAccount(() => askRishiDev(details, question));
+    await withVerifiedAccount(() => askAstrologer(details, question, specialist));
   } catch (error) { message(aiMessage, error.message, 'error'); }
+  finally { aiSend.disabled = false; aiSpecialist.disabled = false; }
 });
 
 async function generateKundli(details) {

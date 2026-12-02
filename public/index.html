@@ -57,8 +57,14 @@
               <div id="forecast-result" class="forecast-result" hidden></div><p id="forecast-message" class="form-message" role="status"></p>
             </div>
             <div id="ai-panel" class="service-panel panel ai-panel" hidden>
-              <span class="section-number">EARLY TEST</span><h2>Ask Rishi Dev</h2>
-              <p>Ask one focused question about your Kundli or current Dasha. Answers use verified AstrologyAPI calculations and are written by Astrovaish AI.</p>
+              <h2>Ask an AI astrologer</h2>
+              <label for="ai-specialist">Astrologer</label>
+              <select id="ai-specialist">
+                <option value="rishi-dev">Rishi Dev</option>
+                <option value="meera">Meera · Claude</option>
+                <option value="compare">Compare both</option>
+              </select>
+              <p id="ai-mode-note">Ask one focused question about your birth chart or current Dasha.</p>
               <div id="ai-chat-log" class="ai-chat-log" role="log" aria-live="polite">
                 <div class="ai-bubble assistant"><strong>Rishi Dev</strong><p>Complete your birth details, then ask what you would like to understand.</p></div>
               </div>

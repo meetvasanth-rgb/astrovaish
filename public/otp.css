@@ -24,6 +24,8 @@
 .ai-bubble strong { display: block; color: var(--teal); font-size: .75rem; margin-bottom: 4px; }
 .ai-bubble.user strong { color: #8b5e18; }
 .ai-bubble p { margin: 0; white-space: pre-wrap; font-size: .9rem; }
+.ai-comparison-answers { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: start; }
+.ai-comparison-answers .ai-bubble { max-width: none; overflow-wrap: anywhere; }
 .ai-chat-form { display: grid; gap: 10px; }
 .ai-chat-form textarea { width: 100%; min-height: 92px; resize: vertical; background: #fff; border: 1px solid #d8d5cc; border-radius: 8px; padding: 12px; color: var(--ink); font: inherit; }
 .ai-chat-form textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b77a1e16; }
