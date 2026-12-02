@@ -67,6 +67,19 @@ test('a current Dosha question is distinguished from Dasha without inventing an 
   assert.doesNotMatch(reply,/Kaal Sarp-type/i);
 });
 
+test('temple questions suggest one weekly visit in English and Tamil', async () => {
+  const chart = chartContext([], { major: { planet: 'Jupiter' } });
+  const failIfCalled = () => assert.fail('Temple suggestions should not call the language model');
+  const english = await createRishiReply({ question: 'Which temple should I visit?', chart }, {}, failIfCalled);
+  assert.match(english, /Every Thursday.*Perumal/);
+  assert.match(english, /Jupiter Mahadasha/);
+  const tamil = await createRishiReply({ question: 'எந்த கோயிலுக்குச் செல்லலாம்?', chart }, {}, failIfCalled);
+  assert.match(tamil, /வியாழனும்.*பெருமாள்/);
+  const fallback = await createRishiReply({ question: 'Which temple should I visit?', chart: {} }, {}, failIfCalled);
+  assert.match(fallback, /Every Tuesday.*Vinayagar/);
+  assert.doesNotMatch(fallback, /Mahadasha/);
+});
+
 test('second marriage and software questions use deterministic chart logic without an LLM call', async () => {
   const planets=[
     {name:'Ascendant',sign:'Aries',normDegree:25.34},{name:'Sun',sign:'Taurus',normDegree:26.33},{name:'Mars',sign:'Taurus',normDegree:10.47},

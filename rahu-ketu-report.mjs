@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit/js/pdfkit.standalone.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { weeklyTempleVisit } from './temple-guidance.mjs';
 
 const ganeshaBytes = readFileSync(fileURLToPath(new URL('./assets/report/ganesha-cover.png', import.meta.url)));
 const GANESHA = ganeshaBytes.buffer.slice(ganeshaBytes.byteOffset, ganeshaBytes.byteOffset + ganeshaBytes.byteLength);
@@ -101,11 +102,11 @@ function chartHeader(doc,title,intro){
   doc.moveTo(46,108).lineTo(549,108).strokeColor(C.gold).stroke();
   doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(intro,46,122,{width:503,lineGap:4});
 }
-function card(doc,title,text,tone=C.pale){
+function card(doc,title,text,tone=C.pale,link=null){
   doc.font('Helvetica').fontSize(10);
   const h=doc.heightOfString(text,{width:465,lineGap:5})+54,y=doc.y;
   doc.roundedRect(46,y,503,h,8).fillAndStroke(tone,C.line);
-  doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(12).text(title,62,y+14,{width:470});
+  doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(12).text(title,62,y+14,{width:470,link,underline:Boolean(link)});
   doc.fillColor(C.ink).font('Helvetica').fontSize(10).text(text,62,y+37,{width:465,lineGap:5});
   doc.y=y+h+13;
 }
@@ -165,11 +166,11 @@ function taPage(doc,title,intro=''){
   doc.y=y+titleHeight+7;doc.moveTo(46,doc.y).lineTo(549,doc.y).strokeColor(C.gold).stroke();doc.y+=10;
   if(intro){doc.fillColor(C.muted).font('Tamil').fontSize(9.5).text(intro,46,doc.y,{width:503,lineGap:5});doc.y+=introHeight+6;}
 }
-function taCard(doc,title,text,tone=C.pale){
+function taCard(doc,title,text,tone=C.pale,link=null){
   doc.font('Tamil').fontSize(9.5);const h=doc.heightOfString(text,{width:465,lineGap:4})+49;
   if(doc.y+h>735)taContentPage(doc);const y=doc.y;
   doc.roundedRect(46,y,503,h,8).fillAndStroke(tone,C.line);
-  doc.fillColor(C.teal).font('TamilBold').fontSize(11).text(title,62,y+11,{width:470});
+  doc.fillColor(C.teal).font('TamilBold').fontSize(11).text(title,62,y+11,{width:470,link,underline:Boolean(link)});
   doc.fillColor(C.ink).font('Tamil').fontSize(9.5).text(text,62,y+32,{width:465,lineGap:4});doc.y=y+h+8;
 }
 function taFact(doc,label,value){if(doc.y+31>735)taContentPage(doc);const y=doc.y;doc.fillColor(C.muted).font('TamilBold').fontSize(8.5).text(label,54,y,{width:175});doc.fillColor(C.ink).font('Tamil').fontSize(9.5).text(clean(value),230,y,{width:310});doc.moveTo(52,y+21).lineTo(540,y+21).strokeColor(C.line).stroke();doc.y=y+31;}
@@ -229,7 +230,10 @@ async function buildTamilRahuKetuPdf({name,birth,analysis}){
   taCard(doc,'உடல் ஒழுங்கு','தூக்கம், உணவு, உடற்பயிற்சி மற்றும் மருந்தை ஒழுங்காக வைத்துக் கொள்ளுங்கள். ஒவ்வொரு மாற்றத்தையும் ராகு அல்லது கேதுவுடன் மட்டும் இணைக்காதீர்கள்.');taCard(doc,'மன அழுத்தம்','கவலை, மனச்சோர்வு, கட்டாய பழக்கம் அல்லது தனிமை அன்றாட வாழ்க்கையை பாதித்தால் தகுதியான மனநல நிபுணரிடம் பேசுங்கள்.',C.rose);taCard(doc,'ஆன்மிகப் பயிற்சி','பிரார்த்தனை, சுவாச கவனம், தினசரி குறிப்பேடு, அமைதியான நடை அல்லது சேவை போன்ற நிலையான சிறிய பயிற்சியைத் தேர்ந்தெடுக்கவும்.',C.mint);
 
   taPage(doc,'பயமில்லாத பாரம்பரிய பரிகாரங்கள்','இவை கவனம், பணிவு மற்றும் சேவைக்கான விருப்பப் பயிற்சிகள் மட்டுமே; உறுதியான பலன் தரும் வாக்குறுதி அல்ல.');
-  taCard(doc,'ராகுவுக்கான நடைமுறை','வாக்குறுதியை காப்பாற்றுங்கள், தகவலை பகிர்வதற்கு முன் சரிபாருங்கள், கட்டாய பழக்கத்தை குறையுங்கள், பெரிய முடிவுக்கு முன் இடைவெளி எடுத்துக் கொள்ளுங்கள்.',C.pale);taCard(doc,'கேதுவுக்கான நடைமுறை','தேவையற்ற பொருட்களை அகற்றுங்கள், புறக்கணிக்கப்பட்ட கடமையை முடிக்கவும், அமைதியான தியானம் அல்லது பிரார்த்தனையை தொடருங்கள்.',C.rose);taCard(doc,'தானம் மற்றும் வழிபாடு','உங்கள் வசதிக்குள் மட்டுமே தானம் செய்யுங்கள். கடன் உருவாக்கும் பரிகாரம் வேண்டாம். குடும்ப மரபு அல்லது நம்பகமான ஆசிரியரின் வழிகாட்டுதலைப் பின்பற்றுங்கள்.');
+  const visit = weeklyTempleVisit(analysis.dasha?.[0]?.name, 'ta');
+  taCard(doc, visit.title, `${visit.reason} நீங்கள் வசிக்கும் பகுதிக்கு அருகில் ஒரு கோயிலைத் தேர்ந்தெடுங்கள். தலைப்பைத் தொட்டால் வரைபடத்தில் தேடலாம். திறந்திருக்கும் நேரத்தைச் சரிபார்த்து எளிய தரிசனம் செய்யுங்கள்.`, C.mint, visit.mapUrl);
+  taCard(doc, 'விருப்பத் தலப் பயணம்', 'ராகு தலம்: திருநாகேஸ்வரம் நாகநாதசுவாமி கோயில். கேது தலம்: கீழப்பெரும்பள்ளம் நாகநாதசுவாமி கோயில். வசதிப்பட்டால் ஒரு முறை தரிசிக்கலாம்.');
+  taCard(doc,'ராகுவுக்கான நடைமுறை','வாக்குறுதியை காப்பாற்றுங்கள், தகவலை பகிர்வதற்கு முன் சரிபாருங்கள், கட்டாய பழக்கத்தை குறையுங்கள், பெரிய முடிவுக்கு முன் இடைவெளி எடுத்துக் கொள்ளுங்கள்.',C.pale);taCard(doc,'கேதுவுக்கான நடைமுறை','தேவையற்ற பொருட்களை அகற்றுங்கள், புறக்கணிக்கப்பட்ட கடமையை முடிக்கவும், அமைதியான தியானம் அல்லது பிரார்த்தனையை தொடருங்கள்.',C.rose);taCard(doc,'தானம்','உங்கள் வசதிக்குள் மட்டுமே தானம் செய்யுங்கள். கடன் உருவாக்கும் பரிகாரம் வேண்டாம்.');
 
   taPage(doc,'30 நாள் செயல் திட்டம்','இந்த அறிக்கையை சிறிய நடைமுறை முயற்சியாக மாற்றி உண்மையான விளைவுகளை மதிப்பாய்வு செய்யுங்கள்.');
   taCard(doc,'ஒரு ராகு இலக்கு',`${rh[0]} தொடர்பான ஒரு அளவிடக்கூடிய செயலைத் தேர்ந்தெடுத்து முடிவு, காலக்கெடு மற்றும் நிறைவு ஆதாரத்தை எழுதுங்கள்.`,C.mint);taCard(doc,'ஒரு கேது நிலைத்தன்மை',`${kh[0]} தொடர்பாக எளிமைப்படுத்துதல், முடித்தல், ஓய்வு, உரையாடல் அல்லது உதவி பெறுதல் ஆகியவற்றில் ஒன்றை தினசரி நடைமுறையாக்குங்கள்.`);taCard(doc,'ஒரு உறவு நடவடிக்கை','நிலைமை, உங்கள் உணர்வு, உங்கள் தேவை மற்றும் ஒரு குறிப்பிட்ட கோரிக்கையை அமைதியாகப் பகிருங்கள்.');taCard(doc,'ஒரு பண நடவடிக்கை','கடந்த 30 நாள் பரிவர்த்தனைகளை பார்த்து அடுத்த 30 நாளுக்கான ஒரு நடைமுறை விதியை அமைக்கவும்.');
@@ -317,7 +321,10 @@ export async function buildRahuKetuPdf({name,birth,analysis,language='en'}){
   card(doc,'Body and routine','Keep sleep, meals, movement and medication consistent. Record symptoms and triggers rather than attributing every change to Rahu or Ketu.');card(doc,'Mental load','Rahu can intensify focus and Ketu can reduce engagement. If worry, low mood, compulsion or isolation affects daily life, speak with a qualified professional.');card(doc,'Spiritual practice','Choose a modest practice you can sustain: prayer, breath awareness, journaling, scripture, quiet walking or service. Its value is steadiness, not fear.');card(doc,'Grounding question','What is within my control today, what needs expert help, and what can be released without neglecting responsibility?',C.mint);
 
   page(doc,'Traditional remedies without fear','These are optional disciplines for attention, humility and service—not guaranteed cures.');
-  card(doc,'For Rahu','Keep promises, verify information before sharing, reduce compulsive habits, serve excluded people and pause before high-stakes decisions.',C.pale);card(doc,'For Ketu','Simplify clutter, care for animals responsibly, practise quiet prayer or meditation, complete neglected duties and release resentment without abandoning boundaries.',C.rose);card(doc,'Giving','Donate only within your means and preferably to transparent organisations or people you can help directly. A remedy should never create debt.');card(doc,'Mantra or worship','Follow your family tradition or a trusted teacher. Consistency, ethical conduct and compassion matter more than expensive ritual.');
+  const visit = weeklyTempleVisit(analysis.dasha?.[0]?.name);
+  card(doc, visit.title, `${visit.reason} Choose one temple near where you live. Select the heading to search Maps, check the temple's opening hours, and plan a simple darshan.`, C.mint, visit.mapUrl);
+  card(doc, 'Optional pilgrimage in Tamil Nadu', 'For Rahu, visit Naganathaswamy Temple in Thirunageswaram. For Ketu, visit Naganathaswamy Temple in Keezhaperumpallam. A one-time visit is an option if travel suits you.');
+  card(doc,'For Rahu','Keep promises, verify information before sharing, reduce compulsive habits, serve excluded people and pause before high-stakes decisions.',C.pale);card(doc,'For Ketu','Simplify clutter, care for animals responsibly, practise quiet prayer or meditation, complete neglected duties and release resentment without abandoning boundaries.',C.rose);card(doc,'Giving','Donate only within your means and preferably to transparent organisations or people you can help directly. A remedy should never create debt.');
 
   page(doc,'Your 30-day action plan','Turn the report into a small experiment and review actual results after thirty days.');
   card(doc,'One Rahu goal',`Choose one measurable step connected with ${rh.name.toLowerCase()}. Define the result, deadline and evidence of completion.`,C.mint);card(doc,'One Ketu stabiliser',`Choose one repeatable practice connected with ${kh.name.toLowerCase()}: simplify, complete, rest, communicate or seek appropriate help.`);card(doc,'One relationship action','Have one calm conversation: describe the situation, your feeling, your need and one specific request.');card(doc,'One money action','Review thirty days of transactions and choose one realistic rule for the next thirty.');card(doc,'Review','Write what improved, what repeated, what evidence contradicted the report and what you will change next.');

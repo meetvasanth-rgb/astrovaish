@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { weeklyTempleVisit } from './temple-guidance.mjs';
 
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
@@ -324,6 +325,15 @@ async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, max
 }
 
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
+  if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்/i.test(question)) {
+    const major = chart?.current_vimshottari_dasha_levels?.find(period => period.level === DASHA_LEVELS[0][0]);
+    const tamil = /\p{Script=Tamil}/u.test(question);
+    const visit = weeklyTempleVisit(major?.planet, tamil ? 'ta' : 'en');
+    const nextStep = tamil
+      ? 'உங்கள் வீட்டுக்கு அருகில் உள்ள ஒரு கோயிலைத் தேர்ந்தெடுத்து, திறந்திருக்கும் நேரத்தைச் சரிபார்த்து, வாரம் ஒருமுறை எளிய தரிசனம் செய்யுங்கள்.'
+      : 'Pick one temple close to home, check its opening hours, and make a simple darshan once a week.';
+    return `${visit.title}\n\n${visit.reason} ${nextStep}`;
+  }
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return currentDoshaReply(chart);
   if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return secondMarriageReply(chart);
   if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion)\b/i.test(question)) return businessReply(question,chart);
