@@ -12,6 +12,7 @@ const kundliDownload = document.querySelector('#kundli-download');
 const kundliMessage = document.querySelector('#kundli-message');
 const rahuButton = document.querySelector('#rahu-button');
 const rahuMessage = document.querySelector('#rahu-message');
+const rahuLanguage = document.querySelector('#rahu-language');
 const forecastResult = document.querySelector('#forecast-result');
 const forecastMessage = document.querySelector('#forecast-message');
 const aiChatLog = document.querySelector('#ai-chat-log');
@@ -59,7 +60,28 @@ function showUser(user) {
   welcomeName.textContent = `Welcome, ${user.name}`;
   accountNote.textContent = 'Your verified Astrovaish account is active on this device.';
   logoutButton.hidden = false;
+  loadBirthProfile();
   loadAiHistory();
+}
+
+async function loadBirthProfile() {
+  try {
+    const {profile}=await requestJson('/api/birth-profile');
+    if(!profile?.birth)return;
+    const birth=profile.birth,pad=value=>String(value).padStart(2,'0');
+    birthForm.elements.name.value=profile.name||currentUser?.name||'';
+    birthForm.elements.date.value=`${birth.year}-${pad(birth.month)}-${pad(birth.day)}`;
+    birthForm.elements.time.value=`${pad(birth.hour)}:${pad(birth.min)}`;
+    if(profile.gender)birthForm.elements.gender.value=profile.gender;
+    birthForm.elements.place.value=birth.place||'';
+    lastGeocode={query:birth.place,place:birth.place,lat:Number(birth.lat),lon:Number(birth.lon)};
+    resolvedLocation.textContent=`${birth.place} · ${Number(birth.lat).toFixed(5)}, ${Number(birth.lon).toFixed(5)} · Saved to your account`;
+  } catch {}
+}
+
+async function saveActiveProfile(details) {
+  if(!currentUser)return;
+  await requestJson('/api/birth-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)});
 }
 
 function showSignedOut() {
@@ -243,6 +265,7 @@ async function askRishiDev(details, question) {
   aiChatLog.scrollTop = aiChatLog.scrollHeight;
   message(aiMessage, 'Rishi Dev is reading the verified chart details…');
   try {
+    await saveActiveProfile(details);
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ birth:details.birth, question })
@@ -268,6 +291,7 @@ aiChatForm.addEventListener('submit', async event => {
 async function generateKundli(details) {
   kundliButton.disabled=true; kundliDownload.hidden=true; message(kundliMessage,'Preparing your complete Kundli…');
   try {
+    await saveActiveProfile(details);
     const result=await requestJson('/api/premium-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)});
     kundliUrl=result.downloadUrl; kundliName=result.filename; kundliDownload.hidden=false; message(kundliMessage,'Your Premium Kundli is ready.','success');
   } catch(error) { message(kundliMessage,error.message,'error'); }
@@ -293,7 +317,7 @@ kundliDownload.addEventListener('click', async () => {
 
 async function generateRahu(details) {
   rahuButton.disabled=true; message(rahuMessage,'Calculating natal and current Rahu–Ketu positions…');
-  try { const response=await fetch('/api/rahu-ketu-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)}); await downloadResponse(response,`astrovaish-${String(details.name).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-rahu-ketu-report.pdf`); message(rahuMessage,'Your Rahu–Ketu report has downloaded.','success'); }
+  try { await saveActiveProfile(details); const language=rahuLanguage.value; const response=await fetch('/api/rahu-ketu-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,language})}); const suffix=language==='ta'?'rahu-ketu-tamil-report':'rahu-ketu-report'; await downloadResponse(response,`astrovaish-${String(details.name).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${suffix}.pdf`); message(rahuMessage,language==='ta'?'உங்கள் ராகு–கேது அறிக்கை பதிவிறக்கம் செய்யப்பட்டது.':'Your Rahu–Ketu report has downloaded.','success'); }
   catch(error){message(rahuMessage,error.message,'error');} finally{rahuButton.disabled=false;}
 }
 
@@ -312,7 +336,7 @@ function addForecastValue(parent,label,value) {
 
 async function generateForecast(type, details) {
   document.querySelectorAll('[data-forecast]').forEach(item=>item.disabled=true); forecastResult.hidden=true; forecastResult.replaceChildren(); message(forecastMessage,'Preparing your forecast…');
-  try { const payload={type,sign:document.querySelector('#forecast-sign').value}; if(type==='vedic') payload.birth=details.birth; const result=await requestJson('/api/forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const title=document.createElement('h3'); title.textContent=type==='vedic'?'Vedic Nakshatra forecast':`${type[0].toUpperCase()+type.slice(1)} ${payload.sign} horoscope`; forecastResult.append(title); Object.entries(result.data||{}).forEach(([key,value])=>addForecastValue(forecastResult,key.replaceAll('_',' '),value)); forecastResult.hidden=false; message(forecastMessage,result.cacheHit?'Loaded from today’s saved forecast.':'Your forecast is ready.','success'); }
+  try { await saveActiveProfile(details); const payload={type,sign:document.querySelector('#forecast-sign').value}; if(type==='vedic') payload.birth=details.birth; const result=await requestJson('/api/forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const title=document.createElement('h3'); title.textContent=type==='vedic'?'Vedic Nakshatra forecast':`${type[0].toUpperCase()+type.slice(1)} ${payload.sign} horoscope`; forecastResult.append(title); Object.entries(result.data||{}).forEach(([key,value])=>addForecastValue(forecastResult,key.replaceAll('_',' '),value)); forecastResult.hidden=false; message(forecastMessage,result.cacheHit?'Loaded from today’s saved forecast.':'Your forecast is ready.','success'); }
   catch(error){message(forecastMessage,error.message,'error');} finally{document.querySelectorAll('[data-forecast]').forEach(item=>item.disabled=false);}
 }
 
