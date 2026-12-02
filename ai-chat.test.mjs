@@ -32,16 +32,18 @@ test('current questions request transits and use the birth-place timezone', () =
 });
 
 test('Rishi Dev uses the Sarvam conversational model and verified facts', async () => {
-  let request;
+  const requests=[];
   const reply = await createRishiReply({
     question:'What should I focus on?',
     chart:{ natal_planets:[{ name:'Moon', sign:'Virgo' }], current_vimshottari_dasha:{ major:'Saturn' } },
     history:[]
   }, { SARVAM_API_KEY:'test-key' }, async (url, options) => {
-    request = { url, options, body:JSON.parse(options.body) };
+    requests.push({ url, options, body:JSON.parse(options.body) });
     return { ok:true, async json() { return { choices:[{ message:{ content:'**Focus** on steady routines.' } }] }; } };
   });
+  const request=requests[0];
   assert.equal(reply, 'Focus on steady routines.');
+  assert.equal(requests.length,2);
   assert.equal(request.url, 'https://api.sarvam.ai/v1/chat/completions');
   assert.equal(request.options.headers['api-subscription-key'], 'test-key');
   assert.equal(request.body.model, 'sarvam-105b-conversations');
@@ -51,6 +53,40 @@ test('Rishi Dev uses the Sarvam conversational model and verified facts', async 
   assert.match(request.body.messages[0].content, /"none" is neutral/i);
   assert.match(request.body.messages[0].content, /plain text only/i);
   assert.match(request.body.messages[0].content, /An empty house is not a reason to refuse a reading/i);
+  assert.match(requests[1].body.messages[0].content, /final factual editor/i);
+  assert.match(requests[1].body.messages[0].content, /A dated transit snapshot proves only that date/i);
+});
+
+test('a current Dosha question is distinguished from Dasha without inventing an affliction', async () => {
+  let called=false;
+  const reply=await createRishiReply({question:'How is my current dosha?',chart:{current_vimshottari_dasha_levels:[{level:'Mahadasha (major period)',planet:'Jupiter',start:'2014',end:'2030'}]}},{SARVAM_API_KEY:'test-key'},async()=>{called=true;});
+  assert.equal(called,false);
+  assert.match(reply,/mean your current Dasha, not Dosha/i);
+  assert.match(reply,/Jupiter/);
+  assert.match(reply,/will not invent/i);
+  assert.doesNotMatch(reply,/Kaal Sarp-type/i);
+});
+
+test('second marriage and software questions use deterministic chart logic without an LLM call', async () => {
+  const planets=[
+    {name:'Ascendant',sign:'Aries',normDegree:25.34},{name:'Sun',sign:'Taurus',normDegree:26.33},{name:'Mars',sign:'Taurus',normDegree:10.47},
+    {name:'Mercury',sign:'Gemini',normDegree:11.54},{name:'Venus',sign:'Gemini',normDegree:13.33},{name:'Moon',sign:'Virgo',normDegree:12.71},
+    {name:'Jupiter',sign:'Virgo',normDegree:7.15},{name:'Saturn',sign:'Virgo',normDegree:9.43},{name:'Rahu',sign:'Cancer',normDegree:10.4},{name:'Ketu',sign:'Capricorn',normDegree:10.4}
+  ];
+  const dasha={major:{planet:'Jupiter',start:'2014',end:'2030'},minor:{planet:'Moon',start:'2025',end:'2027'},sub_minor:{planet:'Venus',start:'2026',end:'2027'}};
+  const transit=[[{name:'Jupiter',sign:'Leo'},{name:'Saturn',sign:'Pisces'},{name:'Rahu',sign:'Aquarius'}]];
+  const chart=chartContext(planets,dasha,transit,['2026-12-02T00:00:00.000Z']);
+  let called=false;
+  const marriage=await createRishiReply({question:'Is there a possibility for second marriage?',chart},{},async()=>{called=true;});
+  const business=await createRishiReply({question:'I want to develop software and expand in the next year. Is that fine?',chart},{},async()=>{called=true;});
+  assert.equal(called,false);
+  assert.match(marriage,/moderate astrological possibility/i);
+  assert.match(marriage,/Sun and Mars/);
+  assert.doesNotMatch(marriage,/empty|unoccupied|Kaal Sarp/i);
+  assert.match(business,/moderate-to-strong support/i);
+  assert.match(business,/working product/);
+  assert.match(business,/2026-12-02/);
+  assert.match(business,/dated checkpoints/i);
 });
 
 test('AI chat history is retained for the signed-in user', async () => {

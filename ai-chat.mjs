@@ -243,7 +243,90 @@ function verifiedFactSheet(chart) {
   return lines.join('\n');
 }
 
+function cleanReply(value) {
+  return String(value || '').trim().replace(/\\?\*/g, '').replace(/`/g, '').replace(/^#{1,6}\s*/gm, '');
+}
+
+function currentDoshaReply(chart) {
+  const periods = chart?.current_vimshottari_dasha_levels || [];
+  const timing = periods.length
+    ? periods.map(period => `${period.level}: ${period.planet}${period.start || period.end ? ` (${period.start || 'start unavailable'} to ${period.end || 'end unavailable'})` : ''}`).join('; ')
+    : 'No verified Dasha sequence was returned.';
+  return `You may mean your current Dasha, not Dosha. Your verified Vimshottari sequence is: ${timing}. A Dasha is a timing period. A Dosha is a specific natal-chart condition such as Manglik or Kaal Sarp and is not described as a “current Dosha.” This chart packet does not contain a verified Dosha screening, so I will not invent or label one from ordinary planetary placements. If you meant Dasha, the sequence above is your direct answer; if you meant a particular Dosha, name it and I can check only the required calculation.`;
+}
+
+function chartHouse(chart, number) {
+  return chart?.derived_vedic_chart?.houses?.find(house => house.house === number) || null;
+}
+
+function chartPlanet(chart, name) {
+  return chart?.natal_planets?.find(planet => planet.planet.toLowerCase() === String(name).toLowerCase()) || null;
+}
+
+function periodText(period) {
+  return `${period.level}: ${period.planet}${period.start || period.end ? ` (${period.start || 'start unavailable'} to ${period.end || 'end unavailable'})` : ''}`;
+}
+
+function secondMarriageReply(chart) {
+  const seventh=chartHouse(chart,7),second=chartHouse(chart,2),ninth=chartHouse(chart,9);
+  if(!seventh||!second||!ninth)return 'The supplied chart is incomplete, so I cannot responsibly assess a second marriage yet. The Ascendant and house-lord calculation must be available first.';
+  const periods=chart.current_vimshottari_dasha_levels||[];
+  const activeRelationship=periods.filter(period=>[seventh.lord,'Venus','Jupiter'].includes(period.planet));
+  const aspects=chart.derived_vedic_chart?.classical_planetary_aspects||[];
+  const laterUnionAspects=aspects.filter(aspect=>[2,7,9].includes(aspect.aspect_house)&&['Venus','Jupiter'].includes(aspect.planet));
+  const indication=activeRelationship.some(period=>period.planet===seventh.lord)&&laterUnionAspects.length?'moderate':'low to moderate';
+  const seventhLord=chartPlanet(chart,seventh.lord);
+  const ninthLord=chartPlanet(chart,ninth.lord);
+  const familyBodies=second.occupants.length?second.occupants.join(' and '):'no direct natal planet';
+  const timing=activeRelationship.length?`The currently relevant relationship-linked period is ${activeRelationship.map(periodText).join('; ')}.`:'No relationship-linked planet appears in the supplied current Dasha levels.';
+  return `There is a ${indication} astrological possibility of a second marriage, but the chart supplied here does not justify calling it certain. The 7th house is ${seventh.sign}; its lord ${seventh.lord} is placed in House ${seventhLord?.house || 'unavailable'} in ${seventhLord?.sign || 'an unavailable sign'}. For a later union, the 2nd house of family continuity contains ${familyBodies}, while the 9th house is ${ninth.sign} and its lord ${ninth.lord} is placed in House ${ninthLord?.house || 'unavailable'}. ${laterUnionAspects.length?`The verified aspect list includes ${laterUnionAspects.map(aspect=>`${aspect.planet} aspecting House ${aspect.aspect_house}`).join(' and ')}, which is why the possibility is not dismissed.`:'The verified aspect list does not add a strong Venus or Jupiter connection to Houses 2, 7 or 9.'} ${timing} The practical conclusion is that relationship opportunities can be taken seriously, but an exact remarriage window needs the future Dasha sequence and a verified Navamsa calculation; a single transit snapshot is not enough.`;
+}
+
+const BUSINESS_THEMES={1:'personal direction',2:'revenue and reserves',3:'product skills, sales and communication',4:'home base and infrastructure',5:'strategy and product creation',6:'operations, service and competition',7:'clients and partnerships',8:'shared money and risk',9:'mentors, learning and expansion',10:'execution and reputation',11:'gains and networks',12:'expenses and behind-the-scenes work'};
+
+function businessCheckpoints(chart) {
+  const snapshots=chart?.transit_snapshots||[];
+  if(!snapshots.length)return 'No verified transit checkpoints were supplied, so I will not invent month-by-month timing.';
+  return snapshots.map(snapshot=>{
+    const bodies=['Jupiter','Saturn','Rahu'].map(name=>snapshot.planets.find(planet=>planet.planet===name)).filter(Boolean);
+    return `${String(snapshot.as_of||'').slice(0,10)}: ${bodies.map(body=>`${body.planet} in natal House ${body.house}, emphasizing ${BUSINESS_THEMES[body.house]||'that life area'}`).join('; ')}`;
+  }).join('. ')+'. These are dated checkpoints, not claims that a planet remains there for the whole intervening year.';
+}
+
+function businessReply(question, chart) {
+  const second=chartHouse(chart,2),third=chartHouse(chart,3),sixth=chartHouse(chart,6),tenth=chartHouse(chart,10),eleventh=chartHouse(chart,11);
+  if(!second||!third||!sixth||!tenth||!eleventh)return 'The supplied chart is incomplete, so I cannot responsibly assess business timing yet.';
+  const mercury=chartPlanet(chart,'Mercury');
+  const tenthLord=chartPlanet(chart,tenth.lord),eleventhLord=chartPlanet(chart,eleventh.lord);
+  const periods=chart.current_vimshottari_dasha_levels||[];
+  const activeBusiness=periods.filter(period=>[tenth.lord,eleventh.lord,'Mercury','Jupiter','Venus'].includes(period.planet));
+  const software=/\b(?:softwares?|apps?|saas|technology|tech|coding|platform)\b/i.test(question);
+  const softwareSupport=software&&mercury&&[3,6,10,11].includes(mercury.house);
+  const headline=softwareSupport?'Your chart gives moderate-to-strong support for building a software or service business, but rapid expansion should be earned in stages.':'Your chart gives moderate support for business development, with execution and cash discipline more important than rapid expansion.';
+  const skillEvidence=mercury?`Mercury is in House ${mercury.house} in ${mercury.sign}, connecting your working style with ${BUSINESS_THEMES[mercury.house]}.`:'';
+  const careerEvidence=`The 10th-house lord ${tenth.lord} is in House ${tenthLord?.house || 'unavailable'}, and the 11th-house lord ${eleventh.lord} is in House ${eleventhLord?.house || 'unavailable'}; this links career and gains with ${BUSINESS_THEMES[tenthLord?.house]||'the supplied placements'}.`;
+  const dashaEvidence=activeBusiness.length?`The relevant active timing layers are ${activeBusiness.map(periodText).join('; ')}.`:'No business-linked planet is present in the supplied current Dasha levels.';
+  return `${headline} ${skillEvidence} ${careerEvidence} The 2nd house of resources contains ${second.occupants.length?second.occupants.join(' and '):'no direct natal planet'}, so pricing, reserves and speech should be handled deliberately rather than emotionally. ${dashaEvidence} ${businessCheckpoints(chart)} For the next year, use three gates: first build a working product, then prove repeat customer demand, and only then expand hiring and fixed costs. The chart supports disciplined product-building more clearly than a large one-step expansion, so scale from measured usage, retention and cash flow—not from prediction alone.`;
+}
+
+async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, maxTokens=900 } = {}) {
+  const response = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'api-subscription-key': env.SARVAM_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model:'sarvam-105b-conversations', messages, temperature, max_tokens:maxTokens }),
+    signal: AbortSignal.timeout(45_000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error('Rishi Dev is temporarily unavailable. Please try again shortly.');
+  const reply = data?.choices?.[0]?.message?.content;
+  if (typeof reply !== 'string' || !reply.trim()) throw new Error('Rishi Dev could not prepare an answer. Please try again.');
+  return cleanReply(reply);
+}
+
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
+  if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return currentDoshaReply(chart);
+  if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return secondMarriageReply(chart);
+  if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion)\b/i.test(question)) return businessReply(question,chart);
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);
   const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person.
@@ -257,11 +340,13 @@ ACCURACY RULES:
 - Do not use the words "empty", "unoccupied", or "unsupported" for a house in the final answer. When a house has no occupants, discuss its sign, lord, lord placement, and aspects without treating absence as evidence.
 - A planet occupies exactly one supplied natal house. Never place the same planet in another house. A planet is "active in Dasha" only when it is explicitly listed under CURRENT VIMSHOTTARI DASHA LEVELS.
 - transit_snapshots are separate from natal planets and are labelled by date. Compare them to the natal houses to explain changing phases. If absent, limit timing claims to supplied Dasha dates.
+- A transit snapshot proves a position only on its labelled date. Never claim that a planet enters, moves through, shifts, or remains in a sign for a span of months from isolated snapshots. Describe each snapshot by its exact date.
 - Answer the actual question in the first two sentences. Use a clear judgement such as low, moderate, or strong astrological indication when the user asks about a possibility. Never hide the conclusion behind disclaimers.
 - For marriage questions, examine the 7th house, 7th lord, Venus, Jupiter, relationship-relevant aspects, Dasha support, and supplied transits. For a second-marriage question, also consider the 2nd house of family continuity and the 9th house used by some Vedic traditions for a later union. A second marriage is not confirmed or denied by an empty or occupied 7th house alone.
 - For business and wealth, examine the 2nd, 6th, 10th, and 11th houses and their lords, relevant planets, Dasha support, and supplied transits. For a multi-year question, divide the answer into meaningful time phases from the dated snapshots.
 - Mention only the chart factors needed to justify the conclusion; do not dump all placements or all five Dasha layers.
 - Do not begin with "astrology cannot know" or repeatedly say data is unavailable. If an important input is absent, say what can still be concluded, then name the limitation once at the end in one short sentence.
+- Never diagnose or name Kaal Sarp, Manglik, Graha Dosha, Pitru Dosha, Nadi Dosha, or any other Dosha unless that exact screening result appears in VERIFIED CHART FACTS.
 - Give practical guidance tied to the reading, but do not guarantee outcomes, frighten the user, diagnose health conditions, or give legal, investment, gambling, or medical instructions.
 - Return plain text only. Do not use Markdown symbols such as asterisks, hashes, underscores, backticks, or tables. Avoid repetitive generic advice.
 
@@ -272,15 +357,25 @@ ${facts}`;
     ...history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item?.content === 'string'),
     { role: 'user', content: question }
   ];
-  const response = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'api-subscription-key': env.SARVAM_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'sarvam-105b-conversations', messages, temperature: 0.18, max_tokens: 900 }),
-    signal: AbortSignal.timeout(45_000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error('Rishi Dev is temporarily unavailable. Please try again shortly.');
-  const reply = data?.choices?.[0]?.message?.content;
-  if (typeof reply !== 'string' || !reply.trim()) throw new Error('Rishi Dev could not prepare an answer. Please try again.');
-  return reply.trim().replace(/\\?\*/g, '').replace(/`/g, '').replace(/^#{1,6}\s*/gm, '');
+  const draft = await sarvamCompletion(messages, env, fetchImpl);
+  const audit = `You are the final factual editor for a Vedic astrology answer. Rewrite the draft so every factual statement is supported by the fact sheet. Preserve a useful direct conclusion and practical guidance, but remove every unsupported claim.
+
+NON-NEGOTIABLE CHECKS:
+- Never use an unoccupied house as positive or negative evidence. Do not use the words empty, unoccupied, or unsupported for a house.
+- A planet occupies only the natal house stated in the fact sheet. Do not move it to another house.
+- Call a planet active in Dasha only if it is listed in the Dasha section.
+- A dated transit snapshot proves only that date. Do not claim a planet enters, stays, moves through, or shifts across a longer period.
+- Do not invent a Dosha, divisional-chart result, aspect, conjunction, date, event, or guarantee.
+- Do not repeat disclaimers. Put at most one short limitation sentence at the end.
+- Return plain text only, without Markdown.
+
+USER QUESTION:
+${question}
+
+VERIFIED FACT SHEET:
+${facts}
+
+DRAFT TO CORRECT:
+${draft}`;
+  return sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 });
 }
