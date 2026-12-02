@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
-import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
+import { analyseRahuKetu, buildRahuKetuPdf, tamilTransitStageNotes } from './rahu-ketu-report.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
@@ -215,6 +215,21 @@ test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () 
   const tamilPdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis, language:'ta' });
   assert.equal(tamilPdf.subarray(0,5).toString(), '%PDF-');
   assert.ok(tamilPdf.length>100_000);
+});
+
+test('Tamil report timeline explains what changes between consecutive ranges', () => {
+  const stages = [
+    {start:'2026-12-06',end:'2027-04-10',rahu:{nakshatra:'Dhanishta'},ketu:{nakshatra:'Ashlesha'}},
+    {start:'2027-04-10',end:'2027-08-14',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Ashlesha'}},
+    {start:'2027-08-14',end:'2027-12-18',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Pushya'}}
+  ];
+  const notes = tamilTransitStageNotes(stages);
+  assert.deepEqual(notes.map(note => note.start), stages.map(stage => stage.start));
+  assert.match(notes[0].text, /சிறிய முயற்சி.*குறுஞ்செய்தியில்/);
+  assert.match(notes[1].text, /வீட்டுப் பொறுப்புகளுக்கும் ஓய்வுக்கும்/);
+  assert.doesNotMatch(notes[1].text, /குறுஞ்செய்தியில்/);
+  assert.match(notes[2].text, /இடையூறு செய்யும் ஒரு சிக்கலை/);
+  assert.doesNotMatch(notes[2].text, /வீட்டுப் பொறுப்புகளுக்கும் ஓய்வுக்கும்/);
 });
 
 test('horoscope calls use the existing access token and requested endpoint', async () => {
