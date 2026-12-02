@@ -332,7 +332,8 @@ export function createServer() {
         const specialist = payload.specialist ?? 'rishi-dev';
         if (!['rishi-dev', 'meera', 'compare'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
         if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
-        const personalReply = personalRelationshipReply(question);
+        const history = specialist === 'compare' ? [] : await loadAiHistory(currentUser.id, 10, specialist);
+        const personalReply = personalRelationshipReply(question, history);
         const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
         let chart = null;
         if (!personalReply) {
@@ -383,10 +384,10 @@ export function createServer() {
           return send(res, 200, { specialist, answers });
         }
         const freshReading = chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
-        const history = freshReading || (specialist === 'rishi-dev' && personalReply) ? [] : await loadAiHistory(currentUser.id, 10, specialist);
+        const replyHistory = freshReading ? [] : history;
         const reply = specialist === 'rishi-dev'
-          ? personalReply || await createRishiReply({ question, chart, history })
-          : await createMeeraReply({ question, chart, history });
+          ? personalReply || await createRishiReply({ question, chart, history:replyHistory })
+          : await createMeeraReply({ question, chart, history:replyHistory });
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
         return send(res, 200, { specialist, reply });

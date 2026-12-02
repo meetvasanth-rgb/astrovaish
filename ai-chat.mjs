@@ -372,11 +372,31 @@ const LOVE_THEMES = {
   11: 'make time for friendships and activities where you can get to know people gradually'
 };
 
-export function personalRelationshipReply(question) {
+const MARRIAGE_OUTLOOK = /\b(?:will|can|could)\s+(?:(?:my|our|the|this)\s+)?marriage\b[^.!?]{0,45}\b(?:last|sustain|survive|work|recover|end|fall apart)\b/i;
+
+export function personalRelationshipReply(question, history = []) {
   const unhappy = /\b(?:unhappy|not happy|miserable|struggling)\s+(?:with|in)\s+(?:(?:my|our|the)\s+)?(?:marriage|relationship)\b/i.test(question)
     || /\b(?:i(?:['’]m| am)|am) married\b[^.!?]*\b(?:unhappy|not happy|miserable)\b/i.test(question);
   const outsideRelationship = /\b(?:(?:having|i have) (?:(?:a|an|some|a few|few|several) )?affairs?|i(?:['’]m| am| have been) (?:cheating|seeing someone else))\b/i.test(question);
-  if (!unhappy && !outsideRelationship) return null;
+  const lastQuestion = history.findLast(item => item?.role === 'user')?.content ?? '';
+  const marriageContext = MARRIAGE_OUTLOOK.test(lastQuestion) ||
+    /\b(?:marriage|married|wife|husband|spouse)\b/i.test(lastQuestion);
+  const aboutMarriage = marriageContext || /\b(?:my|our) (?:marriage|wife|husband|spouse)\b/i.test(question);
+  const stillTalk = /\b(?:still|do)\s+(?:talk|communicate)\b|\b(?:talk|talking|communicate|communicating)\s+(?:with|to)\s+each other\b/i.test(question)
+    && !/\b(?:don['’]t|do not|never|not|no longer)\s+(?:still\s+)?(?:talk|communicat)/i.test(question);
+  const liveTogether = /\b(?:live|living|stay(?:ing)?)\s+(?:together|in the same (?:home|house))\b/i.test(question)
+    && !/\b(?:don['’]t|do not|not|no longer)\s+(?:live|living|stay|staying)\b/i.test(question);
+  if (aboutMarriage && (stillTalk || liveTogether)) {
+    const fact = stillTalk && liveTogether ? 'You’re still living together and talking' :
+      stillTalk ? 'You’re still talking' : 'You’re still living together';
+    return `${fact}. Whether the marriage can improve depends in part on whether both of you want to rebuild it and can talk honestly about what has changed.\n\n${stillTalk
+      ? 'When you talk, is it mostly about day-to-day things, or can you also talk openly about how you both feel?'
+      : 'Have you been able to talk openly about whether you both want to work on the marriage?'}`;
+  }
+  if (!unhappy && !outsideRelationship) {
+    if (MARRIAGE_OUTLOOK.test(question)) return 'A horoscope can offer a way to reflect on relationship patterns. Whether your marriage can recover depends on what’s happening between you and what each of you wants.\n\nWhat has changed most between you lately?';
+    return null;
+  }
 
   const opening = unhappy
     ? 'It sounds like you’re unhappy in your marriage. Start by naming what feels missing: affection, trust, or the ability to talk honestly.'
@@ -384,12 +404,7 @@ export function personalRelationshipReply(question) {
   const agreements = outsideRelationship
     ? 'If the outside relationships go beyond what you and your spouse agreed to, consider pausing them while you decide what you want. When it’s safe to talk, be honest about where things stand so your spouse can make their own decisions too.'
     : 'If it feels safe, tell your spouse one specific thing you miss and ask how they’ve been feeling. Their response can help you decide whether you both want to work on it.';
-  return [
-    opening,
-    'Take some time to decide whether you want to try rebuilding the marriage, discuss different boundaries you both agree to, or consider separating.',
-    agreements,
-    'What feels more important to figure out first: what would need to change in the marriage, or whether you still want to be in it?'
-  ].join('\n\n');
+  return `${opening} ${agreements}\n\nWhat feels more urgent to figure out: what would need to change, or whether you want to stay?`;
 }
 
 function relationshipReply(chart) {
@@ -464,6 +479,8 @@ export async function createMeeraReply({ question, chart, history = [] }, env = 
   if (!key) throw new Error('Meera is not configured yet.');
   const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. Answer in the language of the current question. Aim for 110–170 words in short plain-text paragraphs.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
+For a personal follow-up, start from the specific detail the user just clarified. Give one practical takeaway in one or two short paragraphs. Ask at most one question, only if its answer would change your guidance. Never ask for something the user has just answered. If they ask whether a marriage will last, explain what their specific situation tells you and what still depends on both partners’ choices.
+Honor the latest explicit language request in this conversation, including when the user writes their next question in another language.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
 Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
 The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
@@ -494,7 +511,7 @@ ${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, /\p{S
 }
 
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
-  const personalReply = personalRelationshipReply(question);
+  const personalReply = personalRelationshipReply(question, history);
   if (personalReply) return personalReply;
   if (chart?.rahu_ketu_cycle) {
     const { start, rahu, ketu } = chart.rahu_ketu_cycle;

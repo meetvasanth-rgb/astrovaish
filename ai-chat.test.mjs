@@ -222,6 +222,21 @@ test('a personal marriage disclosure gets a direct reply without astrology or a 
   assert.doesNotMatch(reply, /houses?|dasha|transit|second marriage/i);
 });
 
+test('marriage follow-ups use the new detail and ask only one useful question', async () => {
+  const question = 'Will my marriage last?';
+  const noModel = () => assert.fail('This conversation should not require an astrology or AI lookup');
+  const opening = await createRishiReply({ question }, {}, noModel);
+  assert.match(opening, /what’s happening between you and what each of you wants/);
+  const history = [{ role:'user', content:question }, { role:'assistant', content:opening }];
+  const followUp = await createRishiReply({
+    question:'We live in the same house and still talk every day.', history
+  }, {}, noModel);
+  assert.match(followUp, /^You’re still living together and talking/);
+  assert.match(followUp, /day-to-day things.*how you both feel/);
+  assert.equal(followUp.match(/\?/g)?.length, 1);
+  assert.doesNotMatch(followUp, /are you still talking|houses?|dasha|transit/i);
+});
+
 test('the natal chart profile is reused for the same user and birth details', async () => {
   const userId = `profile-${Date.now()}`;
   const birth = { day:11, month:6, year:1981, hour:3, min:52, lat:9.37, lon:78.83, tzone:5.5 };
