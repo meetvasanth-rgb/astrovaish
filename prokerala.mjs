@@ -120,8 +120,8 @@ function planetAtLongitude(name,longitude) {
   return {name,sign:WESTERN_SIGNS[index],normDegree:fullDegree%30,fullDegree,nakshatra:lunarMansion.nakshatra,pada:lunarMansion.pada,isRetro:true};
 }
 
-export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), env=process.env, fetchImpl=fetch }) {
-  const sharedKey=`${dayKey(referenceDate)}|${Number(birth.tzone)||0}`;
+export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), upcomingDays=14, env=process.env, fetchImpl=fetch }) {
+  const sharedKey=`${dayKey(referenceDate)}|${Number(birth.tzone)||0}|${upcomingDays}`;
   const shared=nodeCycleCache.get(sharedKey);
   if(shared&&shared.expiresAt>Date.now())return shared.value;
   let apiCalls=0;
@@ -144,7 +144,7 @@ export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), env=
   const signFloor=Math.floor(longitude/30)*30;
   const currentStart=moveDays(reference,-((signFloor+30-longitude)/rate));
   const currentEnd=moveDays(reference,(longitude-signFloor)/rate);
-  const useUpcoming=(currentEnd-reference)/86_400_000<=14;
+  const useUpcoming=(currentEnd-reference)/86_400_000<=upcomingDays;
   const selectedStart=useUpcoming?currentEnd:currentStart;
   const selectedEnd=useUpcoming?moveDays(selectedStart,30/rate):currentEnd;
   const localPositions=date=>{

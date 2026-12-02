@@ -7,7 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastHorizonYears, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, needsCurrentTransits, personalRelationshipReply, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -336,19 +336,16 @@ export function createServer() {
         const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
         let chart = null;
         if (!personalReply) {
-          const wantsTransits = needsCurrentTransits(question);
-          const horizonYears = forecastHorizonYears(question);
           const now = new Date();
+          const nodeRequest = rahuKetuRequest(question, now);
+          if (nodeRequest && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
           const savedNatal = await loadAiProfile(currentUser.id, birth);
-          const transitDates = wantsTransits
-            ? horizonYears > 0
-              ? [...new Set([0, Math.max(1, Math.ceil(horizonYears / 2)), horizonYears])].map(years => new Date(Date.UTC(now.getUTCFullYear() + years, now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes())))
-              : [now]
-            : [];
-          const [planets, dasha, transitResults] = await Promise.all([
+          const transitDates = nodeRequest ? [] : forecastTransitDates(question, now);
+          const [planets, dasha, transitResults, nodeCycle] = await Promise.all([
             savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
-            providerCall('current_vdasha', birth),
-            Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date))))
+            nodeRequest ? Promise.resolve({ ok:true, data:null }) : providerCall('current_vdasha', birth),
+            Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
+            nodeRequest ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
           ]);
           if (!planets.ok) throw new Error(planets.error);
           if (!dasha.ok) throw new Error(dasha.error);
@@ -356,6 +353,22 @@ export function createServer() {
           if (failedTransit) throw new Error(failedTransit.error);
           if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
           chart = chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
+          if (nodeCycle) {
+            const { rahu, ketu } = analyseRahuKetu({
+              natalPlanets:planets.data,
+              transitPlanets:[nodeCycle.selected.rahu, nodeCycle.selected.ketu]
+            });
+            chart.rahu_ketu_cycle = {
+              start:nodeCycle.selected.start, end:nodeCycle.selected.end, rahu, ketu,
+              ...(nodeCycle.useUpcoming ? { previousRahuSign:nodeCycle.current.rahu.sign, previousKetuSign:nodeCycle.current.ketu.sign } : {})
+            };
+          } else if (transitDates.length > 1) {
+            const major = chart.current_vimshottari_dasha_levels.find(period => period.level.startsWith('Mahadasha'))?.planet?.toLowerCase();
+            if (['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)) {
+              const schedule = await providerCall(`sub_vdasha/${major}`, birth).catch(() => null);
+              if (schedule?.ok) chart.forecast_antardashas = forecastAntardashas(schedule.data, now, transitDates.at(-1));
+            }
+          }
         }
         await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
         if (specialist === 'compare') {
@@ -369,7 +382,8 @@ export function createServer() {
           }));
           return send(res, 200, { specialist, answers });
         }
-        const history = specialist === 'rishi-dev' && personalReply ? [] : await loadAiHistory(currentUser.id, 10, specialist);
+        const freshReading = chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
+        const history = freshReading || (specialist === 'rishi-dev' && personalReply) ? [] : await loadAiHistory(currentUser.id, 10, specialist);
         const reply = specialist === 'rishi-dev'
           ? personalReply || await createRishiReply({ question, chart, history })
           : await createMeeraReply({ question, chart, history });

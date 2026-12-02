@@ -131,15 +131,68 @@ function normalizedDasha(value) {
 }
 
 export function needsCurrentTransits(question) {
-  return /\b(now|current|currently|today|future|upcoming|next|coming|possib(?:ility|lity|ilities)|when|timing|this (?:time|week|month|year)|at present|right now|\d+\s*(?:month|months|year|years))\b/i.test(String(question || ''));
+  return forecastHorizonMonths(question) > 0 || /\b(now|current|currently|today|next|coming|this (?:time|week|month|year)|at present|right now)\b/i.test(String(question || ''));
+}
+
+const NUMBER_WORDS = ['a','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const MONTH_WORDS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி/i;
+
+export function forecastHorizonMonths(question) {
+  const text = String(question || '');
+  const match = text.match(/\b(?:next|coming|for|over)\s+(?:the\s+)?(?:(\d{1,2}|[a-z]+)[\s-]+)?(months?|years?)\b/i);
+  if (match) {
+    const count = !match[1] || match[1].toLowerCase() === 'a' ? 1 : Number(match[1]) || NUMBER_WORDS.indexOf(match[1].toLowerCase());
+    if (count > 0) return Math.min(60, count * (match[2].toLowerCase().startsWith('year') ? 12 : 1));
+  }
+  if (/\b(?:future|upcoming|when|timing|possib(?:ility|lity|ilities))\b/i.test(text)) return 24;
+  return 0;
 }
 
 export function forecastHorizonYears(question) {
-  const text = String(question || '');
-  const match = text.match(/\b(?:next|coming|over the next)\s+(\d{1,2})\s*years?\b/i);
-  if (match) return Math.max(1, Math.min(5, Number(match[1])));
-  if (/\b(?:future|upcoming|when|timing|possib(?:ility|lity|ilities))\b/i.test(text)) return 2;
-  return 0;
+  return Math.ceil(forecastHorizonMonths(question) / 12);
+}
+
+export function forecastTransitDates(question, now) {
+  const months = forecastHorizonMonths(question);
+  if (!months) return needsCurrentTransits(question) ? [now] : [];
+  const addMonths = offset => {
+    const date = new Date(now);
+    const day = date.getUTCDate();
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() + offset);
+    const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    date.setUTCDate(Math.min(day, lastDay));
+    return date;
+  };
+  return [...new Set([0, Math.ceil(months / 2), months])].map(addMonths);
+}
+
+export function rahuKetuRequest(question, now) {
+  if (!PEYARCHI.test(question) || !/\b(?:rahu|k[eh]th?u|ketu)\b|ராகு|கேது/i.test(question)) return null;
+  const dated = question.match(/\b([a-z]{3,9})\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?,?)?\s+(20\d{2})\b/i);
+  const monthName = dated?.[1].toLowerCase();
+  const month = MONTH_WORDS.findIndex(name => name === monthName || name.slice(0,3) === monthName);
+  if (month < 0) return { referenceDate:now };
+  const year = Number(dated[2]);
+  const referenceDate = new Date(Date.UTC(year, month, 1, 12));
+  const upcomingDays = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return { referenceDate, upcomingDays };
+}
+
+export function dashaDate(value) {
+  const match = String(value ?? '').match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s|$)/);
+  if (match) return Date.parse(`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}/.test(value ?? '') ? Date.parse(String(value).slice(0,10)) : NaN;
+}
+
+export function forecastAntardashas(rows, firstDate, lastDate) {
+  const firstDay = Date.parse(firstDate.toISOString().slice(0,10));
+  const lastDay = Date.parse(lastDate.toISOString().slice(0,10));
+  return (Array.isArray(rows) ? rows : []).filter(row => typeof row?.planet === 'string'
+    && dashaDate(row.start) <= lastDay && dashaDate(row.end) >= firstDay)
+    .sort((a, b) => dashaDate(a.start) - dashaDate(b.start))
+    .map(({ planet, start, end }) => ({ planet, start, end }));
 }
 
 export function currentTransitBirth(birth, now = new Date()) {
@@ -248,6 +301,19 @@ function verifiedFactSheet(chart) {
   lines.push('CURRENT VIMSHOTTARI DASHA LEVELS:');
   for (const period of chart?.current_vimshottari_dasha_levels || []) lines.push(`- ${period.level}: ${period.planet}; ${period.start || 'start unavailable'} to ${period.end || 'end unavailable'}.`);
   if (!chart?.current_vimshottari_dasha_levels?.length) lines.push('- No verified Dasha levels supplied.');
+  if (chart?.forecast_antardashas?.length) {
+    lines.push('VERIFIED ANTARDASHA SCHEDULE FOR THE REQUESTED OUTLOOK:');
+    for (const period of chart.forecast_antardashas) lines.push(`- ${period.planet} Antardasha: ${period.start} to ${period.end}.`);
+  }
+  const nodeCycle = chart?.rahu_ketu_cycle;
+  if (nodeCycle) {
+    lines.push('RAHU–KETU SIDEREAL CYCLE (boundaries are approximate, from the same calculation as the Astrovaish report):');
+    for (const [name, node] of [['Rahu',nodeCycle.rahu],['Ketu',nodeCycle.ketu]]) {
+      lines.push(`- ${name} in ${node.sign}, House ${node.moonHouse ?? 'unavailable'} from birth Moon and House ${node.ascendantHouse ?? 'unavailable'} from Ascendant.`);
+    }
+    lines.push(`- Selected sign cycle: around ${nodeCycle.start} to around ${nodeCycle.end}.`);
+    if (nodeCycle.previousRahuSign && nodeCycle.previousKetuSign) lines.push(`- Before that change: Rahu in ${nodeCycle.previousRahuSign} and Ketu in ${nodeCycle.previousKetuSign}.`);
+  }
   lines.push('DATED TRANSIT SNAPSHOTS:');
   for (const snapshot of chart?.transit_snapshots || []) {
     lines.push(`- ${snapshot.as_of}: ${(snapshot.planets || []).map(planet => `${planet.planet} in ${planet.sign}, natal House ${planet.house}`).join('; ') || 'no positions supplied'}.`);
@@ -296,6 +362,7 @@ function secondMarriageReply(chart) {
 }
 
 const BUSINESS_THEMES={1:'personal direction',2:'revenue and reserves',3:'product skills, sales and communication',4:'home base and infrastructure',5:'strategy and product creation',6:'operations, service and competition',7:'clients and partnerships',8:'shared money and risk',9:'mentors, learning and expansion',10:'execution and reputation',11:'gains and networks',12:'expenses and behind-the-scenes work'};
+const NODE_THEMES = ['','personal goals','money and family','learning and communication','home life','creative projects and children','work routines','partnerships','shared resources','travel and learning','career','friendships and group projects','rest and spending'];
 
 const LOVE_THEMES = {
   3: 'make room for regular conversations and follow through on small promises',
@@ -399,6 +466,8 @@ export async function createMeeraReply({ question, chart, history = [] }, env = 
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
 Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
+The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
+For a dated Rahu–Ketu question, use the dedicated cycle section first. Explain the signs and the everyday meaning of the two houses in plain language. Describe sign-change dates as estimates and distinguish from birth placements. For a longer forecast, use the supplied Antardasha dates to describe meaningful phases, and use any dated transit examples only as checkpoints. If the timing evidence covers only part of the requested window, say so without inventing the rest.
 
 VERIFIED CHART FACTS:
 ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}
@@ -427,6 +496,14 @@ ${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, /\p{S
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
   const personalReply = personalRelationshipReply(question);
   if (personalReply) return personalReply;
+  if (chart?.rahu_ketu_cycle) {
+    const { start, rahu, ketu } = chart.rahu_ketu_cycle;
+    const explanation = rahu.moonHouse === 5 && ketu.moonHouse === 11
+      ? 'The main theme is putting more energy into ideas you want to develop and being more selective about group projects. If a new idea excites you, try a small version first. In a group project, agree who does what and who pays before committing.'
+      : `From your birth Moon, Rahu brings more attention to ${NODE_THEMES[rahu.moonHouse] || 'new priorities'}. Ketu suggests reviewing what still serves you around ${NODE_THEMES[ketu.moonHouse] || 'existing commitments'}.`;
+    const date = new Date(start).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+    return `Around ${date}, our sidereal calculation places Rahu in ${rahu.sign} and Ketu in ${ketu.sign}. That date is an estimate.\n\n${explanation}`;
+  }
   if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்|இஷ்ட தெய்வம்/i.test(question)) {
     const tamil = /\p{Script=Tamil}/u.test(question);
     const visit = weeklyTempleVisit(chart?.temple_assessment, tamil ? 'ta' : 'en');
@@ -453,6 +530,7 @@ ACCURACY RULES:
 - A planet occupies exactly one supplied natal house. Never place the same planet in another house. A planet is "active in Dasha" only when it is explicitly listed under CURRENT VIMSHOTTARI DASHA LEVELS.
 - transit_snapshots are separate from natal planets and are labelled by date. Compare them to the natal houses to explain changing phases. If absent, limit timing claims to supplied Dasha dates.
 - A transit snapshot proves a position only on its labelled date. Never claim that a planet enters, moves through, shifts, or remains in a sign for a span of months from isolated snapshots. Describe each snapshot by its exact date.
+- For a long-range reading, use the verified Antardasha schedule for intervals and the transit checkpoints only for individual dates.
 - Answer the actual question in the first two sentences. Use a clear judgement such as low, moderate, or strong astrological indication when the user asks about a possibility. Never hide the conclusion behind disclaimers.
 - For marriage questions, examine the 7th house, 7th lord, Venus, Jupiter, relationship-relevant aspects, Dasha support, and supplied transits. For a second-marriage question, also consider the 2nd house of family continuity and the 9th house used by some Vedic traditions for a later union. A second marriage is not confirmed or denied by an empty or occupied 7th house alone.
 - For business and wealth, examine the 2nd, 6th, 10th, and 11th houses and their lords, relevant planets, Dasha support, and supplied transits. For a multi-year question, divide the answer into meaningful time phases from the dated snapshots.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastHorizonYears, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastHorizonYears, forecastTransitDates, loadAiHistory, loadAiProfile, needsCurrentTransits, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 
 test('AI questions are bounded and chart context keeps verified astrology fields', () => {
   assert.equal(cleanAiQuestion('  What should I focus on now?  '), 'What should I focus on now?');
@@ -29,6 +29,44 @@ test('current questions request transits and use the birth-place timezone', () =
   assert.equal(forecastHorizonYears('Is there a possibility of second marriage?'), 2);
   const transit = currentTransitBirth({ tzone:5.5, lat:9, lon:78 }, new Date('2026-12-02T20:45:00Z'));
   assert.deepEqual({ day:transit.day, month:transit.month, year:transit.year, hour:transit.hour, min:transit.min }, { day:3, month:12, year:2026, hour:2, min:15 });
+});
+
+test('written-out annual horizons request midpoint and endpoint checkpoints', () => {
+  const now = new Date('2026-12-02T10:00:00Z');
+  const dates = forecastTransitDates('How is my horoscope for the next one year?', now);
+  assert.deepEqual(dates.map(date => date.toISOString().slice(0,10)), ['2026-12-02','2027-06-02','2027-12-02']);
+  assert.deepEqual(forecastAntardashas([
+    { planet:'Sun', start:'1-1-2025', end:'1-10-2025' },
+    { planet:'Moon', start:'30-9-2025  7:00', end:'30-1-2027  7:00' },
+    { planet:'Mars', start:'30-1-2027  7:00', end:'2-1-2028  4:00' }
+  ], now, dates.at(-1)).map(period => period.planet), ['Moon','Mars']);
+});
+
+test('both astrologers use the dedicated December Rahu–Ketu calculation', async () => {
+  const now = new Date('2026-12-02T10:00:00Z');
+  const question = 'How is my Rahu Ketu peyarchi on Dec 6 2026?';
+  for (const query of [question,'How is my Rahu Ketu peyarchi in December 2026?']) {
+    const window = rahuKetuRequest(query, now);
+    assert.equal(window.referenceDate.toISOString(), '2026-12-01T12:00:00.000Z');
+    assert.equal(window.upcomingDays, 31);
+  }
+  assert.equal(rahuKetuRequest('Where is my natal Rahu?', now), null);
+  const chart = { rahu_ketu_cycle:{
+    start:'2026-12-06', end:'2028-06-24',
+    rahu:{ sign:'Capricorn', moonHouse:5, ascendantHouse:10 },
+    ketu:{ sign:'Cancer', moonHouse:11, ascendantHouse:4 }
+  } };
+  const rishi = await createRishiReply({ question, chart }, {}, () => assert.fail('Rishi uses the cycle directly'));
+  assert.match(rishi, /Around 6 December 2026.*Capricorn.*Cancer/);
+  assert.match(rishi, /group projects/);
+  const meera = await createMeeraReply({ question, chart }, {CLAUDE_API_KEY:'test-only'}, async (_url, options) => {
+    const { system } = JSON.parse(options.body);
+    assert.match(system, /RAHU–KETU SIDEREAL CYCLE/);
+    assert.match(system, /Capricorn, House 5 from birth Moon/);
+    assert.match(system, /around 2026-12-06/);
+    return { ok:true, async json(){ return { content:[{ type:'text', text:'Review your creative and group commitments.' }] }; } };
+  });
+  assert.match(meera, /creative and group/);
 });
 
 test('Rishi Dev uses the Sarvam conversational model and verified facts', async () => {
