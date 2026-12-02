@@ -302,6 +302,26 @@ const LOVE_THEMES = {
   11: 'make time for friendships and activities where you can get to know people gradually'
 };
 
+export function personalRelationshipReply(question) {
+  const unhappy = /\b(?:unhappy|not happy|miserable|struggling)\s+(?:with|in)\s+(?:(?:my|our|the)\s+)?(?:marriage|relationship)\b/i.test(question)
+    || /\b(?:i(?:['’]m| am)|am) married\b[^.!?]*\b(?:unhappy|not happy|miserable)\b/i.test(question);
+  const outsideRelationship = /\b(?:(?:having|i have) (?:(?:a|an|some|a few|few|several) )?affairs?|i(?:['’]m| am| have been) (?:cheating|seeing someone else))\b/i.test(question);
+  if (!unhappy && !outsideRelationship) return null;
+
+  const opening = unhappy
+    ? 'It sounds like you’re unhappy in your marriage. Start by naming what feels missing: affection, trust, or the ability to talk honestly.'
+    : 'You’ve said you’re involved with someone outside your relationship. It may help to think about what you’re looking for from that connection.';
+  const agreements = outsideRelationship
+    ? 'If the outside relationships go beyond what you and your spouse agreed to, consider pausing them while you decide what you want. When it’s safe to talk, be honest about where things stand so your spouse can make their own decisions too.'
+    : 'If it feels safe, tell your spouse one specific thing you miss and ask how they’ve been feeling. Their response can help you decide whether you both want to work on it.';
+  return [
+    opening,
+    'Take some time to decide whether you want to try rebuilding the marriage, discuss different boundaries you both agree to, or consider separating.',
+    agreements,
+    'What feels more important to figure out first: what would need to change in the marriage, or whether you still want to be in it?'
+  ].join('\n\n');
+}
+
 function relationshipReply(chart) {
   const partnership = chartHouse(chart, 7);
   const lord = chartPlanet(chart, partnership?.lord);
@@ -366,6 +386,8 @@ async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, max
 }
 
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
+  const personalReply = personalRelationshipReply(question);
+  if (personalReply) return personalReply;
   if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்|இஷ்ட தெய்வம்/i.test(question)) {
     const tamil = /\p{Script=Tamil}/u.test(question);
     const visit = weeklyTempleVisit(chart?.temple_assessment, tamil ? 'ta' : 'en');

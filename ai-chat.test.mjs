@@ -148,6 +148,17 @@ test('two-year love-life answers group checked dates and avoid a technical chart
   assert.doesNotMatch(reply, /occupants|Prana Dasha|UTC|House [0-9]/i);
 });
 
+test('a personal marriage disclosure gets a direct reply without astrology or a model call', async () => {
+  const reply = await createRishiReply({
+    question:"I'm married but unhappy, and now I'm seeing someone else.",
+    history:[{ role:'user', content:'hows my love life for next 2 years' }]
+  }, {}, () => assert.fail('A personal disclosure should not require a model'));
+  assert.match(reply, /^It sounds like you’re unhappy in your marriage/);
+  assert.match(reply, /what you and your spouse agreed to/);
+  assert.match(reply, /When it’s safe to talk/);
+  assert.doesNotMatch(reply, /houses?|dasha|transit|second marriage/i);
+});
+
 test('the natal chart profile is reused for the same user and birth details', async () => {
   const userId = `profile-${Date.now()}`;
   const birth = { day:11, month:6, year:1981, hour:3, min:52, lat:9.37, lon:78.83, tzone:5.5 };

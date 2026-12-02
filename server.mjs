@@ -7,7 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, forecastHorizonYears, initialiseAiChat, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, forecastHorizonYears, initialiseAiChat, loadAiHistory, loadAiProfile, needsCurrentTransits, personalRelationshipReply, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -327,6 +327,14 @@ export function createServer() {
         const payload = await readJson(req, 24_000);
         const birth = validateBirth(payload.birth);
         const question = cleanAiQuestion(payload.question);
+        const personalReply = personalRelationshipReply(question);
+        const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
+        if (personalReply) {
+          await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
+          await saveAiMessage(currentUser.id, 'user', question);
+          await saveAiMessage(currentUser.id, 'assistant', personalReply);
+          return send(res, 200, { specialist:'rishi-dev', reply:personalReply });
+        }
         const wantsTransits = needsCurrentTransits(question);
         const horizonYears = forecastHorizonYears(question);
         const now = new Date();
@@ -346,7 +354,6 @@ export function createServer() {
         const failedTransit = transitResults.find(result => !result.ok);
         if (failedTransit) throw new Error(failedTransit.error);
         if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
-        const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
         await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
         const history = await loadAiHistory(currentUser.id);
         const reply = await createRishiReply({
