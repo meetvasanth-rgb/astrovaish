@@ -47,6 +47,21 @@ export function prokeralaBirthParams(birth) {
 }
 
 const WESTERN_SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const NAKSHATRAS = ['Ashwini','Bharani','Krittika','Rohini','Mrigashira','Ardra','Punarvasu','Pushya','Ashlesha','Magha','Purva Phalguni','Uttara Phalguni','Hasta','Chitra','Swati','Vishakha','Anuradha','Jyeshtha','Mula','Purva Ashadha','Uttara Ashadha','Shravana','Dhanishta','Shatabhisha','Purva Bhadrapada','Uttara Bhadrapada','Revati'];
+
+export function nakshatraFromLongitude(value) {
+  if (value === null || value === undefined || value === '') return { nakshatra:null, pada:null };
+  const longitude = Number(value);
+  if (!Number.isFinite(longitude)) return { nakshatra:null, pada:null };
+  const normalized = ((longitude % 360) + 360) % 360;
+  const nakshatraSpan = 360 / 27;
+  const padaSpan = nakshatraSpan / 4;
+  const index = Math.min(26, Math.floor(normalized / nakshatraSpan));
+  return {
+    nakshatra:NAKSHATRAS[index],
+    pada:Math.min(4, Math.floor((normalized - index * nakshatraSpan) / padaSpan) + 1)
+  };
+}
 
 export function prokeralaPlanetRows(response) {
   const rows = response?.data?.planet_position;
@@ -55,11 +70,15 @@ export function prokeralaPlanetRows(response) {
     const sign = WESTERN_SIGNS[Number(item?.rasi?.id)];
     const name = String(item?.name || '').trim();
     if (!name || !sign) return [];
+    const fullDegree = Number.isFinite(Number(item.longitude)) ? Number(item.longitude) : null;
+    const lunarMansion = nakshatraFromLongitude(fullDegree);
     return [{
       name,
       sign,
       normDegree:Number.isFinite(Number(item.degree)) ? Number(item.degree) : null,
-      fullDegree:Number.isFinite(Number(item.longitude)) ? Number(item.longitude) : null,
+      fullDegree,
+      nakshatra:lunarMansion.nakshatra,
+      pada:lunarMansion.pada,
       isRetro:Boolean(item.is_retrograde)
     }];
   });

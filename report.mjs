@@ -1,9 +1,12 @@
-import PDFDocument from 'pdfkit';
+import PDFDocument from 'pdfkit/js/pdfkit.standalone.js';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const COLORS = { ink: '#5b4336', muted: '#806f64', gold: '#b57b20', paleGold: '#f8ecd1', teal: '#347a73', paleTeal: '#eaf5f1', line: '#e3d5c2', paper: '#fffdf8', rose: '#f7e6df' };
-const GANESHA_ART = fileURLToPath(new URL('./assets/report/ganesha-cover.png', import.meta.url));
-const SURYA_ART = fileURLToPath(new URL('./assets/report/surya-medallion.png', import.meta.url));
+const ganeshaBytes = readFileSync(fileURLToPath(new URL('./assets/report/ganesha-cover.png', import.meta.url)));
+const suryaBytes = readFileSync(fileURLToPath(new URL('./assets/report/surya-medallion.png', import.meta.url)));
+const GANESHA_ART = ganeshaBytes.buffer.slice(ganeshaBytes.byteOffset, ganeshaBytes.byteOffset + ganeshaBytes.byteLength);
+const SURYA_ART = suryaBytes.buffer.slice(suryaBytes.byteOffset, suryaBytes.byteOffset + suryaBytes.byteLength);
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const CHART_CELLS = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]];
 

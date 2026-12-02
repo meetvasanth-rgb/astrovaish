@@ -362,17 +362,12 @@ export function createServer() {
         const now = new Date();
         const transitBirth = { ...birth, day:now.getUTCDate(), month:now.getUTCMonth()+1, year:now.getUTCFullYear(), hour:12, min:0 };
         let natalPlanets, transitPlanets, source;
-        if (prokeralaConfigured()) {
-          const [natal, transit] = await Promise.all([
-            prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(birth),planets:'1,100'}),
-            prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(transitBirth),planets:'101,102'})
-          ]);
-          natalPlanets=prokeralaPlanetRows(natal); transitPlanets=prokeralaPlanetRows(transit); source='Prokerala API';
-        } else {
-          const [natal, transit] = await Promise.all([providerCall('planets',birth),providerCall('planets',transitBirth)]);
-          if (!natal.ok) throw new Error(natal.error); if (!transit.ok) throw new Error(transit.error);
-          natalPlanets=natal.data; transitPlanets=transit.data; source='AstrologyAPI';
-        }
+        if (!prokeralaConfigured()) throw new Error('Prokerala is not configured for Rahu–Ketu reports.');
+        const [natal, transit] = await Promise.all([
+          prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(birth),planets:'1,100,101,102'}),
+          prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(transitBirth),planets:'101,102'})
+        ]);
+        natalPlanets=prokeralaPlanetRows(natal); transitPlanets=prokeralaPlanetRows(transit); source='Prokerala API';
         const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0,80) : 'Astrovaish Client';
         const pdf = await buildRahuKetuPdf({name,birth,analysis});

@@ -155,12 +155,22 @@ test('OTP provider retries the compatible MSG91 host after an invalid request re
 
 test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () => {
   const analysis = analyseRahuKetu({
-    natalPlanets: [{ name:'Ascendant', sign:'Aries' }, { name:'Moon', sign:'Virgo', nakshatra:'Hasta' }],
-    transitPlanets: [{ name:'Rahu', sign:'Capricorn', nakshatra:'Dhanishta' }, { name:'Ketu', sign:'Cancer', nakshatra:'Ashlesha' }],
+    natalPlanets: [
+      { name:'Ascendant', sign:'Aries', normDegree:25.3, fullDegree:25.3, nakshatra:'Bharani', pada:4 },
+      { name:'Moon', sign:'Virgo', normDegree:12.7, fullDegree:162.7, nakshatra:'Hasta', pada:1 },
+      { name:'Rahu', sign:'Cancer', normDegree:10.4, fullDegree:100.4, nakshatra:'Pushya', pada:3, isRetro:true },
+      { name:'Ketu', sign:'Capricorn', normDegree:10.4, fullDegree:280.4, nakshatra:'Shravana', pada:1, isRetro:true }
+    ],
+    transitPlanets: [
+      { name:'Rahu', sign:'Capricorn', normDegree:29.5, fullDegree:299.5, nakshatra:'Dhanishta', pada:2, isRetro:true },
+      { name:'Ketu', sign:'Cancer', normDegree:29.5, fullDegree:119.5, nakshatra:'Ashlesha', pada:4, isRetro:true }
+    ],
     asOf:'5 December 2026'
   });
-  assert.equal(analysis.rahu.house, 10);
-  assert.equal(analysis.ketu.house, 4);
+  assert.equal(analysis.rahu.house, 5);
+  assert.equal(analysis.ketu.house, 11);
+  assert.equal(analysis.rahu.ascendantHouse, 10);
+  assert.equal(analysis.ketu.ascendantHouse, 4);
   const pdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis });
   assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
 });

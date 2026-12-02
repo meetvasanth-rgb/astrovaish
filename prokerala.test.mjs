@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prokeralaAccessToken, prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaPlanetRows, resetProkeralaTokenForTests } from './prokerala.mjs';
+import { nakshatraFromLongitude, prokeralaAccessToken, prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaPlanetRows, resetProkeralaTokenForTests } from './prokerala.mjs';
 
 test('Prokerala configuration and birth parameters stay server-side and use ISO timezone', () => {
   assert.equal(prokeralaConfigured({ PROKERALA_CLIENT_ID:'id', PROKERALA_CLIENT_SECRET:'secret' }), true);
@@ -16,9 +16,15 @@ test('Prokerala planet positions are converted into Astrovaish chart rows', () =
     { name:'Rahu', longitude:305.2, degree:5.2, rasi:{ id:10, name:'Kumbha' }, is_retrograde:true }
   ] } });
   assert.deepEqual(rows, [
-    { name:'Ascendant', sign:'Aries', normDegree:25.3, fullDegree:25.3, isRetro:false },
-    { name:'Rahu', sign:'Aquarius', normDegree:5.2, fullDegree:305.2, isRetro:true }
+    { name:'Ascendant', sign:'Aries', normDegree:25.3, fullDegree:25.3, nakshatra:'Bharani', pada:4, isRetro:false },
+    { name:'Rahu', sign:'Aquarius', normDegree:5.2, fullDegree:305.2, nakshatra:'Dhanishta', pada:4, isRetro:true }
   ]);
+});
+
+test('Nakshatra and pada are derived deterministically from sidereal longitude', () => {
+  assert.deepEqual(nakshatraFromLongitude(162.71), { nakshatra:'Hasta', pada:1 });
+  assert.deepEqual(nakshatraFromLongitude(305.2), { nakshatra:'Dhanishta', pada:4 });
+  assert.deepEqual(nakshatraFromLongitude(null), { nakshatra:null, pada:null });
 });
 
 test('Prokerala OAuth token is reused and API calls use Bearer authentication', async () => {
