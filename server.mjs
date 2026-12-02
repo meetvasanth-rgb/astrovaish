@@ -7,6 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, registerUser, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
+import { chartContext, cleanAiQuestion, createRishiReply, initialiseAiChat, loadAiHistory, saveAiMessage } from './ai-chat.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -269,7 +270,7 @@ export function createServer() {
       const user = await userFromRequest(req);
       return send(res, user ? 200 : 401, user ? { user } : { error:'Sign in to continue.' });
     }
-    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast','/api/ai-chat'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
     if (req.method === 'GET' && pathname === '/api/places') {
@@ -295,8 +296,38 @@ export function createServer() {
           sms:Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_SMS_WIDGET_ID),
           whatsapp:Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_WHATSAPP_WIDGET_ID)
         },
+        ai: Boolean(process.env.SARVAM_API_KEY),
         reportType: '150-page Premium Kundli'
       });
+    }
+    if (req.method === 'GET' && pathname === '/api/ai-chat/history') {
+      try {
+        return send(res, 200, { specialist:'rishi-dev', messages:await loadAiHistory(currentUser.id) });
+      } catch {
+        return send(res, 503, { error:'Your Rishi Dev conversation is temporarily unavailable.' });
+      }
+    }
+    if (req.method === 'POST' && pathname === '/api/ai-chat') {
+      try {
+        const payload = await readJson(req, 24_000);
+        const birth = validateBirth(payload.birth);
+        const question = cleanAiQuestion(payload.question);
+        const [planets, dasha] = await Promise.all([
+          providerCall('planets', birth),
+          providerCall('current_vdasha', birth)
+        ]);
+        if (!planets.ok) throw new Error(planets.error);
+        if (!dasha.ok) throw new Error(dasha.error);
+        const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
+        await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
+        const history = await loadAiHistory(currentUser.id);
+        const reply = await createRishiReply({ question, chart:chartContext(planets.data, dasha.data), history });
+        await saveAiMessage(currentUser.id, 'user', question);
+        await saveAiMessage(currentUser.id, 'assistant', reply);
+        return send(res, 200, { specialist:'rishi-dev', reply });
+      } catch (error) {
+        return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid AI astrologer request.' : error.message });
+      }
     }
     if (req.method === 'POST' && pathname === '/api/premium-report') {
       try {
@@ -444,6 +475,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await loadEnv();
   await initialiseAccounts();
   await initialiseOtpAccounts();
+  await initialiseAiChat();
   const port = Number(process.env.PORT) || 3000;
   if (process.env.RAILWAY_ENVIRONMENT && !process.env.DATABASE_URL) {
     throw new Error('Connect a PostgreSQL database before enabling Astrovaish customer accounts.');
