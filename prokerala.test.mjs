@@ -49,13 +49,8 @@ test('Prokerala node cycle promotes a near-future ingress and finds its Nakshatr
   const fetchImpl=async url=>{
     if(String(url).endsWith('/token'))return {ok:true,async json(){return {access_token:'token',expires_in:3600};}};
     const date=new URL(String(url)).searchParams.get('datetime').slice(0,10);
-    let rahuLongitude;
-    if(date<'2025-05-18')rahuLongitude=335;
-    else if(date<'2026-12-05')rahuLongitude=305;
-    else if(date<'2027-04-10')rahuLongitude=295;
-    else if(date<'2027-11-23')rahuLongitude=285;
-    else if(date<'2028-06-24')rahuLongitude=272;
-    else rahuLongitude=255;
+    const days=(new Date(`${date}T00:00:00Z`)-new Date('2026-12-05T00:00:00Z'))/86_400_000;
+    const rahuLongitude=((300-days*0.05295)%360+360)%360;
     const rasi=Math.floor(rahuLongitude/30),ketuLongitude=(rahuLongitude+180)%360,ketuRasi=Math.floor(ketuLongitude/30);
     return {ok:true,async json(){return {data:{planet_position:[
       {name:'Rahu',longitude:rahuLongitude,degree:rahuLongitude%30,rasi:{id:rasi}},
@@ -65,7 +60,8 @@ test('Prokerala node cycle promotes a near-future ingress and finds its Nakshatr
   const cycle=await prokeralaNodeCycle({birth:{day:11,month:6,year:1981,hour:3,min:52,lat:9.37,lon:78.83,tzone:5.5},referenceDate:new Date('2026-12-02T00:00:00Z'),env:{PROKERALA_CLIENT_ID:'id',PROKERALA_CLIENT_SECRET:'secret'},fetchImpl});
   assert.equal(cycle.useUpcoming,true);
   assert.equal(cycle.selected.start,'2026-12-05');
-  assert.equal(cycle.selected.end,'2028-06-24');
+  assert.match(cycle.selected.end,/2028-06-2[34]/);
   assert.equal(cycle.selected.rahu.sign,'Capricorn');
   assert.ok(cycle.selected.stages.length>=3);
+  assert.equal(cycle.apiCalls,2);
 });

@@ -143,7 +143,7 @@ export async function buildRahuKetuPdf({name,birth,analysis}){
   card(doc,'How to use this report','Begin with the cycle headline, then use the stage dates to see when the emphasis changes. Read opportunity and caution together; a transit suggests themes and timing, not a guaranteed event.');
 
   if(analysis.cycle?.selected){
-    page(doc,'The complete transit period','Exact sign boundaries are calculated from Prokerala positions. This is the period the interpretation covers.');
+    page(doc,'The complete transit period','Cycle boundaries are calculated from two Prokerala position anchors, avoiding excessive provider requests. This is the period the interpretation covers.');
     factRow(doc,'Cycle begins',reportDate(analysis.cycle.selected.start));factRow(doc,'Cycle ends',reportDate(analysis.cycle.selected.end));factRow(doc,'Rahu sign',analysis.rahu.sign);factRow(doc,'Ketu sign',analysis.ketu.sign);factRow(doc,'From birth Moon',`Rahu House ${analysis.rahu.moonHouse} · Ketu House ${analysis.ketu.moonHouse}`);factRow(doc,'From Ascendant',`Rahu House ${analysis.rahu.ascendantHouse} · Ketu House ${analysis.ketu.ascendantHouse}`);factRow(doc,'Calculation calls',`${analysis.cycle.apiCalls} Prokerala position checks, cached during generation`);
     card(doc,'What changes at the boundary',`Until ${reportDate(analysis.cycle.current.end)}, Rahu remains in ${analysis.cycle.current.rahu.sign} and Ketu in ${analysis.cycle.current.ketu.sign}. From the boundary onward, the ${analysis.rahu.sign}–${analysis.ketu.sign} axis becomes the main background influence.`,C.pale);
 

@@ -111,61 +111,62 @@ function atLocalNoon(date, birth) {
 
 function dayKey(date) { return new Date(date).toISOString().slice(0, 10); }
 function addDays(date, days) { const value=new Date(date); value.setUTCDate(value.getUTCDate()+days); return value; }
-function daysBetween(a,b) { return Math.round((new Date(b)-new Date(a))/86_400_000); }
+function moveDays(date, days) { return new Date(new Date(date).getTime()+days*86_400_000); }
+function normalizedLongitude(value) { return ((Number(value)%360)+360)%360; }
+function shortestLongitudeChange(from,to) { return ((normalizedLongitude(to)-normalizedLongitude(from)+540)%360)-180; }
+function planetAtLongitude(name,longitude) {
+  const fullDegree=normalizedLongitude(longitude),index=Math.floor(fullDegree/30),lunarMansion=nakshatraFromLongitude(fullDegree);
+  return {name,sign:WESTERN_SIGNS[index],normDegree:fullDegree%30,fullDegree,nakshatra:lunarMansion.nakshatra,pada:lunarMansion.pada,isRetro:true};
+}
 
 export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), env=process.env, fetchImpl=fetch }) {
   const sharedKey=`${dayKey(referenceDate)}|${Number(birth.tzone)||0}`;
   const shared=nodeCycleCache.get(sharedKey);
   if(shared&&shared.expiresAt>Date.now())return shared.value;
-  const cache=new Map();
+  let apiCalls=0;
   const positionsAt=async date=>{
     const key=dayKey(date);
-    if(cache.has(key))return cache.get(key);
     const response=await prokeralaGet('astrology/planet-position',{
       ...prokeralaBirthParams(atLocalNoon(`${key}T00:00:00Z`,birth)), planets:'101,102'
     },env,fetchImpl);
+    apiCalls+=1;
     const rows=prokeralaPlanetRows(response);
     const value={ date:key, rahu:rows.find(row=>row.name.toLowerCase()==='rahu'), ketu:rows.find(row=>row.name.toLowerCase()==='ketu') };
     if(!value.rahu||!value.ketu)throw new Error('Prokerala did not return both Rahu and Ketu positions.');
-    cache.set(key,value);return value;
-  };
-  const boundary=async(a,b,getter,value)=>{
-    let left=new Date(`${dayKey(a)}T00:00:00Z`),right=new Date(`${dayKey(b)}T00:00:00Z`);
-    while(daysBetween(left,right)>1){const mid=addDays(left,Math.floor(daysBetween(left,right)/2));const p=await positionsAt(mid);if(getter(p)===value)left=mid;else right=mid;}
-    return right;
-  };
-  const findChange=async(start,direction,field,value,maxDays=760)=>{
-    let previous=new Date(start);
-    const getter=p=>p.rahu[field];
-    for(let moved=45;moved<=maxDays;moved+=45){const probe=addDays(start,direction*moved);const p=await positionsAt(probe);if(getter(p)!==value)return direction>0?boundary(previous,probe,getter,value):boundary(probe,previous,getter,getter(p));previous=probe;}
-    throw new Error(`Unable to determine the Rahu ${field} boundary from Prokerala.`);
+    return value;
   };
   const reference=new Date(referenceDate);
-  const current=await positionsAt(reference);
-  const currentStart=await findChange(reference,-1,'sign',current.rahu.sign);
-  const currentEnd=await findChange(reference,1,'sign',current.rahu.sign);
-  const useUpcoming=daysBetween(reference,currentEnd)<=14;
+  const current=await positionsAt(reference),anchor=await positionsAt(addDays(reference,30));
+  const dailyMotion=shortestLongitudeChange(current.rahu.fullDegree,anchor.rahu.fullDegree)/30;
+  if(!Number.isFinite(dailyMotion)||dailyMotion>=-0.005||dailyMotion<-0.2)throw new Error('Prokerala returned an unusable Rahu motion rate. Please try again later.');
+  const rate=Math.abs(dailyMotion),longitude=normalizedLongitude(current.rahu.fullDegree);
+  const signFloor=Math.floor(longitude/30)*30;
+  const currentStart=moveDays(reference,-((signFloor+30-longitude)/rate));
+  const currentEnd=moveDays(reference,(longitude-signFloor)/rate);
+  const useUpcoming=(currentEnd-reference)/86_400_000<=14;
   const selectedStart=useUpcoming?currentEnd:currentStart;
-  const selectedProbe=await positionsAt(addDays(selectedStart,2));
-  const selectedEnd=useUpcoming
-    ? await findChange(addDays(selectedStart,2),1,'sign',selectedProbe.rahu.sign)
-    : currentEnd;
-  const stages=[],stageKey=p=>`${p.rahu.nakshatra}|${p.ketu.nakshatra}`;
-  let stageStart=new Date(selectedStart);
-  while(stageStart<selectedEnd){
-    const stage=await positionsAt(addDays(stageStart,1));
-    const key=stageKey(stage);let lastSame=stageStart,probe=addDays(stageStart,45),change=null;
-    while(probe<selectedEnd){const p=await positionsAt(probe);if(stageKey(p)!==key){change=await boundary(lastSame,probe,stageKey,key);break;}lastSame=probe;probe=addDays(probe,45);}
-    const end=change&&change<selectedEnd?change:selectedEnd;
-    stages.push({start:dayKey(stageStart),end:dayKey(end),rahu:{sign:stage.rahu.sign,nakshatra:stage.rahu.nakshatra},ketu:{sign:stage.ketu.sign,nakshatra:stage.ketu.nakshatra}});
-    if(!change||end>=selectedEnd)break;
-    stageStart=change;
+  const selectedEnd=useUpcoming?moveDays(selectedStart,30/rate):currentEnd;
+  const localPositions=date=>{
+    const elapsed=(new Date(date)-reference)/86_400_000;
+    const rahu=planetAtLongitude('Rahu',longitude+dailyMotion*elapsed);
+    return {date:dayKey(date),rahu,ketu:planetAtLongitude('Ketu',rahu.fullDegree+180)};
+  };
+  const selectedProbe=localPositions(moveDays(selectedStart,1));
+  const stages=[],span=360/27;
+  let stageStart=new Date(selectedStart),guard=0;
+  while(stageStart<selectedEnd&&guard++<12){
+    const stage=localPositions(moveDays(stageStart,0.25));
+    const distanceToBoundary=planet=>{const remainder=normalizedLongitude(planet.fullDegree)%span;return (remainder<0.001?span:remainder)/rate;};
+    const stageEnd=new Date(Math.min(selectedEnd.getTime(),moveDays(stageStart,Math.min(distanceToBoundary(stage.rahu),distanceToBoundary(stage.ketu))).getTime()));
+    stages.push({start:dayKey(stageStart),end:dayKey(stageEnd),rahu:{sign:stage.rahu.sign,nakshatra:stage.rahu.nakshatra},ketu:{sign:stage.ketu.sign,nakshatra:stage.ketu.nakshatra}});
+    if(stageEnd>=selectedEnd)break;
+    stageStart=moveDays(stageEnd,0.01);
   }
   const result={
     referenceDate:dayKey(reference),useUpcoming,
     current:{start:dayKey(currentStart),end:dayKey(currentEnd),rahu:current.rahu,ketu:current.ketu},
     selected:{start:dayKey(selectedStart),end:dayKey(selectedEnd),rahu:selectedProbe.rahu,ketu:selectedProbe.ketu,stages},
-    apiCalls:cache.size
+    apiCalls
   };
   nodeCycleCache.set(sharedKey,{value:result,expiresAt:Date.now()+24*60*60*1000});
   return result;
