@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { weeklyTempleVisit } from './temple-guidance.mjs';
+import { assessTempleChart, weeklyTempleVisit } from './temple-guidance.mjs';
 
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
@@ -184,6 +184,7 @@ export function chartContext(natalPlanets, currentDasha, transitPlanets = null, 
     natal_planets:natal.planets,
     derived_vedic_chart:derivedVedicSummary(natal),
     current_vimshottari_dasha_levels:normalizedDasha(currentDasha),
+    temple_assessment:assessTempleChart(natalPlanets),
     transit_snapshots:transits.length ? transits : null
   };
 }
@@ -325,14 +326,13 @@ async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, max
 }
 
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
-  if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்/i.test(question)) {
-    const major = chart?.current_vimshottari_dasha_levels?.find(period => period.level === DASHA_LEVELS[0][0]);
+  if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்|இஷ்ட தெய்வம்/i.test(question)) {
     const tamil = /\p{Script=Tamil}/u.test(question);
-    const visit = weeklyTempleVisit(major?.planet, tamil ? 'ta' : 'en');
+    const visit = weeklyTempleVisit(chart?.temple_assessment, tamil ? 'ta' : 'en');
     const nextStep = tamil
       ? 'உங்கள் வீட்டுக்கு அருகில் உள்ள ஒரு கோயிலைத் தேர்ந்தெடுத்து, திறந்திருக்கும் நேரத்தைச் சரிபார்த்து, வாரம் ஒருமுறை எளிய தரிசனம் செய்யுங்கள்.'
       : 'Pick one temple close to home, check its opening hours, and make a simple darshan once a week.';
-    return `${visit.title}\n\n${visit.reason} ${nextStep}`;
+    return `${visit.title}\n\n${visit.reason}${visit.mapUrl ? ` ${nextStep}` : ''}`;
   }
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return currentDoshaReply(chart);
   if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return secondMarriageReply(chart);
@@ -358,6 +358,7 @@ ACCURACY RULES:
 - Do not begin with "astrology cannot know" or repeatedly say data is unavailable. If an important input is absent, say what can still be concluded, then name the limitation once at the end in one short sentence.
 - Never diagnose or name Kaal Sarp, Manglik, Graha Dosha, Pitru Dosha, Nadi Dosha, or any other Dosha unless that exact screening result appears in VERIFIED CHART FACTS.
 - Give practical guidance tied to the reading, but do not guarantee outcomes, frighten the user, diagnose health conditions, or give legal, investment, gambling, or medical instructions.
+- Leave temple, deity and worship-day recommendations to the dedicated chart assessment. Do not repeat earlier recommendations from chat history.
 - Return plain text only. Do not use Markdown symbols such as asterisks, hashes, underscores, backticks, or tables. Avoid repetitive generic advice.
 
 VERIFIED CHART FACTS:
@@ -376,6 +377,7 @@ NON-NEGOTIABLE CHECKS:
 - Call a planet active in Dasha only if it is listed in the Dasha section.
 - A dated transit snapshot proves only that date. Do not claim a planet enters, stays, moves through, or shifts across a longer period.
 - Do not invent a Dosha, divisional-chart result, aspect, conjunction, date, event, or guarantee.
+- Remove temple, deity and worship-day recommendations from general answers.
 - Do not repeat disclaimers. Put at most one short limitation sentence at the end.
 - Return plain text only, without Markdown.
 

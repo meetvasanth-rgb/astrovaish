@@ -71,12 +71,13 @@ export function prokeralaPlanetRows(response) {
     const sign = WESTERN_SIGNS[Number(item?.rasi?.id)];
     const name = String(item?.name || '').trim();
     if (!name || !sign) return [];
-    const fullDegree = Number.isFinite(Number(item.longitude)) ? Number(item.longitude) : null;
-    const lunarMansion = nakshatraFromLongitude(fullDegree);
+    const fullDegree = item.longitude != null && item.longitude !== '' && Number.isFinite(Number(item.longitude)) ? Number(item.longitude) : null;
+    const localDegree = item.degree != null && item.degree !== '' && Number.isFinite(Number(item.degree)) ? Number(item.degree) : null;
+    const lunarMansion = fullDegree === null ? { nakshatra:null, pada:null } : nakshatraFromLongitude(fullDegree);
     return [{
       name,
       sign,
-      normDegree:Number.isFinite(Number(item.degree)) ? Number(item.degree) : null,
+      normDegree:localDegree,
       fullDegree,
       nakshatra:lunarMansion.nakshatra,
       pada:lunarMansion.pada,

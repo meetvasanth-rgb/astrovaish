@@ -68,16 +68,25 @@ test('a current Dosha question is distinguished from Dasha without inventing an 
 });
 
 test('temple questions suggest one weekly visit in English and Tamil', async () => {
-  const chart = chartContext([], { major: { planet: 'Jupiter' } });
+  const natal = [
+    {name:'Sun',sign:'Taurus',fullDegree:56.33},{name:'Moon',sign:'Virgo',fullDegree:162.71},
+    {name:'Mars',sign:'Taurus',fullDegree:40.47},{name:'Mercury',sign:'Gemini',fullDegree:71.54},
+    {name:'Jupiter',sign:'Virgo',fullDegree:157.15},{name:'Venus',sign:'Gemini',fullDegree:73.33},
+    {name:'Saturn',sign:'Virgo',fullDegree:159.43},{name:'Rahu',sign:'Cancer',fullDegree:100.4},
+    {name:'Ketu',sign:'Capricorn',fullDegree:280.4}
+  ];
+  const chart = chartContext(natal, { major: { planet: 'Jupiter' } });
   const failIfCalled = () => assert.fail('Temple suggestions should not call the language model');
-  const english = await createRishiReply({ question: 'Which temple should I visit?', chart }, {}, failIfCalled);
-  assert.match(english, /Every Thursday.*Perumal/);
-  assert.match(english, /Jupiter Mahadasha/);
+  const ask = chart => createRishiReply({ question: 'Which temple should I visit?', chart }, {}, failIfCalled);
+  const english = await ask(chart);
+  assert.match(english, /Every Friday.*Gauri/);
+  assert.match(english, /Atmakaraka is Sun.*Leo.*Cancer.*ruling planet, Moon/);
+  assert.equal(await ask(chartContext(natal, { major: { planet: 'Saturn' } })), english);
+  const differentChart = natal.map(row => row.name === 'Mars' ? {...row, fullDegree:51.5} : row);
+  assert.match(await ask(chartContext(differentChart)), /Every Tuesday.*Murugan/);
   const tamil = await createRishiReply({ question: 'எந்த கோயிலுக்குச் செல்லலாம்?', chart }, {}, failIfCalled);
-  assert.match(tamil, /வியாழனும்.*பெருமாள்/);
-  const fallback = await createRishiReply({ question: 'Which temple should I visit?', chart: {} }, {}, failIfCalled);
-  assert.match(fallback, /Every Tuesday.*Vinayagar/);
-  assert.doesNotMatch(fallback, /Mahadasha/);
+  assert.match(tamil, /கௌரி.*வெள்ளிக்கிழமை/);
+  assert.match(await ask(chartContext(natal.slice(0,-1))), /family temple/);
 });
 
 test('second marriage and software questions use deterministic chart logic without an LLM call', async () => {

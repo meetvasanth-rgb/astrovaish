@@ -384,7 +384,7 @@ export function createServer() {
         const now = new Date();
         if (!prokeralaConfigured()) throw new Error('Transit calculations are temporarily unavailable.');
         const [natal, cycle, dasha] = await Promise.all([
-          prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(birth),planets:'1,100,101,102'}),
+          prokeralaGet('astrology/planet-position',prokeralaBirthParams(birth)),
           prokeralaNodeCycle({birth,referenceDate:now}),
           prokeralaGet('astrology/dasha-periods',prokeralaBirthParams(birth))
         ]);
