@@ -121,6 +121,33 @@ test('AI chat history is retained for the signed-in user', async () => {
   ]);
 });
 
+test('the earlier Perumal recommendation is labeled as superseded', async () => {
+  const userId = 'old-temple-advice-test';
+  const oldAdvice = 'Every Thursday: a nearby Perumal (Vishnu) temple\n\nThis is an optional devotional practice for the Jupiter Mahadasha shown in your chart.';
+  await saveAiMessage(userId, 'assistant', oldAdvice);
+  await saveAiMessage(userId, 'assistant', 'Every Friday: a nearby Gauri (Parvati or Amman) temple');
+  const [old, current] = await loadAiHistory(userId);
+  assert.ok(old.content.startsWith('Earlier advice (superseded).'));
+  assert.ok(old.content.endsWith(oldAdvice));
+  assert.match(current.content, /^Every Friday/);
+});
+
+test('two-year love-life answers group checked dates and avoid a technical chart dump', async () => {
+  const chart = chartContext(
+    [{ name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }],
+    { major:{ planet:'Jupiter' }, sub_sub_sub_minor:{ planet:'Venus' } },
+    ['Libra', 'Sagittarius', 'Libra'].map(sign => [{ name:'Venus', sign }]),
+    [2026, 2027, 2028].map(year => `${year}-12-02T15:00:00Z`)
+  );
+  const reply = await createRishiReply({ question:'hows my love life for next 2 years', chart }, {},
+    () => assert.fail('Relationship replies should use the chart directly'));
+  assert.match(reply, /connection.*regular conversations/);
+  assert.match(reply, /2 December 2026 and 2 December 2028.*both want/);
+  assert.match(reply, /2 December 2027.*common ground/);
+  assert.match(reply, /individual dates/);
+  assert.doesNotMatch(reply, /occupants|Prana Dasha|UTC|House [0-9]/i);
+});
+
 test('the natal chart profile is reused for the same user and birth details', async () => {
   const userId = `profile-${Date.now()}`;
   const birth = { day:11, month:6, year:1981, hour:3, min:52, lat:9.37, lon:78.83, tzone:5.5 };

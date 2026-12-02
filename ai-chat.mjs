@@ -189,6 +189,14 @@ export function chartContext(natalPlanets, currentDasha, transitPlanets = null, 
   };
 }
 
+function historicalMessage({ role, content }) {
+  if (role === 'assistant' && content.startsWith('Every Thursday: a nearby Perumal (Vishnu) temple') &&
+      content.includes('This is an optional devotional practice for the Jupiter Mahadasha shown in your chart.')) {
+    return { role, content:`Earlier advice (superseded). Ask again for the current chart-based suggestion.\n\n${content}` };
+  }
+  return { role, content };
+}
+
 export async function loadAiHistory(userId, limit = 10) {
   if (pool) {
     const result = await pool.query(
@@ -198,9 +206,9 @@ export async function loadAiHistory(userId, limit = 10) {
       ) recent ORDER BY created_at ASC`,
       [userId, Math.max(1, Math.min(20, limit)), SPECIALIST]
     );
-    return result.rows.map(row => ({ role: row.role, content: row.content }));
+    return result.rows.map(historicalMessage);
   }
-  return (memoryMessages.get(userId) || []).slice(-limit).map(({ role, content }) => ({ role, content }));
+  return (memoryMessages.get(userId) || []).slice(-limit).map(historicalMessage);
 }
 
 export async function saveAiMessage(userId, role, content) {
@@ -286,6 +294,38 @@ function secondMarriageReply(chart) {
 
 const BUSINESS_THEMES={1:'personal direction',2:'revenue and reserves',3:'product skills, sales and communication',4:'home base and infrastructure',5:'strategy and product creation',6:'operations, service and competition',7:'clients and partnerships',8:'shared money and risk',9:'mentors, learning and expansion',10:'execution and reputation',11:'gains and networks',12:'expenses and behind-the-scenes work'};
 
+const LOVE_THEMES = {
+  3: 'make room for regular conversations and follow through on small promises',
+  5: 'make time for dates or activities you genuinely enjoy together',
+  7: 'talk about what you both want from the relationship',
+  9: 'look for common ground in values, learning, travel or future plans',
+  11: 'make time for friendships and activities where you can get to know people gradually'
+};
+
+function relationshipReply(chart) {
+  const partnership = chartHouse(chart, 7);
+  const lord = chartPlanet(chart, partnership?.lord);
+  if (!partnership || !lord?.house) return 'I need a complete birth chart to give you a personal relationship reading. For now, try telling the other person what you want and asking what they want in return.';
+  const theme = LOVE_THEMES[lord.house];
+  const lead = theme
+    ? `In your birth chart, ${lord.planet} governs partnerships. The way it’s placed suggests a connection has more room to grow when you ${theme}.`
+    : `Over this period, pay attention to whether you can make plans together and keep them. Your partnership planet is ${lord.planet}. Its placement offers a point for reflection about what you need from a relationship.`;
+
+  const checkpoints = (chart.transit_snapshots ?? []).flatMap(snapshot => {
+    const date = new Date(snapshot.as_of ?? '');
+    const venus = snapshot.planets?.find(planet => planet.planet === 'Venus');
+    const focus = LOVE_THEMES[venus?.house];
+    if (!focus || Number.isNaN(date.getTime())) return [];
+    const label = date.toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kolkata' });
+    return [{ label, focus }];
+  }).slice(0, 3);
+  const grouped = new Map();
+  for (const { label, focus } of checkpoints) grouped.set(focus, [...(grouped.get(focus) ?? []), label]);
+  const timing = [...grouped].map(([focus, dates]) => `On ${dates.join(' and ')}, the Venus reading suggests you ${focus}.`);
+  if (timing.length) timing.push('These are individual dates. The periods between them would need a fuller timing calculation.');
+  return [lead, ...timing, 'If you’re single, look for someone who follows through after the first few conversations. If you’re with someone, choose one shared plan and agree on what each of you will do.'].join('\n\n');
+}
+
 function businessCheckpoints(chart) {
   const snapshots=chart?.transit_snapshots||[];
   if(!snapshots.length)return 'No verified transit checkpoints were supplied, so I will not invent month-by-month timing.';
@@ -337,6 +377,7 @@ export async function createRishiReply({ question, chart, history = [] }, env = 
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return currentDoshaReply(chart);
   if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return secondMarriageReply(chart);
   if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion)\b/i.test(question)) return businessReply(question,chart);
+  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|(?:my|our) relationships?)\b/i.test(question)) return relationshipReply(chart);
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);
   const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person.
@@ -365,7 +406,7 @@ VERIFIED CHART FACTS:
 ${facts}`;
   const messages = [
     { role: 'system', content: system },
-    ...history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item?.content === 'string'),
+    ...history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item?.content === 'string' && !item.content.startsWith('Earlier advice (superseded).')),
     { role: 'user', content: question }
   ];
   const draft = await sarvamCompletion(messages, env, fetchImpl);
