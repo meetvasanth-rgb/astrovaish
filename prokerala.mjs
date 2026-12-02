@@ -1,0 +1,85 @@
+let tokenCache = null;
+
+function credentials(env) {
+  const clientId = String(env.PROKERALA_CLIENT_ID || '').trim();
+  const clientSecret = String(env.PROKERALA_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) throw new Error('Prokerala API credentials are not configured.');
+  return { clientId, clientSecret };
+}
+
+export function prokeralaConfigured(env = process.env) {
+  return Boolean(String(env.PROKERALA_CLIENT_ID || '').trim() && String(env.PROKERALA_CLIENT_SECRET || '').trim());
+}
+
+export async function prokeralaAccessToken(env = process.env, fetchImpl = fetch, now = Date.now()) {
+  const { clientId, clientSecret } = credentials(env);
+  if (tokenCache && tokenCache.clientId === clientId && tokenCache.expiresAt - 60_000 > now) return tokenCache.token;
+  const body = new URLSearchParams({ grant_type:'client_credentials', client_id:clientId, client_secret:clientSecret });
+  const response = await fetchImpl('https://api.prokerala.com/token', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/x-www-form-urlencoded', Accept:'application/json' },
+    body:body.toString(),
+    signal:AbortSignal.timeout(15_000)
+  });
+  const data = await response.json().catch(() => ({}));
+  const token = typeof data?.access_token === 'string' ? data.access_token.trim() : '';
+  if (!response.ok || !token) throw new Error('Prokerala authentication failed. Check the Astrovaish client credentials.');
+  const expiresIn = Math.max(60, Math.min(3600, Number(data.expires_in) || 3600));
+  tokenCache = { clientId, token, expiresAt:now + expiresIn * 1000 };
+  return token;
+}
+
+function pad(value) {
+  return String(value).padStart(2, '0');
+}
+
+export function prokeralaBirthParams(birth) {
+  const offsetMinutes = Math.round(Number(birth.tzone) * 60);
+  const sign = offsetMinutes < 0 ? '-' : '+';
+  const absolute = Math.abs(offsetMinutes);
+  const offset = `${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
+  return {
+    ayanamsa:'1',
+    coordinates:`${Number(birth.lat)},${Number(birth.lon)}`,
+    datetime:`${birth.year}-${pad(birth.month)}-${pad(birth.day)}T${pad(birth.hour)}:${pad(birth.min)}:00${offset}`,
+    la:'en'
+  };
+}
+
+const WESTERN_SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+
+export function prokeralaPlanetRows(response) {
+  const rows = response?.data?.planet_position;
+  if (!Array.isArray(rows)) throw new Error('Prokerala did not return planetary positions.');
+  return rows.flatMap(item => {
+    const sign = WESTERN_SIGNS[Number(item?.rasi?.id)];
+    const name = String(item?.name || '').trim();
+    if (!name || !sign) return [];
+    return [{
+      name,
+      sign,
+      normDegree:Number.isFinite(Number(item.degree)) ? Number(item.degree) : null,
+      fullDegree:Number.isFinite(Number(item.longitude)) ? Number(item.longitude) : null,
+      isRetro:Boolean(item.is_retrograde)
+    }];
+  });
+}
+
+export async function prokeralaGet(pathname, params, env = process.env, fetchImpl = fetch) {
+  const token = await prokeralaAccessToken(env, fetchImpl);
+  const url = new URL(`https://api.prokerala.com/v2/${String(pathname).replace(/^\/+/, '')}`);
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
+  });
+  const response = await fetchImpl(url, {
+    headers:{ Authorization:`Bearer ${token}`, Accept:'application/json' },
+    signal:AbortSignal.timeout(20_000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(String(data?.message || data?.error || `Prokerala request failed (${response.status}).`).slice(0, 300));
+  return data;
+}
+
+export function resetProkeralaTokenForTests() {
+  tokenCache = null;
+}

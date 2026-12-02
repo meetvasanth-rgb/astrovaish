@@ -28,7 +28,7 @@ function houseFromSigns(transitSign, ascendantSign) {
   return t < 0 || a < 0 ? null : ((t - a + 12) % 12) + 1;
 }
 
-export function analyseRahuKetu({ natalPlanets, transitPlanets, asOf }) {
+export function analyseRahuKetu({ natalPlanets, transitPlanets, asOf, source = 'AstrologyAPI' }) {
   const ascendant = findPlanet(natalPlanets, 'Ascendant');
   const natalMoon = findPlanet(natalPlanets, 'Moon');
   const rahu = findPlanet(transitPlanets, 'Rahu');
@@ -37,10 +37,31 @@ export function analyseRahuKetu({ natalPlanets, transitPlanets, asOf }) {
   const rahuHouse = houseFromSigns(rahu?.sign, ascendantSign);
   const ketuHouse = houseFromSigns(ketu?.sign, ascendantSign);
   return {
-    asOf, ascendantSign, moonSign:natalMoon?.sign, birthNakshatra:natalMoon?.nakshatra,
+    asOf, source, ascendantSign, moonSign:natalMoon?.sign, birthNakshatra:natalMoon?.nakshatra,
     rahu:{ sign:rahu?.sign, nakshatra:rahu?.nakshatra, house:rahuHouse },
     ketu:{ sign:ketu?.sign, nakshatra:ketu?.nakshatra, house:ketuHouse }
   };
+}
+
+function southIndianChart(doc, analysis) {
+  const x=66,y=190,size=116;
+  const cells=[
+    ['Pisces',0,0],['Aries',1,0],['Taurus',2,0],['Gemini',3,0],
+    ['Aquarius',0,1],['Cancer',3,1],['Capricorn',0,2],['Leo',3,2],
+    ['Sagittarius',0,3],['Scorpio',1,3],['Libra',2,3],['Virgo',3,3]
+  ];
+  const occupants = new Map();
+  const add=(sign,label)=>{if(!sign)return;const list=occupants.get(sign)||[];list.push(label);occupants.set(sign,list);};
+  add(analysis.ascendantSign,'ASC'); add(analysis.moonSign,'MOON'); add(analysis.rahu.sign,'RAHU'); add(analysis.ketu.sign,'KETU');
+  for(const [sign,col,row] of cells){
+    const cx=x+col*size,cy=y+row*size;
+    doc.rect(cx,cy,size,size).fillAndStroke(C.white,C.gold);
+    doc.fillColor(C.muted).font('Helvetica-Bold').fontSize(9).text(sign.toUpperCase(),cx+8,cy+8,{width:size-16});
+    doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(12).text((occupants.get(sign)||[]).join('\n'),cx+8,cy+38,{width:size-16,align:'center',lineGap:6});
+  }
+  doc.rect(x+size,y+size,size*2,size*2).fillAndStroke(C.pale,C.gold);
+  doc.fillColor(C.ink).font('Times-Bold').fontSize(23).text('Rahu–Ketu',x+size,y+size+50,{width:size*2,align:'center'});
+  doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(`Transit chart\n${analysis.asOf}`,x+size+20,y+size+88,{width:size*2-40,align:'center',lineGap:5});
 }
 
 function page(doc, title, intro='') {
@@ -70,7 +91,10 @@ export async function buildRahuKetuPdf({ name, birth, analysis }) {
   doc.image(GANESHA,300,86,{fit:[235,360]}); doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(18).text(name,46,310,{width:240});
   doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,344,{width:240,lineGap:4});
   doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(11).text(`TRANSIT SNAPSHOT · ${analysis.asOf}`,46,718,{width:300});
-  doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('An original Astrovaish interpretation based on sidereal positions calculated by AstrologyAPI. Use for reflection, not as medical, legal or financial advice.',46,750,{width:470,lineGap:3});
+  doc.fillColor(C.muted).font('Helvetica').fontSize(8).text(`An original Astrovaish interpretation based on sidereal positions calculated by ${clean(analysis.source)}. Use for reflection, not as medical, legal or financial advice.`,46,750,{width:470,lineGap:3});
+
+  page(doc,'Your Rahu–Ketu chart','A South Indian sign-fixed chart combining your birth ascendant and Moon with the present Rahu–Ketu axis.');
+  southIndianChart(doc,analysis);
 
   page(doc,'Your Rahu-Ketu snapshot','The lunar nodes are interpreted as one axis: Rahu amplifies unfamiliar ambitions while Ketu encourages release, refinement and mature detachment.');
   card(doc,'Birth foundation',`Ascendant: ${clean(analysis.ascendantSign)} · Moon sign: ${clean(analysis.moonSign)} · Birth Nakshatra: ${clean(analysis.birthNakshatra)}.`);
