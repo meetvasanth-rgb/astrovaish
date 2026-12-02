@@ -5,9 +5,9 @@ import path from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
-import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, registerUser, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
+import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, initialiseAiChat, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, forecastHorizonYears, initialiseAiChat, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -195,6 +195,7 @@ export async function providerCall(endpoint, birth, fetchImpl = fetch) {
   let data;
   try { data = JSON.parse(content); } catch { data = { message: 'The provider returned a non-JSON response.' }; }
   if (!response.ok) return { ok: false, status: response.status, error: typeof data?.message === 'string' ? data.message.slice(0, 300) : 'The provider rejected this request.' };
+  if (data?.status === false) return { ok:false, status:422, error:String(data?.msg || data?.message || 'The astrology calculation was not accepted.').slice(0,300) };
   return { ok: true, data };
 }
 
@@ -271,9 +272,21 @@ export function createServer() {
       const user = await userFromRequest(req);
       return send(res, user ? 200 : 401, user ? { user } : { error:'Sign in to continue.' });
     }
-    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast','/api/ai-chat'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast','/api/ai-chat','/api/birth-profile'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
+    if (req.method === 'GET' && pathname === '/api/birth-profile') {
+      return send(res,200,{profile:await loadBirthProfile(currentUser.id)});
+    }
+    if (req.method === 'PUT' && pathname === '/api/birth-profile') {
+      try {
+        const payload=await readJson(req);
+        const birth=validateBirth(payload.birth);
+        const name=typeof payload.name==='string'&&payload.name.trim()?payload.name.trim().slice(0,80):currentUser.name;
+        const gender=['male','female'].includes(payload.gender)?payload.gender:'';
+        return send(res,200,{profile:await saveBirthProfile(currentUser.id,{name,gender,birth})});
+      } catch(error){return send(res,400,{error:error instanceof SyntaxError?'Invalid birth profile.':error.message});}
+    }
     if (req.method === 'GET' && pathname === '/api/places') {
       try {
         return send(res, 200, { places: await searchPlaces(requestUrl.searchParams.get('query')) });
@@ -298,7 +311,7 @@ export function createServer() {
           whatsapp:Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_WHATSAPP_WIDGET_ID)
         },
         ai: Boolean(process.env.SARVAM_API_KEY),
-        prokerala: prokeralaConfigured(),
+        transitCalculations: prokeralaConfigured(),
         reportType: '150-page Premium Kundli'
       });
     }
@@ -315,23 +328,30 @@ export function createServer() {
         const birth = validateBirth(payload.birth);
         const question = cleanAiQuestion(payload.question);
         const wantsTransits = needsCurrentTransits(question);
+        const horizonYears = forecastHorizonYears(question);
         const now = new Date();
         const savedNatal = await loadAiProfile(currentUser.id, birth);
-        const [planets, dasha, transits] = await Promise.all([
+        const transitDates = wantsTransits
+          ? horizonYears > 0
+            ? [...new Set([0, Math.max(1, Math.ceil(horizonYears / 2)), horizonYears])].map(years => new Date(Date.UTC(now.getUTCFullYear() + years, now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes())))
+            : [now]
+          : [];
+        const [planets, dasha, transitResults] = await Promise.all([
           savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
           providerCall('current_vdasha', birth),
-          wantsTransits ? providerCall('planets', currentTransitBirth(birth, now)) : Promise.resolve(null)
+          Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date))))
         ]);
         if (!planets.ok) throw new Error(planets.error);
         if (!dasha.ok) throw new Error(dasha.error);
-        if (transits && !transits.ok) throw new Error(transits.error);
+        const failedTransit = transitResults.find(result => !result.ok);
+        if (failedTransit) throw new Error(failedTransit.error);
         if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
         const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
         await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
         const history = await loadAiHistory(currentUser.id);
         const reply = await createRishiReply({
           question,
-          chart:chartContext(planets.data, dasha.data, transits?.data, wantsTransits ? now.toISOString() : null),
+          chart:chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString())),
           history
         });
         await saveAiMessage(currentUser.id, 'user', question);
@@ -345,6 +365,9 @@ export function createServer() {
       try {
         await consumeUsage(currentUser.id,'Premium Kundli',2);
         const payload = await readJson(req);
+        const birth=validateBirth(payload.birth);
+        await saveBirthProfile(currentUser.id,{name:payload.name||currentUser.name,gender:payload.gender||'',birth});
+        payload.birth=birth;
         const report = await createPremiumReport(payload);
         const id = randomUUID();
         const safeName = report.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
@@ -360,7 +383,7 @@ export function createServer() {
         const payload = await readJson(req);
         const birth = validateBirth(payload.birth);
         const now = new Date();
-        if (!prokeralaConfigured()) throw new Error('Prokerala is not configured for Rahu–Ketu reports.');
+        if (!prokeralaConfigured()) throw new Error('Transit calculations are temporarily unavailable.');
         const [natal, cycle, dasha] = await Promise.all([
           prokeralaGet('astrology/planet-position',{...prokeralaBirthParams(birth),planets:'1,100,101,102'}),
           prokeralaNodeCycle({birth,referenceDate:now}),
@@ -368,11 +391,14 @@ export function createServer() {
         ]);
         const natalPlanets=prokeralaPlanetRows(natal);
         const transitPlanets=[cycle.selected.rahu,cycle.selected.ketu];
-        const source='Prokerala API';
+        const source='Verified Vedic calculations';
         const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, cycle, dasha, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0,80) : 'Astrovaish Client';
-        const pdf = await buildRahuKetuPdf({name,birth,analysis});
-        res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-rahu-ketu-report.pdf"`,'Cache-Control':'no-store','X-Astrology-Provider':source}); res.end(pdf); return;
+        const language=payload.language==='ta'?'ta':'en';
+        await saveBirthProfile(currentUser.id,{name,gender:payload.gender||'',birth});
+        const pdf = await buildRahuKetuPdf({name,birth,analysis,language});
+        const suffix=language==='ta'?'rahu-ketu-tamil-report':'rahu-ketu-report';
+        res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-${suffix}.pdf"`,'Cache-Control':'no-store'}); res.end(pdf); return;
       } catch (error) { return send(res,400,{error:error instanceof SyntaxError?'Invalid Rahu–Ketu request.':error.message}); }
     }
     if (req.method === 'POST' && pathname === '/api/forecast') {

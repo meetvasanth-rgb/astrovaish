@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
-import { consumeUsage, createSession, registerUser, userFromRequest, verifyUser } from './auth.mjs';
+import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 
@@ -114,6 +114,17 @@ test('customer accounts create secure sessions and protect passwords', async () 
   await assert.rejects(() => consumeUsage(user.id,'test feature',1),/limit/);
 });
 
+test('each account keeps one reusable birth profile', async () => {
+  const userId=`birth-profile-${Date.now()}`;
+  assert.equal(await loadBirthProfile(userId),null);
+  const first={name:'First Name',gender:'male',birth:{...birth,place:'Ramanathapuram'}};
+  await saveBirthProfile(userId,first);
+  assert.deepEqual(await loadBirthProfile(userId),first);
+  const updated={...first,name:'Updated Name'};
+  await saveBirthProfile(userId,updated);
+  assert.deepEqual(await loadBirthProfile(userId),updated);
+});
+
 test('OTP verification automatically creates a passwordless account', async () => {
   const challenge = await requestOtp({ name:'OTP Person', channel:'whatsapp', contact:'+919876543210' }, { OTP_TEST_MODE:'true' });
   assert.equal(challenge.channel, 'whatsapp');
@@ -173,6 +184,9 @@ test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () 
   assert.equal(analysis.ketu.ascendantHouse, 4);
   const pdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis });
   assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
+  const tamilPdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis, language:'ta' });
+  assert.equal(tamilPdf.subarray(0,5).toString(), '%PDF-');
+  assert.ok(tamilPdf.length>100_000);
 });
 
 test('horoscope calls use the existing access token and requested endpoint', async () => {

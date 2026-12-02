@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, forecastHorizonYears, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 
 test('AI questions are bounded and chart context keeps verified astrology fields', () => {
   assert.equal(cleanAiQuestion('  What should I focus on now?  '), 'What should I focus on now?');
@@ -14,12 +14,19 @@ test('AI questions are bounded and chart context keeps verified astrology fields
   assert.equal(context.natal_planets[0].house, 6);
   assert.equal(context.natal_planets[0].degree_in_sign, 12.71);
   assert.equal(context.natal_planets[1].house, 10);
+  assert.equal(context.derived_vedic_chart.houses[6].lord, 'Venus');
+  assert.equal(context.derived_vedic_chart.houses[6].lord_house, null);
+  assert.deepEqual(context.derived_vedic_chart.houses[9].occupants, ['Ketu']);
   assert.deepEqual(context.current_vimshottari_dasha_levels, [{ level:'Mahadasha (major period)', planet:'Jupiter', start:'31-5-2014', end:'31-5-2030' }]);
 });
 
 test('current questions request transits and use the birth-place timezone', () => {
   assert.equal(needsCurrentTransits('How is my love life at the current time?'), true);
+  assert.equal(needsCurrentTransits('How is my business for the next 2 years?'), true);
+  assert.equal(needsCurrentTransits('Is there any possiblity for second marriage?'), true);
   assert.equal(needsCurrentTransits('Explain my Moon sign'), false);
+  assert.equal(forecastHorizonYears('How is my business for the next 2 years?'), 2);
+  assert.equal(forecastHorizonYears('Is there a possibility of second marriage?'), 2);
   const transit = currentTransitBirth({ tzone:5.5, lat:9, lon:78 }, new Date('2026-12-02T20:45:00Z'));
   assert.deepEqual({ day:transit.day, month:transit.month, year:transit.year, hour:transit.hour, min:transit.min }, { day:3, month:12, year:2026, hour:2, min:15 });
 });
@@ -40,7 +47,10 @@ test('Rishi Dev uses the Sarvam conversational model and verified facts', async 
   assert.equal(request.body.model, 'sarvam-105b-conversations');
   assert.match(request.body.messages[0].content, /VERIFIED CHART FACTS/);
   assert.match(request.body.messages[0].content, /Virgo/);
+  assert.match(request.body.messages[0].content, /NATAL PLANETS/);
+  assert.match(request.body.messages[0].content, /"none" is neutral/i);
   assert.match(request.body.messages[0].content, /plain text only/i);
+  assert.match(request.body.messages[0].content, /An empty house is not a reason to refuse a reading/i);
 });
 
 test('AI chat history is retained for the signed-in user', async () => {

@@ -4,7 +4,7 @@ const nodeCycleCache = new Map();
 function credentials(env) {
   const clientId = String(env.PROKERALA_CLIENT_ID || '').trim();
   const clientSecret = String(env.PROKERALA_CLIENT_SECRET || '').trim();
-  if (!clientId || !clientSecret) throw new Error('Prokerala API credentials are not configured.');
+  if (!clientId || !clientSecret) throw new Error('Transit calculation credentials are not configured.');
   return { clientId, clientSecret };
 }
 
@@ -24,7 +24,7 @@ export async function prokeralaAccessToken(env = process.env, fetchImpl = fetch,
   });
   const data = await response.json().catch(() => ({}));
   const token = typeof data?.access_token === 'string' ? data.access_token.trim() : '';
-  if (!response.ok || !token) throw new Error('Prokerala authentication failed. Check the Astrovaish client credentials.');
+  if (!response.ok || !token) throw new Error('Transit calculation authentication failed.');
   const expiresIn = Math.max(60, Math.min(3600, Number(data.expires_in) || 3600));
   tokenCache = { clientId, token, expiresAt:now + expiresIn * 1000 };
   return token;
@@ -66,7 +66,7 @@ export function nakshatraFromLongitude(value) {
 
 export function prokeralaPlanetRows(response) {
   const rows = response?.data?.planet_position;
-  if (!Array.isArray(rows)) throw new Error('Prokerala did not return planetary positions.');
+  if (!Array.isArray(rows)) throw new Error('The calculation service did not return planetary positions.');
   return rows.flatMap(item => {
     const sign = WESTERN_SIGNS[Number(item?.rasi?.id)];
     const name = String(item?.name || '').trim();
@@ -96,7 +96,7 @@ export async function prokeralaGet(pathname, params, env = process.env, fetchImp
     signal:AbortSignal.timeout(20_000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(String(data?.message || data?.error || `Prokerala request failed (${response.status}).`).slice(0, 300));
+  if (!response.ok) throw new Error(String(data?.message || data?.error || `Transit calculation request failed (${response.status}).`).slice(0, 300));
   return data;
 }
 
@@ -132,13 +132,13 @@ export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), env=
     apiCalls+=1;
     const rows=prokeralaPlanetRows(response);
     const value={ date:key, rahu:rows.find(row=>row.name.toLowerCase()==='rahu'), ketu:rows.find(row=>row.name.toLowerCase()==='ketu') };
-    if(!value.rahu||!value.ketu)throw new Error('Prokerala did not return both Rahu and Ketu positions.');
+    if(!value.rahu||!value.ketu)throw new Error('The calculation service did not return both Rahu and Ketu positions.');
     return value;
   };
   const reference=new Date(referenceDate);
   const current=await positionsAt(reference),anchor=await positionsAt(addDays(reference,30));
   const dailyMotion=shortestLongitudeChange(current.rahu.fullDegree,anchor.rahu.fullDegree)/30;
-  if(!Number.isFinite(dailyMotion)||dailyMotion>=-0.005||dailyMotion<-0.2)throw new Error('Prokerala returned an unusable Rahu motion rate. Please try again later.');
+  if(!Number.isFinite(dailyMotion)||dailyMotion>=-0.005||dailyMotion<-0.2)throw new Error('The calculation service returned an unusable Rahu motion rate. Please try again later.');
   const rate=Math.abs(dailyMotion),longitude=normalizedLongitude(current.rahu.fullDegree);
   const signFloor=Math.floor(longitude/30)*30;
   const currentStart=moveDays(reference,-((signFloor+30-longitude)/rate));

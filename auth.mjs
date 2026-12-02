@@ -7,6 +7,7 @@ const SESSION_DAYS = 30;
 const memoryUsers = new Map();
 const memorySessions = new Map();
 const memoryUsage = new Map();
+const memoryBirthProfiles = new Map();
 let pool = null;
 
 export function rememberPasswordlessUser(user) {
@@ -63,7 +64,28 @@ export async function initialiseAccounts(env = process.env) {
       count integer NOT NULL DEFAULT 0,
       PRIMARY KEY (user_id, feature, usage_date)
     );
+    CREATE TABLE IF NOT EXISTS astrovaish_birth_profiles (
+      user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      profile jsonb NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
+}
+
+export async function loadBirthProfile(userId) {
+  if (pool) {
+    const result=await pool.query('SELECT profile FROM astrovaish_birth_profiles WHERE user_id=$1',[userId]);
+    return result.rowCount ? result.rows[0].profile : null;
+  }
+  return memoryBirthProfiles.get(userId)||null;
+}
+
+export async function saveBirthProfile(userId, profile) {
+  const value=JSON.parse(JSON.stringify(profile));
+  if (pool) await pool.query(`INSERT INTO astrovaish_birth_profiles (user_id,profile) VALUES ($1,$2::jsonb)
+    ON CONFLICT (user_id) DO UPDATE SET profile=EXCLUDED.profile,updated_at=now()`,[userId,JSON.stringify(value)]);
+  else memoryBirthProfiles.set(userId,value);
+  return value;
 }
 
 export async function registerUser({ name, email, password }) {

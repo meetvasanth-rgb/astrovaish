@@ -4,8 +4,12 @@ import pg from 'pg';
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
 let pool = null;
-const SPECIALIST = 'rishi-dev-v2';
+const SPECIALIST = 'rishi-dev-v3';
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const SIGN_LORDS = {
+  Aries:'Mars', Taurus:'Venus', Gemini:'Mercury', Cancer:'Moon', Leo:'Sun', Virgo:'Mercury',
+  Libra:'Venus', Scorpio:'Mars', Sagittarius:'Jupiter', Capricorn:'Saturn', Aquarius:'Saturn', Pisces:'Jupiter'
+};
 const DASHA_LEVELS = [
   ['Mahadasha (major period)', ['major','major_dasha','mahadasha']],
   ['Antardasha (minor period)', ['minor','minor_dasha','antardasha']],
@@ -126,7 +130,15 @@ function normalizedDasha(value) {
 }
 
 export function needsCurrentTransits(question) {
-  return /\b(now|current|currently|today|this (?:time|week|month|year)|at present|right now)\b/i.test(String(question || ''));
+  return /\b(now|current|currently|today|future|upcoming|next|coming|possib(?:ility|lity|ilities)|when|timing|this (?:time|week|month|year)|at present|right now|\d+\s*(?:month|months|year|years))\b/i.test(String(question || ''));
+}
+
+export function forecastHorizonYears(question) {
+  const text = String(question || '');
+  const match = text.match(/\b(?:next|coming|over the next)\s+(\d{1,2})\s*years?\b/i);
+  if (match) return Math.max(1, Math.min(5, Number(match[1])));
+  if (/\b(?:future|upcoming|when|timing|possib(?:ility|lity|ilities))\b/i.test(text)) return 2;
+  return 0;
 }
 
 export function currentTransitBirth(birth, now = new Date()) {
@@ -134,15 +146,44 @@ export function currentTransitBirth(birth, now = new Date()) {
   return { ...birth, day:local.getUTCDate(), month:local.getUTCMonth() + 1, year:local.getUTCFullYear(), hour:local.getUTCHours(), min:local.getUTCMinutes() };
 }
 
+function derivedVedicSummary(natal) {
+  if (!natal.ascendant?.sign) return null;
+  const ascendantIndex = SIGNS.indexOf(natal.ascendant.sign);
+  const houses = Array.from({ length:12 }, (_, index) => {
+    const number = index + 1;
+    const sign = SIGNS[(ascendantIndex + index) % 12];
+    const occupants = natal.planets.filter(planet => planet.house === number).map(planet => planet.planet);
+    const lord = SIGN_LORDS[sign];
+    const lordPlacement = natal.planets.find(planet => planet.planet.toLowerCase() === lord.toLowerCase());
+    return { house:number, sign, lord, lord_house:lordPlacement?.house || null, lord_sign:lordPlacement?.sign || null, occupants };
+  });
+  const conjunctions = houses.filter(house => house.occupants.length > 1).map(house => ({ house:house.house, planets:house.occupants }));
+  const aspects = [];
+  for (const planet of natal.planets) {
+    if (!planet.house || ['Rahu','Ketu'].includes(planet.planet)) continue;
+    const offsets = [7];
+    if (planet.planet === 'Mars') offsets.push(4, 8);
+    if (planet.planet === 'Jupiter') offsets.push(5, 9);
+    if (planet.planet === 'Saturn') offsets.push(3, 10);
+    for (const offset of new Set(offsets)) aspects.push({ planet:planet.planet, from_house:planet.house, aspect_house:((planet.house + offset - 2) % 12) + 1, aspect_type:`${offset}th` });
+  }
+  return { houses, conjunctions, classical_planetary_aspects:aspects };
+}
+
 export function chartContext(natalPlanets, currentDasha, transitPlanets = null, asOf = null) {
   const natal = normalizedPlanets(natalPlanets);
-  const transit = transitPlanets ? normalizedPlanets([{ name:'Ascendant', sign:natal.ascendant?.sign }, ...transitPlanets]) : null;
+  const snapshots = Array.isArray(transitPlanets) && Array.isArray(transitPlanets[0]) ? transitPlanets : transitPlanets ? [transitPlanets] : [];
+  const dates = Array.isArray(asOf) ? asOf : snapshots.map(() => asOf);
+  const transits = snapshots.map((planets, index) => ({
+    as_of:dates[index] || null,
+    planets:normalizedPlanets([{ name:'Ascendant', sign:natal.ascendant?.sign }, ...planets]).planets
+  }));
   return {
     ascendant:natal.ascendant,
     natal_planets:natal.planets,
+    derived_vedic_chart:derivedVedicSummary(natal),
     current_vimshottari_dasha_levels:normalizedDasha(currentDasha),
-    current_transits:transit?.planets || null,
-    transit_time:transit ? asOf : null
+    transit_snapshots:transits.length ? transits : null
   };
 }
 
@@ -176,20 +217,52 @@ export async function saveAiMessage(userId, role, content) {
   memoryMessages.set(userId, messages.slice(-20));
 }
 
+function verifiedFactSheet(chart) {
+  const lines = [];
+  if (chart?.ascendant) lines.push(`Ascendant: ${chart.ascendant.sign}, ${chart.ascendant.degree_in_sign ?? 'degree unavailable'} degrees.`);
+  lines.push('NATAL PLANETS (each body occupies only the stated house):');
+  for (const planet of chart?.natal_planets || []) {
+    lines.push(`- ${planet.planet}: ${planet.sign}; House ${planet.house}; ${planet.degree_in_sign ?? 'degree unavailable'} degrees${planet.nakshatra ? `; ${planet.nakshatra} Nakshatra` : ''}${planet.retrograde ? '; retrograde' : ''}.`);
+  }
+  lines.push('HOUSE LORDS AND OCCUPANTS ("none" is neutral, not weak or negative):');
+  for (const house of chart?.derived_vedic_chart?.houses || []) {
+    lines.push(`- House ${house.house}: ${house.sign}; lord ${house.lord}${house.lord_house ? ` in House ${house.lord_house} (${house.lord_sign})` : ' placement unavailable'}; occupants: ${house.occupants.length ? house.occupants.join(', ') : 'none'}.`);
+  }
+  const conjunctions = chart?.derived_vedic_chart?.conjunctions || [];
+  lines.push(`CONJUNCTIONS: ${conjunctions.length ? conjunctions.map(item => `House ${item.house}: ${item.planets.join(' + ')}`).join('; ') : 'none'}.`);
+  lines.push('CLASSICAL PLANETARY ASPECTS:');
+  for (const aspect of chart?.derived_vedic_chart?.classical_planetary_aspects || []) lines.push(`- ${aspect.planet} from House ${aspect.from_house} aspects House ${aspect.aspect_house} by its ${aspect.aspect_type} aspect.`);
+  lines.push('CURRENT VIMSHOTTARI DASHA LEVELS:');
+  for (const period of chart?.current_vimshottari_dasha_levels || []) lines.push(`- ${period.level}: ${period.planet}; ${period.start || 'start unavailable'} to ${period.end || 'end unavailable'}.`);
+  if (!chart?.current_vimshottari_dasha_levels?.length) lines.push('- No verified Dasha levels supplied.');
+  lines.push('DATED TRANSIT SNAPSHOTS:');
+  for (const snapshot of chart?.transit_snapshots || []) {
+    lines.push(`- ${snapshot.as_of}: ${(snapshot.planets || []).map(planet => `${planet.planet} in ${planet.sign}, natal House ${planet.house}`).join('; ') || 'no positions supplied'}.`);
+  }
+  if (!chart?.transit_snapshots?.length) lines.push('- No verified transit snapshots supplied.');
+  return lines.join('\n');
+}
+
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
-  const facts = JSON.stringify(chart);
-  const system = `You are Rishi Dev, Astrovaish's careful Vedic astrology guide. Write for an ordinary person in calm, concise language.
+  const facts = verifiedFactSheet(chart);
+  const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person.
 
 ACCURACY RULES:
-- Use only VERIFIED CHART FACTS below. Never calculate, guess, duplicate, or invent a placement, house, degree, Dasha, date, aspect, remedy, event, or outcome.
+- Base every conclusion on VERIFIED CHART FACTS below. You may interpret those facts using established Vedic astrology principles, but never invent a placement, degree, Dasha, transit, date, aspect, event, or certainty.
 - Each natal planet appears exactly once. Its supplied house is final. degree_in_sign is already within 0–30 degrees; never present it as an absolute zodiac degree.
 - Use the exact supplied Dasha level labels. Never merge or rename levels. For example, never call a Mahadasha/Antardasha pair a "Moon-Jupiter sub-period".
-- The 1st house is self and approach; the 3rd is effort and communication; the 7th is partnership; the 11th is gains and networks. Do not assign one house's meaning to another.
-- Current transits are separate from natal planets. If current_transits is null, do not claim what is happening "right now" beyond the supplied Dasha.
-- Astrology cannot know a person's actual income, savings, debt, net worth, relationship status, or events. State this plainly when relevant.
-- Give the answer first. Mention only the few chart facts needed for the question; do not dump every placement or every Dasha layer.
-- Separate verified observations from practical reflection. Do not guarantee outcomes, frighten the user, diagnose health conditions, or give legal, investment, gambling, or medical instructions.
+- derived_vedic_chart contains deterministic house lords, occupants, conjunctions, and classical aspects. Treat it as verified input. An empty house is not a reason to refuse a reading: assess its sign, lord, lord placement, aspects, relevant Dasha lords, and transits.
+- House occupancy is neutral by itself. Never call a house weak, unsupported, delayed, favourable, or unfavourable merely because its occupants are "none". Never describe a house as empty when occupants are listed.
+- Do not use the words "empty", "unoccupied", or "unsupported" for a house in the final answer. When a house has no occupants, discuss its sign, lord, lord placement, and aspects without treating absence as evidence.
+- A planet occupies exactly one supplied natal house. Never place the same planet in another house. A planet is "active in Dasha" only when it is explicitly listed under CURRENT VIMSHOTTARI DASHA LEVELS.
+- transit_snapshots are separate from natal planets and are labelled by date. Compare them to the natal houses to explain changing phases. If absent, limit timing claims to supplied Dasha dates.
+- Answer the actual question in the first two sentences. Use a clear judgement such as low, moderate, or strong astrological indication when the user asks about a possibility. Never hide the conclusion behind disclaimers.
+- For marriage questions, examine the 7th house, 7th lord, Venus, Jupiter, relationship-relevant aspects, Dasha support, and supplied transits. For a second-marriage question, also consider the 2nd house of family continuity and the 9th house used by some Vedic traditions for a later union. A second marriage is not confirmed or denied by an empty or occupied 7th house alone.
+- For business and wealth, examine the 2nd, 6th, 10th, and 11th houses and their lords, relevant planets, Dasha support, and supplied transits. For a multi-year question, divide the answer into meaningful time phases from the dated snapshots.
+- Mention only the chart factors needed to justify the conclusion; do not dump all placements or all five Dasha layers.
+- Do not begin with "astrology cannot know" or repeatedly say data is unavailable. If an important input is absent, say what can still be concluded, then name the limitation once at the end in one short sentence.
+- Give practical guidance tied to the reading, but do not guarantee outcomes, frighten the user, diagnose health conditions, or give legal, investment, gambling, or medical instructions.
 - Return plain text only. Do not use Markdown symbols such as asterisks, hashes, underscores, backticks, or tables. Avoid repetitive generic advice.
 
 VERIFIED CHART FACTS:
@@ -202,7 +275,7 @@ ${facts}`;
   const response = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
     method: 'POST',
     headers: { 'api-subscription-key': env.SARVAM_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'sarvam-105b-conversations', messages, temperature: 0.15, max_tokens: 700 }),
+    body: JSON.stringify({ model: 'sarvam-105b-conversations', messages, temperature: 0.18, max_tokens: 900 }),
     signal: AbortSignal.timeout(45_000)
   });
   const data = await response.json().catch(() => ({}));
