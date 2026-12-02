@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, forecastHorizonYears, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastHorizonYears, loadAiHistory, loadAiProfile, needsCurrentTransits, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 
 test('AI questions are bounded and chart context keeps verified astrology fields', () => {
   assert.equal(cleanAiQuestion('  What should I focus on now?  '), 'What should I focus on now?');
@@ -119,6 +119,31 @@ test('AI chat history is retained for the signed-in user', async () => {
     { role:'user', content:'What is my Moon sign?' },
     { role:'assistant', content:'Your verified chart shows the Moon in Virgo.' }
   ]);
+});
+
+test('Meera uses Claude with the verified chart and her own conversation only', async () => {
+  const userId = 'specialist-history-test';
+  await saveAiMessage(userId, 'user', 'Rishi-only context');
+  await saveAiMessage(userId, 'user', 'Meera-only context', 'meera');
+  const history = await loadAiHistory(userId, 10, 'meera');
+  const reply = await createMeeraReply({
+    question:'What should I focus on?', history,
+    chart:chartContext([{ name:'Ascendant', sign:'Virgo' }, { name:'Venus', sign:'Capricorn' }])
+  }, { CLAUDE_API_KEY:'test-only' }, async (url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
+    assert.equal(options.headers['x-api-key'], 'test-only');
+    assert.equal(body.model, 'claude-sonnet-5-5');
+    assert.match(body.system, /VERIFIED CHART FACTS/);
+    assert.match(body.system, /Virgo/);
+    assert.deepEqual(body.messages.map(message => message.content), ['Meera-only context', 'What should I focus on?']);
+    return {
+      ok:true,
+      async json() { return { content:[{ type:'thinking', thinking:'Private reasoning' }, { type:'text', text:'Make time for a shared activity.' }] }; }
+    };
+  });
+  assert.equal(reply, 'Make time for a shared activity.');
+  assert.deepEqual(await loadAiHistory(userId), [{ role:'user', content:'Rishi-only context' }]);
 });
 
 test('the earlier Perumal recommendation is labeled as superseded', async () => {

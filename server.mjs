@@ -7,7 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createRishiReply, currentTransitBirth, forecastHorizonYears, initialiseAiChat, loadAiHistory, loadAiProfile, needsCurrentTransits, personalRelationshipReply, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastHorizonYears, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, needsCurrentTransits, personalRelationshipReply, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -316,10 +316,12 @@ export function createServer() {
       });
     }
     if (req.method === 'GET' && pathname === '/api/ai-chat/history') {
+      const specialist = requestUrl.searchParams.get('specialist') ?? 'rishi-dev';
+      if (!['rishi-dev', 'meera'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
       try {
-        return send(res, 200, { specialist:'rishi-dev', messages:await loadAiHistory(currentUser.id) });
+        return send(res, 200, { specialist, messages:await loadAiHistory(currentUser.id, 10, specialist) });
       } catch {
-        return send(res, 503, { error:'Your Rishi Dev conversation is temporarily unavailable.' });
+        return send(res, 503, { error:'Your conversation is temporarily unavailable.' });
       }
     }
     if (req.method === 'POST' && pathname === '/api/ai-chat') {
@@ -327,43 +329,53 @@ export function createServer() {
         const payload = await readJson(req, 24_000);
         const birth = validateBirth(payload.birth);
         const question = cleanAiQuestion(payload.question);
+        const specialist = payload.specialist ?? 'rishi-dev';
+        if (!['rishi-dev', 'meera', 'compare'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
+        if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
         const personalReply = personalRelationshipReply(question);
         const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
-        if (personalReply) {
-          await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
-          await saveAiMessage(currentUser.id, 'user', question);
-          await saveAiMessage(currentUser.id, 'assistant', personalReply);
-          return send(res, 200, { specialist:'rishi-dev', reply:personalReply });
+        let chart = null;
+        if (!personalReply) {
+          const wantsTransits = needsCurrentTransits(question);
+          const horizonYears = forecastHorizonYears(question);
+          const now = new Date();
+          const savedNatal = await loadAiProfile(currentUser.id, birth);
+          const transitDates = wantsTransits
+            ? horizonYears > 0
+              ? [...new Set([0, Math.max(1, Math.ceil(horizonYears / 2)), horizonYears])].map(years => new Date(Date.UTC(now.getUTCFullYear() + years, now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes())))
+              : [now]
+            : [];
+          const [planets, dasha, transitResults] = await Promise.all([
+            savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
+            providerCall('current_vdasha', birth),
+            Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date))))
+          ]);
+          if (!planets.ok) throw new Error(planets.error);
+          if (!dasha.ok) throw new Error(dasha.error);
+          const failedTransit = transitResults.find(result => !result.ok);
+          if (failedTransit) throw new Error(failedTransit.error);
+          if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
+          chart = chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
         }
-        const wantsTransits = needsCurrentTransits(question);
-        const horizonYears = forecastHorizonYears(question);
-        const now = new Date();
-        const savedNatal = await loadAiProfile(currentUser.id, birth);
-        const transitDates = wantsTransits
-          ? horizonYears > 0
-            ? [...new Set([0, Math.max(1, Math.ceil(horizonYears / 2)), horizonYears])].map(years => new Date(Date.UTC(now.getUTCFullYear() + years, now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes())))
-            : [now]
-          : [];
-        const [planets, dasha, transitResults] = await Promise.all([
-          savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
-          providerCall('current_vdasha', birth),
-          Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date))))
-        ]);
-        if (!planets.ok) throw new Error(planets.error);
-        if (!dasha.ok) throw new Error(dasha.error);
-        const failedTransit = transitResults.find(result => !result.ok);
-        if (failedTransit) throw new Error(failedTransit.error);
-        if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
         await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
-        const history = await loadAiHistory(currentUser.id);
-        const reply = await createRishiReply({
-          question,
-          chart:chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString())),
-          history
-        });
-        await saveAiMessage(currentUser.id, 'user', question);
-        await saveAiMessage(currentUser.id, 'assistant', reply);
-        return send(res, 200, { specialist:'rishi-dev', reply });
+        if (specialist === 'compare') {
+          const replies = await Promise.allSettled([
+            personalReply ? Promise.resolve(personalReply) : createRishiReply({ question, chart }),
+            createMeeraReply({ question, chart })
+          ]);
+          const answers = replies.map((result, index) => ({
+            specialist:index === 0 ? 'rishi-dev' : 'meera',
+            ...(result.status === 'fulfilled' ? { reply:result.value } : { error:result.reason?.message || 'No answer available.' })
+          }));
+          return send(res, 200, { specialist, answers });
+        }
+        const history = specialist === 'rishi-dev' && personalReply ? [] : await loadAiHistory(currentUser.id, 10, specialist);
+        const reply = specialist === 'rishi-dev'
+          ? personalReply || await createRishiReply({ question, chart, history })
+          : await createMeeraReply({ question, chart, history });
+        await saveAiMessage(currentUser.id, 'user', question, specialist);
+        await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
+        return send(res, 200, { specialist, reply });
       } catch (error) {
         return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid AI astrologer request.' : error.message });
       }
