@@ -114,6 +114,34 @@ test('customer accounts create secure sessions and protect passwords', async () 
   await assert.rejects(() => consumeUsage(user.id,'test feature',1),/limit/);
 });
 
+test('Rahu–Ketu requests reach transit calculation after the old daily limit', async () => {
+  const user = await registerUser({ name: 'Quota Test', email: 'rahu-quota@example.com', password: 'a-strong-password' });
+  const session = await createSession(user.id);
+  for (let count = 0; count < 3; count++) await consumeUsage(user.id, 'Rahu–Ketu report', 3);
+
+  const clientId = process.env.PROKERALA_CLIENT_ID;
+  delete process.env.PROKERALA_CLIENT_ID;
+  try {
+    const server = createServer();
+    const request = Readable.from([Buffer.from(JSON.stringify({ birth }))]);
+    Object.assign(request, {
+      method: 'POST',
+      url: '/api/rahu-ketu-report',
+      headers: { cookie: `astrovaish_session=${session.token}` }
+    });
+    const response = await new Promise(resolve => {
+      server.emit('request', request, {
+        writeHead(status) { this.status = status; },
+        end(body) { resolve({ status: this.status, body: JSON.parse(body) }); }
+      });
+    });
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error, 'Transit calculations are temporarily unavailable.');
+  } finally {
+    if (clientId !== undefined) process.env.PROKERALA_CLIENT_ID = clientId;
+  }
+});
+
 test('each account keeps one reusable birth profile', async () => {
   const userId=`birth-profile-${Date.now()}`;
   assert.equal(await loadBirthProfile(userId),null);

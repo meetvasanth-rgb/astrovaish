@@ -29,7 +29,6 @@ The old preview Basic Authentication gate is optional. Set `ENABLE_PREVIEW_AUTH=
 Existing password accounts remain compatible, while new customers use MSG91 OTP and do not need a password. Browser sessions use random, hashed, HTTP-only cookies with a 30-day expiry. Production sessions are stored in PostgreSQL. Per-account daily limits protect the AstrologyAPI wallet:
 
 - 2 Premium Kundli reports
-- 3 Rahu–Ketu reports
 - 20 horoscope requests
 
 Forecast responses are cached for six hours. Premium PDF links are cached in memory for 24 hours.

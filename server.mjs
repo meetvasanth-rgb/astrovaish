@@ -379,7 +379,6 @@ export function createServer() {
     }
     if (req.method === 'POST' && pathname === '/api/rahu-ketu-report') {
       try {
-        await consumeUsage(currentUser.id,'Rahu–Ketu report',3);
         const payload = await readJson(req);
         const birth = validateBirth(payload.birth);
         const now = new Date();
