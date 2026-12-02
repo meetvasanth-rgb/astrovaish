@@ -15,3 +15,18 @@
 .otp-contact-fields select[hidden] + input { grid-column: 1 / -1; }
 .otp-sent { margin: 0; color: var(--teal); font-weight: 600; font-size: .86rem; }
 @media (max-width: 540px) { .otp-dialog { padding: 21px; } .channel-options { grid-template-columns: 1fr; } .otp-contact-fields { grid-template-columns: 1fr; } }
+
+.service-tabs { grid-template-columns: repeat(4, 1fr); }
+.ai-panel { min-height: 560px; }
+.ai-chat-log { display: flex; flex-direction: column; gap: 12px; min-height: 190px; max-height: 330px; overflow: auto; padding: 16px; margin: 20px 0; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
+.ai-bubble { max-width: 88%; padding: 12px 14px; border-radius: 12px; background: var(--teal-soft); color: #33464b; }
+.ai-bubble.user { align-self: flex-end; background: var(--gold-soft); }
+.ai-bubble strong { display: block; color: var(--teal); font-size: .75rem; margin-bottom: 4px; }
+.ai-bubble.user strong { color: #8b5e18; }
+.ai-bubble p { margin: 0; white-space: pre-wrap; font-size: .9rem; }
+.ai-chat-form { display: grid; gap: 10px; }
+.ai-chat-form textarea { width: 100%; min-height: 92px; resize: vertical; background: #fff; border: 1px solid #d8d5cc; border-radius: 8px; padding: 12px; color: var(--ink); font: inherit; }
+.ai-chat-form textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b77a1e16; }
+.ai-disclaimer { font-size: .72rem !important; color: var(--soft); margin-top: 16px; }
+
+@media (max-width: 700px) { .service-tabs { grid-template-columns: repeat(2, 1fr); } }

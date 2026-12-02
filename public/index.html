@@ -20,7 +20,7 @@
         <div class="eyebrow">PERSONAL VEDIC ASTROLOGY</div>
         <h1>Your chart,<br><em>made meaningful.</em></h1>
         <p>Create a detailed Kundli, understand your Rahu–Ketu transit, and return for clear daily, weekly and monthly guidance.</p>
-        <div class="feature-row"><span>150+ page Kundli</span><span>Rahu–Ketu report</span><span>Daily forecasts</span></div>
+        <div class="feature-row"><span>150+ page Kundli</span><span>Rahu–Ketu report</span><span>Daily forecasts</span><span>AI astrologer</span></div>
       </section>
       <section id="app-workspace">
         <div class="welcome-row"><div><span class="eyebrow">START HERE</span><h2 id="welcome-name">Enter your birth details</h2><p id="account-note">No account is needed until you generate a report.</p></div><button id="logout-button" class="text-button compact" type="button" hidden>Sign out</button></div>
@@ -40,7 +40,7 @@
             </form>
           </section>
           <section class="services">
-            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" data-panel="forecast-panel" type="button">Horoscopes</button></nav>
+            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" data-panel="forecast-panel" type="button">Horoscopes</button><button class="service-tab" data-panel="ai-panel" type="button">AI astrologer</button></nav>
             <div id="kundli-panel" class="service-panel panel">
               <span class="section-number">PREMIUM KUNDLI</span><h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
               <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
@@ -54,6 +54,20 @@
               <label>Sun sign <select id="forecast-sign"><option value="aries">Aries</option><option value="taurus">Taurus</option><option value="gemini">Gemini</option><option value="cancer">Cancer</option><option value="leo">Leo</option><option value="virgo" selected>Virgo</option><option value="libra">Libra</option><option value="scorpio">Scorpio</option><option value="sagittarius">Sagittarius</option><option value="capricorn">Capricorn</option><option value="aquarius">Aquarius</option><option value="pisces">Pisces</option></select></label>
               <div class="forecast-actions"><button data-forecast="daily" type="button">Daily</button><button data-forecast="weekly" type="button">Weekly</button><button data-forecast="monthly" type="button">Monthly</button><button data-forecast="vedic" type="button">Vedic Nakshatra</button></div>
               <div id="forecast-result" class="forecast-result" hidden></div><p id="forecast-message" class="form-message" role="status"></p>
+            </div>
+            <div id="ai-panel" class="service-panel panel ai-panel" hidden>
+              <span class="section-number">EARLY TEST</span><h2>Ask Rishi Dev</h2>
+              <p>Ask one focused question about your Kundli or current Dasha. Answers use verified AstrologyAPI calculations and are written by Astrovaish AI.</p>
+              <div id="ai-chat-log" class="ai-chat-log" role="log" aria-live="polite">
+                <div class="ai-bubble assistant"><strong>Rishi Dev</strong><p>Complete your birth details, then ask what you would like to understand.</p></div>
+              </div>
+              <form id="ai-chat-form" class="ai-chat-form">
+                <label for="ai-question">Your question</label>
+                <textarea id="ai-question" name="question" rows="3" maxlength="600" placeholder="For example: What does my current Dasha suggest I should focus on?" required></textarea>
+                <button id="ai-send" type="submit">Ask Rishi Dev</button>
+              </form>
+              <p id="ai-message" class="form-message" role="status"></p>
+              <p class="ai-disclaimer">AI guidance for personal reflection. It does not replace medical, legal or financial advice.</p>
             </div>
           </section>
         </div>

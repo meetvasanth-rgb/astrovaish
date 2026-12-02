@@ -14,6 +14,11 @@ const rahuButton = document.querySelector('#rahu-button');
 const rahuMessage = document.querySelector('#rahu-message');
 const forecastResult = document.querySelector('#forecast-result');
 const forecastMessage = document.querySelector('#forecast-message');
+const aiChatLog = document.querySelector('#ai-chat-log');
+const aiChatForm = document.querySelector('#ai-chat-form');
+const aiQuestion = document.querySelector('#ai-question');
+const aiSend = document.querySelector('#ai-send');
+const aiMessage = document.querySelector('#ai-message');
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
 const otpContactForm = document.querySelector('#otp-contact-form');
@@ -54,6 +59,7 @@ function showUser(user) {
   welcomeName.textContent = `Welcome, ${user.name}`;
   accountNote.textContent = 'Your verified Astrovaish account is active on this device.';
   logoutButton.hidden = false;
+  loadAiHistory();
 }
 
 function showSignedOut() {
@@ -62,6 +68,7 @@ function showSignedOut() {
   welcomeName.textContent = 'Enter your birth details';
   accountNote.textContent = 'No account is needed until you generate a report.';
   logoutButton.hidden = true;
+  renderAiHistory([]);
 }
 
 function selectedChannel() {
@@ -200,6 +207,63 @@ document.querySelectorAll('.service-tab').forEach(tab => tab.addEventListener('c
   document.querySelectorAll('.service-tab').forEach(item => item.classList.toggle('active',item===tab));
   document.querySelectorAll('.service-panel').forEach(panel => { panel.hidden = panel.id !== tab.dataset.panel; });
 }));
+
+function aiBubble(role, content) {
+  const bubble = document.createElement('div');
+  bubble.className = `ai-bubble ${role}`;
+  const label = document.createElement('strong');
+  label.textContent = role === 'assistant' ? 'Rishi Dev' : 'You';
+  const text = document.createElement('p');
+  text.textContent = content;
+  bubble.append(label, text);
+  return bubble;
+}
+
+function renderAiHistory(messages) {
+  aiChatLog.replaceChildren();
+  if (!messages.length) {
+    aiChatLog.append(aiBubble('assistant', 'Complete your birth details, then ask what you would like to understand.'));
+    return;
+  }
+  messages.forEach(item => aiChatLog.append(aiBubble(item.role, item.content)));
+  aiChatLog.scrollTop = aiChatLog.scrollHeight;
+}
+
+async function loadAiHistory() {
+  if (!currentUser) return;
+  try {
+    const result = await requestJson('/api/ai-chat/history');
+    renderAiHistory(result.messages || []);
+  } catch { renderAiHistory([]); }
+}
+
+async function askRishiDev(details, question) {
+  aiSend.disabled = true;
+  aiChatLog.append(aiBubble('user', question));
+  aiChatLog.scrollTop = aiChatLog.scrollHeight;
+  message(aiMessage, 'Rishi Dev is reading the verified chart details…');
+  try {
+    const result = await requestJson('/api/ai-chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ birth:details.birth, question })
+    });
+    aiChatLog.append(aiBubble('assistant', result.reply));
+    aiQuestion.value = '';
+    message(aiMessage, 'Answer ready.', 'success');
+  } catch (error) { message(aiMessage, error.message, 'error'); }
+  finally { aiSend.disabled = false; aiChatLog.scrollTop = aiChatLog.scrollHeight; }
+}
+
+aiChatForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const question = aiQuestion.value.trim();
+  message(aiMessage, 'Checking your birth details…');
+  try {
+    const details = await birthPayload();
+    message(aiMessage);
+    await withVerifiedAccount(() => askRishiDev(details, question));
+  } catch (error) { message(aiMessage, error.message, 'error'); }
+});
 
 async function generateKundli(details) {
   kundliButton.disabled=true; kundliDownload.hidden=true; message(kundliMessage,'Preparing your complete Kundli…');
