@@ -4,8 +4,9 @@ import { assessTempleChart, weeklyTempleVisit } from './temple-guidance.mjs';
 
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
+const memoryAstroChatSessions = new Map();
 let pool = null;
-const SPECIALISTS = { 'rishi-dev':'rishi-dev-v3', 'meera':'meera-v1' };
+const SPECIALISTS = { 'rishi-dev':'rishi-dev-v3', meera:'meera-v1', 'astro-chat':'astro-chat-v1' };
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const SIGN_LORDS = {
   Aries:'Mars', Taurus:'Venus', Gemini:'Mercury', Cancer:'Moon', Leo:'Sun', Virgo:'Mercury',
@@ -43,6 +44,12 @@ export async function initialiseAiChat(env = process.env) {
       natal_planets jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (user_id, birth_hash)
+    );
+    CREATE TABLE IF NOT EXISTS astrovaish_astro_chat_sessions (
+      user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      profile_hash text NOT NULL,
+      session_id text NOT NULL,
+      started_at timestamptz NOT NULL DEFAULT now()
     );
   `);
 }
@@ -324,6 +331,68 @@ function verifiedFactSheet(chart) {
 
 function cleanReply(value) {
   return String(value || '').trim().replace(/\\?\*/g, '').replace(/`/g, '').replace(/^#{1,6}\s*/gm, '');
+}
+
+async function astroChatSession(userId, profileHash) {
+  if (pool) {
+    const result = await pool.query(
+      `SELECT session_id FROM astrovaish_astro_chat_sessions
+       WHERE user_id=$1 AND profile_hash=$2 AND started_at > now() - interval '28 days'`,
+      [userId, profileHash]
+    );
+    return result.rows[0]?.session_id ?? '';
+  }
+  const session = memoryAstroChatSessions.get(userId);
+  return session?.profileHash === profileHash && session.expiresAt > Date.now() ? session.id : '';
+}
+
+async function saveAstroChatSession(userId, profileHash, id) {
+  if (pool) {
+    await pool.query(
+      `INSERT INTO astrovaish_astro_chat_sessions (user_id, profile_hash, session_id) VALUES ($1,$2,$3)
+       ON CONFLICT (user_id) DO UPDATE SET profile_hash=EXCLUDED.profile_hash,
+       session_id=EXCLUDED.session_id, started_at=now()`,
+      [userId, profileHash, id]
+    );
+    return;
+  }
+  memoryAstroChatSessions.set(userId, { profileHash, id, expiresAt:Date.now() + 28 * 86_400_000 });
+}
+
+export async function createAstroChatReply({ question, birth, gender, userId }, env = process.env, fetchImpl = fetch) {
+  const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
+  if (!token) throw new Error('Astro Chat is not configured yet.');
+  const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
+  if (places.length < 2) throw new Error('Choose a place of birth that includes the country to use Astro Chat.');
+  if (!['female', 'male'].includes(gender)) throw new Error('Select a gender in the birth details to use Astro Chat.');
+
+  const profileHash = createHash('sha256').update(JSON.stringify([profileKey(userId, birth).birthHash, birth.place, gender])).digest('hex');
+  const sessionId = userId ? await astroChatSession(userId, profileHash) : '';
+  const { day, month, year, hour, min, lat, lon, tzone } = birth;
+  const input = {
+    language:/\p{Script=Tamil}/u.test(question) ? 'ta' : 'en', name:'Astrovaish reader', day, month, year, hour, min,
+    place:places[0], lat:String(lat), lon:String(lon), tzone:String(tzone), gender,
+    country:places.at(-1).toUpperCase(), ap:'KUNDLI', sid:sessionId, ep:'STANDARD', ac:'VEDIC', q:question
+  };
+  let response;
+  try {
+    response = await fetchImpl('https://json-chat.astrologyapi.com/api/chat', {
+      method:'POST', headers:{ 'x-astrologyapi-key':token, 'Content-Type':'application/json' },
+      body:JSON.stringify(input), signal:AbortSignal.timeout(55_000)
+    });
+  } catch {
+    throw new Error('Astro Chat is temporarily unavailable. Please try again.');
+  }
+  if (response.status === 401 || response.status === 403) throw new Error('Astro Chat credentials need checking.');
+  if (response.status === 429) throw new Error('Astro Chat is busy. Please try again shortly.');
+  const data = await response.json().catch(() => ({}));
+  const reply = typeof data.response === 'string' ? cleanReply(data.response.replaceAll(token, '[redacted]')).slice(0, 5000) : '';
+  if (!response.ok || data.success !== true || !reply) throw new Error('Astro Chat could not prepare an answer. Please try again.');
+  const nextSession = typeof data.session_id === 'string' ? data.session_id.trim() : '';
+  if (userId && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
+    await saveAstroChatSession(userId, profileHash, nextSession);
+  }
+  return reply;
 }
 
 function currentDoshaReply(chart) {
