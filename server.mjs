@@ -7,7 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -317,7 +317,7 @@ export function createServer() {
     }
     if (req.method === 'GET' && pathname === '/api/ai-chat/history') {
       const specialist = requestUrl.searchParams.get('specialist') ?? 'rishi-dev';
-      if (!['rishi-dev', 'meera'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
+      if (!['rishi-dev', 'meera', 'astro-chat'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
       try {
         return send(res, 200, { specialist, messages:await loadAiHistory(currentUser.id, 10, specialist) });
       } catch {
@@ -330,13 +330,23 @@ export function createServer() {
         const birth = validateBirth(payload.birth);
         const question = cleanAiQuestion(payload.question);
         const specialist = payload.specialist ?? 'rishi-dev';
-        if (!['rishi-dev', 'meera', 'compare'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
+        const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
+        if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
         if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
-        const history = specialist === 'compare' ? [] : await loadAiHistory(currentUser.id, 10, specialist);
-        const personalReply = personalRelationshipReply(question, history);
         const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
-        let chart = null;
-        if (!personalReply) {
+        const userId = currentUser.id;
+        const astroInput = { question, birth, gender:payload.gender };
+        if (specialist === 'astro-chat') {
+          await consumeUsage(userId, 'AI astrologer questions', limit);
+          const reply = await createAstroChatReply({ ...astroInput, userId });
+          await saveAiMessage(userId, 'user', question, specialist);
+          await saveAiMessage(userId, 'assistant', reply, specialist);
+          return send(res, 200, { specialist, reply });
+        }
+        const history = specialist === 'compare' ? [] : await loadAiHistory(userId, 10, specialist);
+        const personalReply = personalRelationshipReply(question, history);
+        const buildChart = async () => {
+          if (personalReply) return null;
           const now = new Date();
           const nodeRequest = rahuKetuRequest(question, now);
           if (nodeRequest && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
@@ -353,7 +363,7 @@ export function createServer() {
           const failedTransit = transitResults.find(result => !result.ok);
           if (failedTransit) throw new Error(failedTransit.error);
           if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
-          chart = chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
+          const chart = chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
           if (nodeCycle) {
             const { rahu, ketu } = analyseRahuKetu({
               natalPlanets:planets.data,
@@ -370,19 +380,23 @@ export function createServer() {
               if (schedule?.ok) chart.forecast_antardashas = forecastAntardashas(schedule.data, now, transitDates.at(-1));
             }
           }
-        }
-        await consumeUsage(currentUser.id, 'AI astrologer questions', limit);
+          return chart;
+        };
+        await consumeUsage(userId, 'AI astrologer questions', limit);
         if (specialist === 'compare') {
+          const sharedChart = buildChart();
           const replies = await Promise.allSettled([
-            personalReply ? Promise.resolve(personalReply) : createRishiReply({ question, chart }),
-            createMeeraReply({ question, chart })
+            sharedChart.then(chart => personalReply || createRishiReply({ question, chart })),
+            sharedChart.then(chart => createMeeraReply({ question, chart })),
+            createAstroChatReply(astroInput)
           ]);
           const answers = replies.map((result, index) => ({
-            specialist:index === 0 ? 'rishi-dev' : 'meera',
+            specialist:astrologers[index],
             ...(result.status === 'fulfilled' ? { reply:result.value } : { error:result.reason?.message || 'No answer available.' })
           }));
           return send(res, 200, { specialist, answers });
         }
+        const chart = await buildChart();
         const freshReading = chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
         const replyHistory = freshReading ? [] : history;
         const reply = specialist === 'rishi-dev'

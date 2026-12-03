@@ -142,18 +142,28 @@ test('Rahu–Ketu requests reach transit calculation after the old daily limit',
   }
 });
 
-test('astrologer comparison calculates one chart and keeps both histories separate', async t => {
+test('comparison returns all three answers without mixing chats or provider sessions', async t => {
   const user = await registerUser({ name:'Comparison Test', email:'astro-comparison@example.com', password:'a-strong-password' });
   const session = await createSession(user.id);
   const previousKey = process.env.CLAUDE_API_KEY;
+  const previousToken = process.env.ASTROLOGY_ACCESS_TOKEN;
   process.env.CLAUDE_API_KEY = 'test-only';
+  process.env.ASTROLOGY_ACCESS_TOKEN = 'test-wallet-token';
   const endpoints = [];
+  const astroRequests = [];
+  let astroBusy = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     endpoints.push(url);
     if (url.endsWith('/planets')) return new Response(JSON.stringify([
       { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }
     ]));
     if (url.endsWith('/current_vdasha')) return new Response('{}');
+    if (url === 'https://json-chat.astrologyapi.com/api/chat') {
+      assert.equal(options.headers['x-astrologyapi-key'], 'test-wallet-token');
+      astroRequests.push(JSON.parse(options.body));
+      if (astroBusy) return new Response('{}', { status:429 });
+      return new Response(JSON.stringify({ success:true, response:'Make a plan together.', session_id:'vendor-session' }));
+    }
     assert.equal(url, 'https://api.anthropic.com/v1/messages');
     const payload = JSON.parse(options.body);
     assert.match(payload.system, /Venus: Gemini; House 3/);
@@ -170,21 +180,44 @@ test('astrologer comparison calculates one chart and keeps both histories separa
         end(data) { resolve({ status:this.status, data:JSON.parse(data) }); }
       });
     });
-    const compared = await request('POST', '/api/ai-chat', { birth, question:'How is my love life?', specialist:'compare' });
+    const inputs = { birth:{...birth, place:'Chennai, Tamil Nadu, India'}, gender:'female', question:'How is my love life?' };
+    const compared = await request('POST', '/api/ai-chat', { ...inputs, specialist:'compare' });
     assert.equal(compared.status, 200);
-    assert.deepEqual(compared.data.answers.map(answer => answer.specialist), ['rishi-dev', 'meera']);
+    assert.deepEqual(compared.data.answers.map(answer => answer.specialist), ['rishi-dev', 'meera', 'astro-chat']);
     assert.match(compared.data.answers[0].reply, /Venus governs partnerships/);
     assert.equal(compared.data.answers[1].reply, 'Make time to talk.');
+    assert.equal(compared.data.answers[2].reply, 'Make a plan together.');
+    assert.equal(astroRequests[0].q, inputs.question);
+    assert.equal(astroRequests[0].sid, '');
+    assert.equal(astroRequests[0].name, 'Astrovaish reader');
+    assert.equal(astroRequests[0].country, 'INDIA');
     assert.equal(endpoints.filter(url => url.endsWith('/planets')).length, 1);
     assert.equal(endpoints.filter(url => url.endsWith('/current_vdasha')).length, 1);
-    assert.equal(endpoints.length, 3);
-    for (const specialist of ['rishi-dev', 'meera']) {
+    assert.equal(endpoints.length, 4);
+    for (const specialist of ['rishi-dev', 'meera', 'astro-chat']) {
       const history = await request('GET', `/api/ai-chat/history?specialist=${specialist}`);
       assert.deepEqual(history.data.messages, []);
     }
+    await request('POST', '/api/ai-chat', { ...inputs, specialist:'astro-chat' });
+    const followUp = await request('POST', '/api/ai-chat', { ...inputs, question:'What could we try this week?', specialist:'astro-chat' });
+    assert.deepEqual(followUp.data, { specialist:'astro-chat', reply:'Make a plan together.' });
+    assert.equal(astroRequests[1].sid, '');
+    assert.equal(astroRequests[2].sid, 'vendor-session');
+    const astroHistory = await request('GET', '/api/ai-chat/history?specialist=astro-chat');
+    assert.equal(astroHistory.data.messages.length, 4);
+    const changedBirth = await request('POST', '/api/ai-chat', { ...inputs, birth:{...inputs.birth, min:birth.min+1}, specialist:'astro-chat' });
+    assert.equal(changedBirth.status, 200);
+    assert.equal(astroRequests[3].sid, '');
+    astroBusy = true;
+    const partial = await request('POST', '/api/ai-chat', { ...inputs, specialist:'compare' });
+    assert.equal(astroRequests[4].sid, '');
+    assert.ok(partial.data.answers[0].reply && partial.data.answers[1].reply);
+    assert.match(partial.data.answers[2].error, /Astro Chat is busy/);
   } finally {
     if (previousKey === undefined) delete process.env.CLAUDE_API_KEY;
     else process.env.CLAUDE_API_KEY = previousKey;
+    if (previousToken === undefined) delete process.env.ASTROLOGY_ACCESS_TOKEN;
+    else process.env.ASTROLOGY_ACCESS_TOKEN = previousToken;
   }
 });
 
