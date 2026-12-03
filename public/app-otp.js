@@ -22,7 +22,7 @@ const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
 const aiSpecialist = document.querySelector('#ai-specialist');
 const aiModeNote = document.querySelector('#ai-mode-note');
-const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera' };
+const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Astro Chat' };
 let aiHistoryRevision = 0;
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
@@ -249,7 +249,7 @@ function renderAiHistory(messages) {
   aiChatLog.replaceChildren();
   if (!messages.length) {
     const prompt = aiSpecialist.value === 'compare'
-      ? 'Ask one question to see both answers together.'
+      ? 'Ask one question to see all three answers together.'
       : 'Complete your birth details, then ask what you would like to understand.';
     aiChatLog.append(aiBubble('assistant', prompt));
     return;
@@ -280,7 +280,8 @@ aiSpecialist.addEventListener('change', () => {
   aiModeNote.textContent = {
     'rishi-dev':'Ask one focused question about your birth chart or current Dasha.',
     meera:'Meera uses Claude. Your question, Meera chat history, and relevant chart details are sent to Anthropic.',
-    compare:'Both answer the same question with the same chart details. Previous chats are left out, and the comparison is not saved. Meera uses Claude by Anthropic.'
+    'astro-chat':'AstrologyAPI receives your birth details and question to calculate your chart and answer follow-ups.',
+    compare:'All three receive the same question and birth inputs. AstrologyAPI calculates its own chart for Astro Chat. Previous chats are left out, and the comparison is not added to your chat history. Your question is processed by Astrovaish’s AI providers and AstrologyAPI.'
   }[specialist];
   aiChatLog.replaceChildren();
   message(aiMessage);
@@ -296,12 +297,12 @@ async function askAstrologer(details, question, specialist) {
   if (comparing) aiChatLog.replaceChildren();
   aiChatLog.append(aiBubble('user', question));
   aiChatLog.scrollTop = aiChatLog.scrollHeight;
-  message(aiMessage, comparing ? 'Preparing both answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
+  message(aiMessage, comparing ? 'Preparing three answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
   try {
     if (!comparing) await saveActiveProfile(details);
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ birth:details.birth, question, specialist })
+      body:JSON.stringify({ birth:details.birth, gender:details.gender, question, specialist })
     });
     if (currentUser !== user) return;
     if (comparing) {
@@ -311,7 +312,7 @@ async function askAstrologer(details, question, specialist) {
         answers.append(aiBubble('assistant', answer.reply || answer.error, answer.specialist));
       }
       aiChatLog.append(answers);
-      message(aiMessage, result.answers.every(answer => answer.reply) ? 'Both answers ready.' : 'One or more answers are unavailable.');
+      message(aiMessage, result.answers.every(answer => answer.reply) ? 'All answers ready.' : 'One or more answers are unavailable.');
     } else {
       aiChatLog.append(aiBubble('assistant', result.reply, specialist));
       message(aiMessage, 'Answer ready.', 'success');
