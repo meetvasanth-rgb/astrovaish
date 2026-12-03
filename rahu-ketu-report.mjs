@@ -10,6 +10,7 @@ const TAMIL_REGULAR = tamilRegularBytes.buffer.slice(tamilRegularBytes.byteOffse
 const tamilBoldBytes = readFileSync(fileURLToPath(new URL('./assets/fonts/NotoSansTamil-Bold.ttf', import.meta.url)));
 const TAMIL_BOLD = tamilBoldBytes.buffer.slice(tamilBoldBytes.byteOffset, tamilBoldBytes.byteOffset + tamilBoldBytes.byteLength);
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const SIGN_LORDS = ['Mars','Venus','Mercury','Moon','Sun','Mercury','Venus','Mars','Jupiter','Saturn','Saturn','Jupiter'];
 const C = { ink:'#503b31', muted:'#78685f', gold:'#b57b20', pale:'#fff8e8', teal:'#28756f', mint:'#eef8f5', rose:'#fff2ed', line:'#e3d5c2', white:'#ffffff' };
 
 const HOUSES = {
@@ -82,8 +83,105 @@ export function analyseRahuKetu({ natalPlanets, transitPlanets, cycle=null, dash
     natalRahu:nodePlacement(findPlanet(natalPlanets,'Rahu'),ascendantSign,moonSign),
     natalKetu:nodePlacement(findPlanet(natalPlanets,'Ketu'),ascendantSign,moonSign),
     rahu,ketu,cycle,dasha:activeDasha(dasha,cycle?.selected?.start||new Date().toISOString()),
+    businessLord:birthHouseLord(natalPlanets,ascendantSign,10), incomeLord:birthHouseLord(natalPlanets,ascendantSign,2),
     templeAssessment:assessTempleChart(natalPlanets)
   };
+}
+
+function birthHouseLord(natalPlanets, ascendantSign, house) {
+  const ascendant = SIGNS.indexOf(ascendantSign);
+  if (ascendant < 0) return null;
+  const planet = SIGN_LORDS[(ascendant + house - 1) % 12];
+  const placement = findPlanet(natalPlanets,planet);
+  const lordHouse = houseFromSigns(placement?.sign,ascendantSign);
+  return lordHouse ? { planet, house:lordHouse } : null;
+}
+
+// Order the direct houses first. The two nodes have distinct readings for each topic.
+const BUSINESS_GUIDANCE = {
+  10:[
+    ['More visibility or responsibility can help you test a new offer. Start with one paid project and check what it takes to deliver.', 'புதிய பொறுப்போ அறிமுகமோ கிடைத்தால், ஒரு சேவையைச் சிறிய அளவில் சோதிக்கலாம். முதலில் ஒரு கட்டணத் திட்டத்தை முடித்து, அதை வழங்க எவ்வளவு நேரமும் செலவும் ஆகிறது என்று பாருங்கள்.'],
+    ['A role or offer that once mattered may feel less worthwhile. Review which services clients use before changing direction.', 'முன்பு முக்கியமாகத் தோன்றிய வேலையோ சேவையோ இப்போது அதே ஈர்ப்பைத் தராமல் போகலாம். திசையை மாற்றும் முன் எந்தச் சேவையை வாடிக்கையாளர்கள் பயன்படுத்துகிறார்கள் என்று பாருங்கள்.']
+  ],
+  7:[
+    ['Client and partnership opportunities deserve attention. Test one written agreement with a clear scope and payment date.', 'வாடிக்கையாளர்கள் அல்லது கூட்டாளிகள் மூலம் வாய்ப்புகள் வரலாம். பணியும் கட்டணத் தேதியும் தெளிவாக உள்ள ஒரு ஒப்பந்தத்திலிருந்து தொடங்குங்கள்.'],
+    ['Some partnerships may no longer fit. Review roles and delivery records before renewing or ending an agreement.', 'சில கூட்டாண்மைகள் இனி பொருத்தமாக இல்லாமல் போகலாம். ஒப்பந்தத்தைப் புதுப்பிக்கும் முன் பொறுப்புகளையும் செய்த வேலைகளையும் பாருங்கள்.']
+  ],
+  3:[
+    ['Give sales conversations and new skills more attention. Test one outreach channel and track how many enquiries turn into paid work.', 'விற்பனை உரையாடல்களுக்கும் புதிய திறன்களுக்கும் நேரம் கொடுங்கள். ஒரே தொடர்பு முறையைச் சோதித்து, எத்தனை விசாரணைகள் கட்டண வேலையாகின்றன என்று பாருங்கள்.'],
+    ['Reduce outreach that takes time without bringing useful enquiries. Keep the channel where people actually respond.', 'பயனுள்ள விசாரணை வராமல் நேரம் எடுக்கும் தொடர்பு முறையைக் குறையுங்கள். மக்கள் பதிலளிக்கும் முறையைத் தொடருங்கள்.']
+  ],
+  6:[
+    ['Demand may reward better service and organisation. Track which jobs take longer than expected before accepting more work.', 'சேவையையும் வேலை ஒழுங்கையும் மேம்படுத்த வாய்ப்பு இருக்கலாம். மேலும் வேலை ஏற்கும் முன் எந்தப் பணி எதிர்பார்த்ததைவிட நீள்கிறது என்று பாருங்கள்.'],
+    ['Simplify a recurring task that drains time. Check delivery quality after the change before cutting further.', 'அடிக்கடி நேரத்தை எடுத்துக்கொள்ளும் ஒரு வேலையை எளிமைப்படுத்துங்கள். மேலும் மாற்றம் செய்யும் முன் சேவையின் தரத்தைப் பாருங்கள்.']
+  ],
+  5:[
+    ['This reading favours experimenting with an idea. Ask a few people to try a small version and see if anyone is willing to pay for it.', 'புதிய யோசனையைச் சோதித்துப் பார்க்கலாம். சிலருக்கு ஒரு சிறிய வடிவத்தைக் காட்டி, அதற்குப் பணம் கொடுக்கத் தயாராக இருக்கிறார்களா என்று பாருங்கள்.'],
+    ['An idea or product may lose its appeal. Keep the pieces that people still use and stop spending time on the rest.', 'ஒரு யோசனையோ தயாரிப்போ முன்பிருந்த ஈர்ப்பை இழக்கலாம். மக்கள் தொடர்ந்து பயன்படுத்தும் பகுதிகளில் மட்டும் நேரத்தைச் செலவிடுங்கள்.']
+  ],
+  11:[
+    ['Referrals and networks may bring leads. Track which introductions become paying customers before paying for a larger campaign.', 'தெரிந்தவர்கள் மூலம் புதிய வாடிக்கையாளர்கள் கிடைக்கலாம். பெரிய விளம்பரச் செலவுக்கு முன் எந்த அறிமுகம் கட்டண வேலையாகிறது என்று பாருங்கள்.'],
+    ['Review which referral sources and group projects produce real work. Pause commitments whose benefit you cannot see.', 'எந்த அறிமுகங்களும் கூட்டுத் திட்டங்களும் உண்மையில் வேலை தருகின்றன என்று பாருங்கள். பயன் தெரியாத பொறுப்புகளை மீண்டும் ஏற்கும் முன் சிந்தியுங்கள்.']
+  ]
+};
+const FINANCE_GUIDANCE = {
+  2:[
+    ['Income and spending deserve more attention. Compare money actually received with regular bills and set a spending limit you can track.', 'வருமானத்தையும் செலவையும் கவனியுங்கள். கைக்கு வந்த பணத்தையும் வழக்கமான செலவுகளையும் ஒப்பிட்டு, கண்காணிக்கக்கூடிய செலவு வரம்பை வைத்துக்கொள்ளுங்கள்.'],
+    ['Review what leaves your own account each month. Start by cutting or renegotiating one recurring expense that adds little value.', 'ஒவ்வொரு மாதமும் உங்கள் கணக்கிலிருந்து எவ்வளவு செல்கிறது என்று பாருங்கள். பயன் குறைந்த ஒரு தொடர் செலவை முதலில் குறைக்க முயலுங்கள்.']
+  ],
+  8:[
+    ['Shared money and obligations need clarity. List who owes what and check payment dates before agreeing to a new joint expense.', 'கூட்டுப் பணத்திலும் கடமைகளிலும் தெளிவு தேவை. புதிய கூட்டுச் செலவை ஏற்கும் முன் யார் எவ்வளவு கொடுக்க வேண்டும், எப்போது கொடுக்க வேண்டும் என்று எழுதுங்கள்.'],
+    ['Revisit any shared arrangement you no longer understand or use. Verify balances and get agreement before changing how bills are paid.', 'புரியாமலோ பயன்படாமலோ இருக்கும் கூட்டுப் பண ஏற்பாட்டைப் பாருங்கள். செலுத்தும் முறையை மாற்றும் முன் நிலுவையையும் மற்றவரின் ஒப்புதலையும் உறுதிசெய்யுங்கள்.']
+  ],
+  11:[
+    ['More leads or orders can look like more income. Keep a separate record of invoices, overdue payments and money collected.', 'விசாரணைகளோ ஆர்டர்களோ அதிகரித்தாலும், பணம் கைக்கு வந்ததா என்று பாருங்கள். அனுப்பிய பில்கள், நிலுவை, வசூலான தொகை ஆகியவற்றைத் தனித்தனியாக எழுதுங்கள்.'],
+    ['Recheck which customers or projects actually bring in money. Follow up on unpaid invoices before counting them as available cash.', 'எந்த வாடிக்கையாளர்கள் அல்லது திட்டங்களிலிருந்து உண்மையில் பணம் வருகிறது என்று மீண்டும் பாருங்கள். நிலுவைப் பில்கள் வசூலாகும் வரை அந்தப் பணத்தைச் செலவுக்குக் கணக்கில் கொள்ளாதீர்கள்.']
+  ],
+  12:[
+    ['Expenses or overhead may take more attention. Review recurring charges and leave room in your plan for irregular bills.', 'மறைமுகச் செலவுகளுக்கும் வழக்கமான கட்டணங்களுக்கும் கவனம் தேவை. தொடர் செலவுகளைப் பார்த்து, அவ்வப்போது வரும் செலவுக்கும் இடம் வைத்துக்கொள்ளுங்கள்.'],
+    ['Simplify quiet drains on your budget. Review subscriptions, unused services and small charges that repeat.', 'கணக்கில் தெரியாமல் சேரும் செலவுகளைக் குறையுங்கள். சந்தாக்கள், பயன்படுத்தாத சேவைகள், திரும்பத் திரும்ப வரும் சிறிய கட்டணங்களைப் பாருங்கள்.']
+  ]
+};
+
+export function businessFinanceReading(analysis, language='en') {
+  const tamil = language === 'ta';
+  const pick = pair => pair[tamil ? 1 : 0];
+  const formatHouse = house => tamil ? `${house}-ஆம் பாவம்` : `house ${house}`;
+  const signals = [
+    {node:0,axis:0,house:analysis.rahu.ascendantHouse}, {node:1,axis:0,house:analysis.ketu.ascendantHouse},
+    {node:0,axis:1,house:analysis.rahu.moonHouse}, {node:1,axis:1,house:analysis.ketu.moonHouse}
+  ];
+  const reading = (guidance, lord, lordLabel, fallback) => {
+    const signal = signals.find(({house})=>Object.hasOwn(guidance,house));
+    const message = signal ? pick(guidance[signal.house][signal.node]) : pick(fallback);
+    const why = [];
+    if (signal) {
+      const node = pick(signal.node === 0 ? ['Rahu','ராகு'] : ['Ketu','கேது']);
+      const axis = pick(signal.axis === 0 ? ['Ascendant','லக்னத்திலிருந்து'] : ['birth Moon','சந்திர ராசியிலிருந்து']);
+      why.push(tamil ? `பெயர்ச்சியில் ${node}, ${axis} ${formatHouse(signal.house)}.` : `Transit ${node} is in ${formatHouse(signal.house)} from your ${axis}.`);
+    }
+    if (lord) why.push(tamil ? `பிறப்பு ஜாதகத்தில் ${pick(lordLabel)} ${taPlanet(lord.planet)} ${formatHouse(lord.house)}.`
+      : `In your birth chart, ${pick(lordLabel)} ${lord.planet} is in ${formatHouse(lord.house)}.`);
+    return [message,why.join(' ')].filter(Boolean).join('\n\n');
+  };
+  const business = reading(BUSINESS_GUIDANCE,analysis.businessLord,['your career lord','தொழில் பாவத்தின் அதிபதி'],[
+    'This transit gives a limited direct business signal. Compare actual enquiries and delivery costs before expanding.',
+    'இந்தப் பெயர்ச்சியில் தொழிலுக்கான நேரடிக் குறிப்பு குறைவு. விரிவாக்கம் செய்யும் முன் வாடிக்கையாளர் விசாரணைகளையும் வேலைச் செலவையும் ஒப்பிடுங்கள்.'
+  ]);
+  const finance = reading(FINANCE_GUIDANCE,analysis.incomeLord,['your personal-resources lord','பணப் பாவத்தின் அதிபதி'],[
+    'This transit gives a limited direct money signal. Compare receipts, regular bills and reserves before taking on a new expense.',
+    'இந்தப் பெயர்ச்சியில் பணத்துக்கான நேரடிக் குறிப்பு குறைவு. புதிய செலவை ஏற்கும் முன் கைக்கு வரும் பணம், மாதச் செலவு, சேமிப்பு ஆகியவற்றை ஒப்பிடுங்கள்.'
+  ]);
+  const cycle = analysis.cycle?.selected;
+  const minor = analysis.dasha?.[1];
+  // Compare calendar dates so a midnight boundary in India stays on the correct date.
+  const boundary = String(minor?.end ?? '').slice(0,10);
+  const date = tamil ? taDate(boundary) : reportDate(boundary);
+  const timing = cycle?.start && cycle?.end && /^\d{4}-\d{2}-\d{2}$/.test(boundary) && cycle.start < boundary && boundary < cycle.end
+    ? tamil ? `${taPlanet(minor.name)} அந்தர்தசை ${date} அன்று முடிகிறது. அந்த நாளை ஒரு கணக்குப் பார்வைக்குப் பயன்படுத்தலாம். எத்தனை வாடிக்கையாளர்கள் பணம் கொடுத்தார்கள், எவ்வளவு வசூலானது, செலவு என்ன என்று ஒப்பிடுங்கள்.`
+      : `${minor.name} Antardasha ends on ${date}. Use this as a review point for paying customers, collections and delivery costs.`
+    : pick(['Choose a review date and compare paying customers, collections and costs.','கணக்கைப் பார்க்க ஒரு நாளைத் தேர்ந்தெடுங்கள். பணம் கொடுத்த வாடிக்கையாளர்கள், வசூல், செலவு ஆகியவற்றை ஒப்பிடுங்கள்.']);
+  return { business, finance, timing };
 }
 
 function page(doc,title,intro=''){
@@ -146,13 +244,13 @@ const TA_HOUSES={
   12:['ஓய்வு, செலவு மற்றும் விடுவித்தல்','ஆராய்ச்சி, வெளிநாட்டு தொடர்பு மற்றும் ஆன்மிகப் பயிற்சிக்கு ஆழம் கிடைக்கும்.','தூக்கம், தனிமை மற்றும் மறைமுகச் செலவுகளை கவனிக்கவும்.']
 };
 const TA_MONTHS=['ஜனவரி','பிப்ரவரி','மார்ச்','ஏப்ரல்','மே','ஜூன்','ஜூலை','ஆகஸ்ட்','செப்டம்பர்','அக்டோபர்','நவம்பர்','டிசம்பர்'];
-const TA_LIFE_EXAMPLES = {
-  1: ['தனியாக ஒரு வேலை தொடங்க விரும்பினால், உங்களால் முடிக்கக்கூடிய பகுதியை முதலில் எடுத்துக்கொள்ளுங்கள். மற்றவர் உதவி தேவைப்படும் இடத்தில் பொறுப்பை முன்கூட்டியே பேசுங்கள்.', 'நீங்கள் தனியாக நேரம் செலவிட விரும்பினால், அதைத் துணையிடம் நேராகச் சொல்லுங்கள். இருவரும் சேர்ந்து செய்ய விரும்பும் ஒன்றுக்கும் நேரம் ஒதுக்குங்கள்.'],
-  2: ['வீட்டுச் செலவுக்கான பணமும் கூட்டாகச் செலவிடும் பணமும் எவ்வளவு என்று தனித்தனியாக எழுதுங்கள். இரண்டுக்கும் ஒரே கணக்கைப் பயன்படுத்தினால், யார் எதைச் செலுத்துவது என்று பேசுங்கள்.', 'பணம் அல்லது குடும்பப் பொறுப்பு பற்றிய பேச்சு சங்கடமாக இருந்தால், ஒரு குறிப்பிட்ட செலவிலிருந்து தொடங்குங்கள். அதை யார் ஏற்க முடியும் என்று இருவரும் பேசலாம்.'],
-  3: ['புதிய படிப்பு அல்லது பயிற்சியைத் தேர்ந்தெடுக்கும்போது, அடுத்த மாதமே வேலையில் பயன்படுத்தக்கூடிய ஒரு திறனுக்கு முன்னுரிமை கொடுங்கள்.', 'பயணம், படிப்பு அல்லது குடும்பப் பொறுப்பு காரணமாக நேரம் மாறினால், அடுத்த வாரத் திட்டத்தைத் துணையுடன் முன்கூட்டியே பேசுங்கள்.'],
-  4: ['புதிய வேலைப் பொறுப்பு வந்தால், அது வீட்டுக்குக் கொடுக்கும் நேரத்தை எவ்வளவு மாற்றும் என்று முன்பே கணக்கிடுங்கள். தினமும் செய்ய முடியாத வேலையை ஆரம்பத்திலேயே ஒப்புக்கொள்ளாதீர்கள்.', 'வீட்டில் யார் என்ன செய்கிறார்கள் என்ற பேச்சு மீண்டும் மீண்டும் வந்தால், இந்த வாரம் மாற்றக்கூடிய ஒரு பொறுப்பை மட்டும் தேர்ந்தெடுத்துப் பகிருங்கள்.'],
-  5: ['புதிய தயாரிப்பு அல்லது கூட்டுத் திட்டம் மனதில் இருந்தால், முதலில் சிலரிடம் காட்டிப் பாருங்கள். அவர்கள் உண்மையில் பயன்படுத்துகிறார்களா என்று தெரிந்த பிறகு நேரத்தையும் செலவையும் அதிகரிப்பதைப் பற்றி முடிவு செய்யுங்கள்.', 'சேர்ந்து ஏதாவது திட்டமிடுவது உரையாடலுக்கு ஒரு நல்ல தொடக்கமாக இருக்கலாம். உதாரணமாக, ஒரு வெளியூர் பயணம் அல்லது குழந்தைகளுடன் செய்யும் ஒரு செயலைத் தேர்ந்தெடுத்து, வேலையையும் செலவையும் இருவரும் பகிர்ந்து கொள்ளுங்கள்.'],
-  6: ['அவசர வேலைகள் அன்றாடப் பணியைத் தள்ளிப்போட்டால், ஒரு வாரத்துக்கு எந்த வேலைகள் மீண்டும் மீண்டும் இடையூறு செய்கின்றன என்று குறித்துக் கொள்ளுங்கள். அவற்றில் ஒன்றை முதலில் சரி செய்யுங்கள்.', 'வேலைச் சோர்வு வீட்டுப் பேச்சையும் பாதித்தால், சற்று ஓய்வெடுத்த பிறகு பேசுவதற்கு ஒரு நேரம் வையுங்கள். உதவி தேவைப்படும் வேலையைத் தெளிவாகச் சொல்லுங்கள்.']
+const TA_RELATIONSHIP_EXAMPLES = {
+  1:'நீங்கள் தனியாக நேரம் செலவிட விரும்பினால், அதைத் துணையிடம் நேராகச் சொல்லுங்கள். இருவரும் சேர்ந்து செய்ய விரும்பும் ஒன்றுக்கும் நேரம் ஒதுக்குங்கள்.',
+  2:'பணம் அல்லது குடும்பப் பொறுப்பு பற்றிய பேச்சு சங்கடமாக இருந்தால், ஒரு குறிப்பிட்ட செலவிலிருந்து தொடங்குங்கள். அதை யார் ஏற்க முடியும் என்று இருவரும் பேசலாம்.',
+  3:'பயணம், படிப்பு அல்லது குடும்பப் பொறுப்பு காரணமாக நேரம் மாறினால், அடுத்த வாரத் திட்டத்தைத் துணையுடன் முன்கூட்டியே பேசுங்கள்.',
+  4:'வீட்டில் யார் என்ன செய்கிறார்கள் என்ற பேச்சு மீண்டும் மீண்டும் வந்தால், இந்த வாரம் மாற்றக்கூடிய ஒரு பொறுப்பை மட்டும் தேர்ந்தெடுத்துப் பகிருங்கள்.',
+  5:'சேர்ந்து ஏதாவது திட்டமிடுவது உரையாடலுக்கு ஒரு நல்ல தொடக்கமாக இருக்கலாம். உதாரணமாக, ஒரு வெளியூர் பயணம் அல்லது குழந்தைகளுடன் செய்யும் ஒரு செயலைத் தேர்ந்தெடுத்து, வேலையையும் செலவையும் இருவரும் பகிர்ந்து கொள்ளுங்கள்.',
+  6:'வேலைச் சோர்வு வீட்டுப் பேச்சையும் பாதித்தால், சற்று ஓய்வெடுத்த பிறகு பேசுவதற்கு ஒரு நேரம் வையுங்கள். உதவி தேவைப்படும் வேலையைத் தெளிவாகச் சொல்லுங்கள்.'
 };
 const TA_STAGE_TIPS = {
   Sun: 'இந்த நேரத்தில் ஒரு முக்கிய பொறுப்பை ஏற்றால், அதை முடிக்க வேண்டிய தேதியைத் தெளிவுபடுத்துங்கள்.',
@@ -220,8 +318,8 @@ async function buildTamilRahuKetuPdf({name,birth,analysis}){
   doc.roundedRect(46,666,503,76,8).fill(C.mint);doc.fillColor(C.teal).font('TamilBold').fontSize(10).text(period?`${taDate(period.start)} முதல் ${taDate(period.end)} வரை`:`கணிக்கப்பட்ட நாள்: ${analysis.asOf}`,62,683,{width:465});doc.fillColor(C.ink).font('Tamil').fontSize(8.5).text('சரிபார்க்கப்பட்ட வேத ஜோதிடக் கணக்குகள் · Astrovaish உருவாக்கிய எளிய விளக்கம்',62,714,{width:465});
   doc.fillColor(C.muted).font('Tamil').fontSize(7.5).text('ஜோதிடம் வழிகாட்டும் பார்வை மட்டுமே. மருத்துவ, சட்ட அல்லது நிதி ஆலோசனைக்கு மாற்றாக பயன்படுத்த வேண்டாம்.',46,768,{width:500});
 
-  const pair = analysis.rahu.house && analysis.ketu.house
-    ? TA_LIFE_EXAMPLES[Math.min(analysis.rahu.house, analysis.ketu.house)]
+  const relationship = analysis.rahu.house && analysis.ketu.house
+    ? TA_RELATIONSHIP_EXAMPLES[Math.min(analysis.rahu.house, analysis.ketu.house)]
     : null;
   taPage(doc,'இந்தக் காலத்தில் நீங்கள் கவனிக்க வேண்டியது',period
     ? `${taDate(period.start)} முதல் ${taDate(period.end)} வரை. இவை ஜோதிடத்தின் அடிப்படையில் சொல்லப்படும் சாத்தியங்கள்.`
@@ -230,10 +328,14 @@ async function buildTamilRahuKetuPdf({name,birth,analysis}){
   taCard(doc,`கேது: ${kh[0]}`,analysis.ketu.house === 11
     ? kh[2]
     : `இந்தப் பகுதியில் பழைய ஏற்பாடுகளை மாற்ற வேண்டும் என்று தோன்றலாம். ${kh[2]}`,C.rose);
-  if(pair){
-    taPage(doc,'வேலை, பணம் மற்றும் உறவுகள்');
-    taCard(doc,'வேலை அல்லது தொழிலில்',pair[0],C.mint);
-    taCard(doc,'வீட்டிலும் உறவுகளிலும்',pair[1]);
+  const work = businessFinanceReading(analysis,'ta');
+  taPage(doc,'தொழிலும் பணமும்');
+  taCard(doc,'தொழில் வாய்ப்புகள்',work.business,C.mint);
+  taCard(doc,'வரவு, செலவு மற்றும் வசூல்',work.finance,C.pale);
+  taCard(doc,'எப்போது கணக்கைப் பார்க்கலாம்?',work.timing);
+  if(relationship){
+    taPage(doc,'வீட்டிலும் உறவுகளிலும்');
+    taCard(doc,'அன்றாட வாழ்க்கையில்',relationship);
   }
 
   const stageNotes = tamilTransitStageNotes(period?.stages);
@@ -300,6 +402,12 @@ export async function buildRahuKetuPdf({name,birth,analysis,language='en'}){
   card(doc,`Ketu · House ${clean(analysis.ketu.house)} from Moon`,`${kh.name} is the area to simplify and observe without avoidance. Best response: ${kh.action}`,C.rose);
   card(doc,'How to use this report','Begin with the cycle headline, then use the stage dates to see when the emphasis changes. Read opportunity and caution together; a transit suggests themes and timing, not a guaranteed event.');
 
+  const work = businessFinanceReading(analysis);
+  page(doc,'Business and finances','The selected transit highlights areas to review during this cycle. Use your actual business results and accounts when making decisions.');
+  card(doc,'Business opportunities',work.business,C.mint);
+  card(doc,'Income, expenses and collections',work.finance,C.pale);
+  card(doc,'When to review',work.timing);
+
   if(analysis.cycle?.selected){
     page(doc,'The complete transit period','Cycle boundaries are calculated from verified sidereal position anchors. This is the period the interpretation covers.');
     factRow(doc,'Cycle begins',reportDate(analysis.cycle.selected.start));factRow(doc,'Cycle ends',reportDate(analysis.cycle.selected.end));factRow(doc,'Rahu sign',analysis.rahu.sign);factRow(doc,'Ketu sign',analysis.ketu.sign);factRow(doc,'From birth Moon',`Rahu House ${analysis.rahu.moonHouse} · Ketu House ${analysis.ketu.moonHouse}`);factRow(doc,'From Ascendant',`Rahu House ${analysis.rahu.ascendantHouse} · Ketu House ${analysis.ketu.ascendantHouse}`);factRow(doc,'Calculation method','Verified sidereal anchors with locally calculated boundaries');
@@ -344,9 +452,6 @@ export async function buildRahuKetuPdf({name,birth,analysis,language='en'}){
 
   page(doc,'How the two nodes work together','Rahu and Ketu are one axis. Progress at one end becomes unstable when the opposite end is neglected.');
   card(doc,'Your balancing act',`This is the axis of ${axis}`,C.mint);card(doc,'The unhelpful loop',`Rahu can keep demanding “more” in ${rh.name.toLowerCase()}, while Ketu can make you disengage from ${kh.name.toLowerCase()}. That creates activity without integration.`);card(doc,'The mature expression','Use Rahu for conscious experimentation and Ketu for intelligent simplification. Keep one measurable goal in the Rahu area and one stabilising routine in the Ketu area.');
-
-  page(doc,'Career, business and money','This translates the transit into decisions a working adult can review. It does not predict income or guarantee an outcome.');
-  card(doc,'Career and work',`Rahu’s ${rh.name.toLowerCase()} theme influences how you pursue results; Ketu’s ${kh.name.toLowerCase()} theme shows what needs simplification. Use written priorities, clear ownership and visible evidence of completion.`);card(doc,'Business and agreements','Verify the person, scope, payment, timeline and exit terms. If a proposal depends on secrecy, haste or guaranteed returns, pause.');card(doc,'Money','Track income, fixed obligations, debt and discretionary spending separately for three months. A chart can highlight attention; only real numbers show your financial position.');card(doc,'Decision rule','Write the expected benefit, worst plausible loss, evidence, alternatives and review date. Seek qualified advice when appropriate.',C.mint);
 
   page(doc,'Love, partnership and family','Relationships are shaped by communication and behaviour, not by a transit alone. Use these themes to ask better questions.');
   card(doc,'Partnership',`Notice whether ${rh.name.toLowerCase()} is taking disproportionate attention and whether ${kh.name.toLowerCase()} receives silence instead of resolution. State needs directly and ask what the other person experiences.`);card(doc,'Family','Avoid using astrology to prove somebody else is the problem. Agree on one practical responsibility, one boundary and a time to revisit the conversation.');card(doc,'If single','Intensity is not compatibility. Allow time to observe consistency, respect, emotional availability and shared values.');card(doc,'If committed','Protect ordinary connection while ambitions or inner changes are active. A short weekly check-in is more useful than waiting for tension to become a crisis.',C.mint);
