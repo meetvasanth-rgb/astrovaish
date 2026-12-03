@@ -10,6 +10,7 @@ import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
+import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -400,6 +401,37 @@ export function createServer() {
         const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : null;
         const userId = currentUser.id;
         if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
+        if (!templeVisit && isGemstoneQuestion(question)) {
+          const [natal, {data:suggestions}] = await Promise.all([
+            savedNatalChart(userId,birth),
+            cachedSavedForecast(`gemstones|${userId}|${cacheKey(birth)}`, async () => {
+              const result = await providerCall('basic_gem_suggestion',birth);
+              if (!result.ok) throw new Error('The gemstone calculation is temporarily unavailable. Please try again.');
+              return result.data;
+            })
+          ]);
+          const chart = chartContext(natal);
+          const gemstoneOptions = verifiedGemstoneOptions(chart,suggestions);
+          const gemInput = { question, language, gemstoneOptions };
+          const readGemstones = async name => {
+            if (!gemstoneOptions.length) return gemstoneReply(null,gemstoneOptions,language);
+            if (name === 'rishi-dev') return gemstoneReply(rishiGemstoneChoice(gemstoneOptions,question),gemstoneOptions,language);
+            if (name === 'meera') return createMeeraReply(gemInput);
+            return createAstroChatReply({ ...gemInput,birth,gender:payload.gender });
+          };
+          if (specialist === 'compare') {
+            const results = await Promise.allSettled(astrologers.map(readGemstones));
+            const answers = results.map((result,index) => ({
+              specialist:astrologers[index],
+              ...(result.status === 'fulfilled' ? {reply:result.value} : {error:result.reason?.message || 'No answer available.'})
+            }));
+            return send(res,200,{specialist,answers});
+          }
+          const reply = await readGemstones(specialist);
+          await saveAiMessage(userId,'user',question,specialist);
+          await saveAiMessage(userId,'assistant',reply,specialist);
+          return send(res,200,{specialist,reply});
+        }
         const now = new Date();
         const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);

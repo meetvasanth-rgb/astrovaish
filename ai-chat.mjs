@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { assessTempleChart, weeklyTempleVisit } from './temple-guidance.mjs';
 import { astroTempleEvidence, astroTemplePrompt, renderAstroTempleReply } from './astro-temple-evidence.mjs';
+import { checkedGemstoneReply, gemstoneChoicePrompt } from './gemstone-guidance.mjs';
 
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
@@ -455,7 +456,7 @@ async function saveAstroChatSession(userId, profileHash, id) {
   memoryAstroChatSessions.set(userId, { profileHash, id, expiresAt:Date.now() + 28 * 86_400_000 });
 }
 
-export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, templeChart, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
+export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, templeChart, gemstoneOptions, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
   const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
   if (!token) throw new Error('Astro Chat is not configured yet.');
   const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
@@ -465,10 +466,11 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   const templeQuestion = isTempleVisitQuestion(question);
   const templeFacts = templeQuestion ? astroTempleEvidence(templeChart) : null;
   if (templeFacts && !templeFacts.size) throw new Error('Astro Chat could not check the birth chart for this temple reading.');
-  const useSession = userId && !templeQuestion;
+  const useSession = userId && !templeQuestion && !gemstoneOptions;
   const profileHash = createHash('sha256').update(JSON.stringify([profileKey(userId, birth).birthHash, birth.place, gender])).digest('hex');
   const sessionId = useSession ? await astroChatSession(userId, profileHash) : '';
-  const guidance = templeFacts ? astroTemplePrompt(templeFacts,language) : meanNodeGuidance(meanNodeCycle);
+  const guidance = gemstoneOptions ? gemstoneChoicePrompt(gemstoneOptions)
+    : templeFacts ? astroTemplePrompt(templeFacts,language) : meanNodeGuidance(meanNodeCycle);
   const { day, month, year, hour, min, lat, lon, tzone } = birth;
   const input = {
     language, name:'Astrovaish reader', day, month, year, hour, min,
@@ -490,6 +492,7 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   const data = await response.json().catch(() => ({}));
   const rawReply = typeof data.response === 'string' ? data.response.replaceAll(token, '[redacted]').slice(0, 5000) : '';
   if (!response.ok || data.success !== true || !rawReply.trim()) throw new Error('Astro Chat could not prepare an answer. Please try again.');
+  if (gemstoneOptions) return checkedGemstoneReply(rawReply,gemstoneOptions,language);
   if (templeFacts) {
     const checked = renderAstroTempleReply(rawReply,templeFacts,language);
     if (!checked) {
@@ -646,13 +649,13 @@ export function meeraConfigured(env = process.env) {
   return Boolean(env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim());
 }
 
-export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date() }, env = process.env, fetchImpl = fetch) {
+export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), gemstoneOptions }, env = process.env, fetchImpl = fetch) {
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new Error('Meera is not configured yet.');
   const cycle = chart?.rahu_ketu_cycle;
   const cycleStatus = cycle?.meanNodeCycle && asOf < new Date(cycle.meanNodeCycle.start)
     ? 'This sign change is still in the future at the time of the question. Use future tense for the shift and its placements.' : '';
-  const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Aim for 110–170 words in short plain-text paragraphs.
+  const system = gemstoneOptions ? gemstoneChoicePrompt(gemstoneOptions) : `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Aim for 110–170 words in short plain-text paragraphs.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
@@ -679,8 +682,10 @@ ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal d
     if (response.status === 429) throw new Error('Meera is receiving too many requests. Please try again shortly.');
     throw new Error('Meera is temporarily unavailable. Please try again.');
   }
-  const reply = cleanReply((Array.isArray(data.content) ? data.content : []).filter(block => block.type === 'text')
-    .map(block => block.text).join('\n\n'));
+  const rawReply = (Array.isArray(data.content) ? data.content : []).filter(block => block.type === 'text')
+    .map(block => block.text).join('\n\n');
+  if (gemstoneOptions) return checkedGemstoneReply(rawReply,gemstoneOptions,language);
+  const reply = cleanReply(rawReply);
   if (!reply) throw new Error('Meera could not prepare an answer. Please try again.');
   return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
 }

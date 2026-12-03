@@ -286,6 +286,62 @@ test('forecast windows use the viewing time zone, including daylight saving and 
   assert.throws(()=>forecastWindow('monthly','not-a-zone',now),/time zone/i);
 });
 
+test('gemstone comparisons ground independent selections in the calculated birth chart', async t => {
+  const user = await registerUser({ name:'Gemstone Test', email:'gemstone-test@example.com', password:'a-strong-password' });
+  const session = await createSession(user.id);
+  for (const [key,value] of Object.entries({ CLAUDE_API_KEY:'gem-test-key', ASTROLOGY_ACCESS_TOKEN:'gem-test-token' })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  const question = 'என் ஜாதகத்தின்படி மோதிரத்திற்கு எந்தக் கல் அணியலாம்?';
+  let gemCalls = 0;
+  let astroChoice = 'life';
+  t.mock.method(globalThis,'fetch',async (url, options) => {
+    if (url.endsWith('/planets')) return Response.json([
+      {name:'Ascendant',sign:'Aries'}, {name:'Mars',sign:'Taurus'}, {name:'Jupiter',sign:'Virgo'}, {name:'Sun',sign:'Taurus'}
+    ]);
+    if (url.endsWith('/basic_gem_suggestion')) {
+      gemCalls++;
+      return Response.json({LIFE:{gem_key:'red_coral'},BENEFIC:{gem_key:'diamond'},LUCKY:{gem_key:'yellow_sapphire'}});
+    }
+    const payload = JSON.parse(options.body);
+    if (url === 'https://api.anthropic.com/v1/messages') {
+      assert.match(payload.system,/life: Red coral.*house 1 lord Mars/);
+      assert.match(payload.system,/lucky: Yellow sapphire.*house 9 lord Jupiter/);
+      assert.doesNotMatch(payload.system,/Diamond/);
+      return Response.json({content:[{type:'text',text:'{"choice":"lucky"}'}]});
+    }
+    assert.equal(url,'https://json-chat.astrologyapi.com/api/chat');
+    assert.equal(payload.sid,'');
+    assert.equal(payload.language,'ta');
+    assert.ok(payload.q.endsWith(question));
+    assert.doesNotMatch(payload.q,/Diamond/);
+    return Response.json({success:true,response:JSON.stringify({choice:astroChoice})});
+  });
+  const server = createServer();
+  const ask = () => new Promise(resolve => {
+    const req = Readable.from([Buffer.from(JSON.stringify({ birth:{...birth,place:'Chennai, Tamil Nadu, India'},gender:'male',question,specialist:'compare' }))]);
+    Object.assign(req,{ method:'POST', url:'/api/ai-chat', headers:{ cookie:`astrovaish_session=${session.token}` } });
+    server.emit('request',req,{
+      writeHead(status) { this.status = status; },
+      end(data) { resolve({status:this.status,data:JSON.parse(data)}); }
+    });
+  });
+  const compared = await ask();
+  assert.equal(compared.status,200);
+  const { answers } = compared.data;
+  assert.match(answers[0].reply,/சிவப்புப் பவளம்.*\n\nசெவ்வாய் உங்கள் லக்னத்தின் அதிபதி/);
+  assert.match(answers[1].reply,/புஷ்பராகம்.*\n\nகுரு உங்கள் 9-ஆம் பாவத்தின் அதிபதி/);
+  assert.match(answers[2].reply,/சிவப்புப் பவளம்/);
+  for (const {reply} of answers) assert.doesNotMatch(reply,/வைரம்|ஜோதிடரை|\d{4}|கைரேகை/);
+  astroChoice = 'diamond';
+  const inconsistent = await ask();
+  assert.match(inconsistent.data.answers[2].error,/சரிபார்க்க முடியவில்லை/);
+  assert.ok(inconsistent.data.answers[0].reply && inconsistent.data.answers[1].reply);
+  assert.equal(gemCalls,1);
+});
+
 test('temple comparisons let each astrologer read the chart independently', async t => {
   const user = await registerUser({ name:'Temple Test', email:'temple-compare@example.com', password:'a-strong-password' });
   const session = await createSession(user.id);
