@@ -187,6 +187,37 @@ export function rahuKetuRequest(question, now) {
   return { referenceDate, upcomingDays };
 }
 
+// Drik Panchang mean-node transit tables for 2026 and 2028 (India Standard Time).
+const DECEMBER_2026_MEAN_NODE_CYCLE = {
+  start:'2026-12-05T19:28:00+05:30', end:'2028-06-23T22:25:00+05:30',
+  rahuSign:'Capricorn', ketuSign:'Cancer', previousRahuSign:'Aquarius', previousKetuSign:'Leo'
+};
+
+export function verifiedMeanNodeCycle(request) {
+  if (!request) return null;
+  const { referenceDate, upcomingDays = 14 } = request;
+  const cycle = DECEMBER_2026_MEAN_NODE_CYCLE;
+  const start = Date.parse(cycle.start);
+  return referenceDate.getTime() >= start - upcomingDays * 86_400_000 && referenceDate < new Date(cycle.end) ? cycle : null;
+}
+
+function meanNodeDates(cycle, language = 'en-IN') {
+  const formatter = new Intl.DateTimeFormat(language, { dateStyle:'long', timeStyle:'short', timeZone:'Asia/Kolkata' });
+  return `${formatter.format(new Date(cycle.start))} – ${formatter.format(new Date(cycle.end))} IST`;
+}
+
+function meanNodeGuidance(cycle) {
+  if (!cycle) return '';
+  return `Use this verified Drik Panchang sidereal mean-node cycle for this question: Rahu in ${cycle.rahuSign} and Ketu in ${cycle.ketuSign}, ${meanNodeDates(cycle)}. Before the shift, Rahu was in ${cycle.previousRahuSign} and Ketu was in ${cycle.previousKetuSign}. By 6 December 2026 IST the shift had already occurred. Use these timings over any different nodal dates or placements in your chart data. Astrovaish displays this date range separately. Explain the personal impact and the houses from the ascendant and Moon when available. Omit other Rahu–Ketu sign-change dates or claims that the timing cannot be verified.`;
+}
+
+function withMeanNodeDates(reply, cycle, question) {
+  if (!cycle) return reply;
+  const tamil = /\p{Script=Tamil}/u.test(question);
+  const label = tamil ? 'ராகு மகரத்தில், கேது கடகத்தில் (சராசரி கணு)' : `Rahu in ${cycle.rahuSign}, Ketu in ${cycle.ketuSign} (mean node)`;
+  return `${label}\n${meanNodeDates(cycle, tamil ? 'ta-IN' : 'en-IN')} · Drik Panchang\n\n${reply}`;
+}
+
 export function dashaDate(value) {
   const match = String(value ?? '').match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s|$)/);
   if (match) return Date.parse(`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}T00:00:00Z`);
@@ -314,11 +345,13 @@ function verifiedFactSheet(chart) {
   }
   const nodeCycle = chart?.rahu_ketu_cycle;
   if (nodeCycle) {
-    lines.push('RAHU–KETU SIDEREAL CYCLE (boundaries are approximate, from the same calculation as the Astrovaish report):');
+    lines.push(nodeCycle.meanNodeCycle ? 'RAHU–KETU SIDEREAL CYCLE (verified mean-node dates):'
+      : 'RAHU–KETU SIDEREAL CYCLE (boundaries are approximate, from the same calculation as the Astrovaish report):');
     for (const [name, node] of [['Rahu',nodeCycle.rahu],['Ketu',nodeCycle.ketu]]) {
       lines.push(`- ${name} in ${node.sign}, House ${node.moonHouse ?? 'unavailable'} from birth Moon and House ${node.ascendantHouse ?? 'unavailable'} from Ascendant.`);
     }
-    lines.push(`- Selected sign cycle: around ${nodeCycle.start} to around ${nodeCycle.end}.`);
+    lines.push(nodeCycle.meanNodeCycle ? meanNodeGuidance(nodeCycle.meanNodeCycle)
+      : `- Selected sign cycle: around ${nodeCycle.start} to around ${nodeCycle.end}.`);
     if (nodeCycle.previousRahuSign && nodeCycle.previousKetuSign) lines.push(`- Before that change: Rahu in ${nodeCycle.previousRahuSign} and Ketu in ${nodeCycle.previousKetuSign}.`);
   }
   lines.push('DATED TRANSIT SNAPSHOTS:');
@@ -359,7 +392,7 @@ async function saveAstroChatSession(userId, profileHash, id) {
   memoryAstroChatSessions.set(userId, { profileHash, id, expiresAt:Date.now() + 28 * 86_400_000 });
 }
 
-export async function createAstroChatReply({ question, birth, gender, userId }, env = process.env, fetchImpl = fetch) {
+export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle }, env = process.env, fetchImpl = fetch) {
   const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
   if (!token) throw new Error('Astro Chat is not configured yet.');
   const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
@@ -372,7 +405,8 @@ export async function createAstroChatReply({ question, birth, gender, userId }, 
   const input = {
     language:/\p{Script=Tamil}/u.test(question) ? 'ta' : 'en', name:'Astrovaish reader', day, month, year, hour, min,
     place:places[0], lat:String(lat), lon:String(lon), tzone:String(tzone), gender,
-    country:places.at(-1).toUpperCase(), ap:'KUNDLI', sid:sessionId, ep:'STANDARD', ac:'VEDIC', q:question
+    country:places.at(-1).toUpperCase(), ap:'KUNDLI', sid:sessionId, ep:'STANDARD', ac:'VEDIC',
+    q:meanNodeCycle ? `${meanNodeGuidance(meanNodeCycle)}\n\nUser question: ${question}` : question
   };
   let response;
   try {
@@ -392,7 +426,7 @@ export async function createAstroChatReply({ question, birth, gender, userId }, 
   if (userId && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
     await saveAstroChatSession(userId, profileHash, nextSession);
   }
-  return reply;
+  return withMeanNodeDates(reply, meanNodeCycle, question);
 }
 
 function currentDoshaReply(chart) {
@@ -553,7 +587,7 @@ Honor the latest explicit language request in this conversation, including when 
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
 Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
 The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
-For a dated Rahu–Ketu question, use the dedicated cycle section first. Explain the signs and the everyday meaning of the two houses in plain language. Describe sign-change dates as estimates and distinguish from birth placements. For a longer forecast, use the supplied Antardasha dates to describe meaningful phases, and use any dated transit examples only as checkpoints. If the timing evidence covers only part of the requested window, say so without inventing the rest.
+For a dated Rahu–Ketu question, follow the dedicated cycle section. Explain the signs and the everyday meaning of the houses in plain language. Distinguish transit placements from birth placements. When the cycle is marked approximate, describe its dates as estimates. For a longer forecast, use the supplied Antardasha dates to describe meaningful phases, and use any dated transit examples only as checkpoints. If the timing evidence covers only part of the requested window, say so without inventing the rest.
 
 VERIFIED CHART FACTS:
 ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}
@@ -576,17 +610,28 @@ ${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, /\p{S
   const reply = cleanReply((Array.isArray(data.content) ? data.content : []).filter(block => block.type === 'text')
     .map(block => block.text).join('\n\n'));
   if (!reply) throw new Error('Meera could not prepare an answer. Please try again.');
-  return reply;
+  return withMeanNodeDates(reply, chart?.rahu_ketu_cycle?.meanNodeCycle, question);
 }
 
 export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
   const personalReply = personalRelationshipReply(question, history);
   if (personalReply) return personalReply;
   if (chart?.rahu_ketu_cycle) {
-    const { start, rahu, ketu } = chart.rahu_ketu_cycle;
+    const { start, rahu, ketu, meanNodeCycle } = chart.rahu_ketu_cycle;
+    if (meanNodeCycle && /\p{Script=Tamil}/u.test(question)) {
+      return withMeanNodeDates(
+        `லக்னத்திலிருந்து ராகு ${rahu.ascendantHouse ?? '—'} ஆம் வீட்டிலும், கேது ${ketu.ascendantHouse ?? '—'} ஆம் வீட்டிலும் உள்ளனர். பிறப்பு ராசியிலிருந்து அவை முறையே ${rahu.moonHouse ?? '—'} மற்றும் ${ketu.moonHouse ?? '—'} ஆம் வீடுகள். புதிய முடிவுகளைச் சிறிய அளவில் சோதித்து, அதன் விளைவுகளைப் பார்த்துப் பிறகு அடுத்த கட்டத்திற்குச் செல்லுங்கள்.`,
+        meanNodeCycle, question
+      );
+    }
     const explanation = rahu.moonHouse === 5 && ketu.moonHouse === 11
-      ? 'The main theme is putting more energy into ideas you want to develop and being more selective about group projects. If a new idea excites you, try a small version first. In a group project, agree who does what and who pays before committing.'
+      ? 'From your birth Moon, Rahu is in the 5th house and Ketu is in the 11th. Put more energy into ideas you want to develop and be more selective about group projects. If a new idea excites you, try a small version first. In a group project, agree who does what and who pays before committing.'
       : `From your birth Moon, Rahu brings more attention to ${NODE_THEMES[rahu.moonHouse] || 'new priorities'}. Ketu suggests reviewing what still serves you around ${NODE_THEMES[ketu.moonHouse] || 'existing commitments'}.`;
+    if (meanNodeCycle) {
+      const ascendant = rahu.ascendantHouse && ketu.ascendantHouse
+        ? `From your ascendant, Rahu is in house ${rahu.ascendantHouse} and Ketu is in house ${ketu.ascendantHouse}. Pay attention to ${NODE_THEMES[rahu.ascendantHouse]} and make time for ${NODE_THEMES[ketu.ascendantHouse]}.\n\n` : '';
+      return withMeanNodeDates(`${ascendant}${explanation}`, meanNodeCycle, question);
+    }
     const date = new Date(start).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
     return `Around ${date}, our sidereal calculation places Rahu in ${rahu.sign} and Ketu in ${ketu.sign}. That date is an estimate.\n\n${explanation}`;
   }

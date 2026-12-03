@@ -155,7 +155,7 @@ test('comparison returns all three answers without mixing chats or provider sess
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     endpoints.push(url);
     if (url.endsWith('/planets')) return new Response(JSON.stringify([
-      { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }
+      { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }, { name:'Moon', sign:'Virgo' }
     ]));
     if (url.endsWith('/current_vdasha')) return new Response('{}');
     if (url === 'https://json-chat.astrologyapi.com/api/chat') {
@@ -167,7 +167,13 @@ test('comparison returns all three answers without mixing chats or provider sess
     assert.equal(url, 'https://api.anthropic.com/v1/messages');
     const payload = JSON.parse(options.body);
     assert.match(payload.system, /Venus: Gemini; House 3/);
-    assert.deepEqual(payload.messages, [{ role:'user', content:'How is my love life?' }]);
+    const comparedQuestion = payload.messages.at(-1).content;
+    if (comparedQuestion.includes('peyarchi')) {
+      assert.match(payload.system, /5 December 2026.*23 June 2028.*IST/);
+      assert.match(payload.system, /Capricorn, House 5 from birth Moon and House 10 from Ascendant/);
+    } else {
+      assert.deepEqual(payload.messages, [{ role:'user', content:'How is my love life?' }]);
+    }
     return new Response(JSON.stringify({ content:[{ type:'text', text:'Make time to talk.' }] }));
   });
   try {
@@ -208,9 +214,18 @@ test('comparison returns all three answers without mixing chats or provider sess
     const changedBirth = await request('POST', '/api/ai-chat', { ...inputs, birth:{...inputs.birth, min:birth.min+1}, specialist:'astro-chat' });
     assert.equal(changedBirth.status, 200);
     assert.equal(astroRequests[3].sid, '');
+    const peyarchiQuestion = 'How does the December 6, 2026 Rahu–Ketu peyarchi affect me based on my birth chart? Please explain in plain English what changes for me, when I might notice it, and what I can do. Identify the signs and houses you are using and say if your calculation gives a different transit date.';
+    const peyarchi = await request('POST', '/api/ai-chat', { ...inputs, question:peyarchiQuestion, specialist:'compare' });
+    assert.equal(peyarchi.status, 200);
+    assert.equal(peyarchi.data.answers.length, 3);
+    for (const { reply } of peyarchi.data.answers) assert.match(reply, /5 December 2026.*23 June 2028.*IST/);
+    assert.match(astroRequests[4].q, /Drik Panchang sidereal mean-node cycle.*5 December 2026.*23 June 2028.*IST/);
+    assert.ok(astroRequests[4].q.endsWith(peyarchiQuestion));
+    assert.match(peyarchi.data.answers[0].reply, /ascendant, Rahu is in house 10 and Ketu is in house 4/);
+    assert.match(peyarchi.data.answers[0].reply, /birth Moon, Rahu is in the 5th house and Ketu is in the 11th/);
     astroBusy = true;
     const partial = await request('POST', '/api/ai-chat', { ...inputs, specialist:'compare' });
-    assert.equal(astroRequests[4].sid, '');
+    assert.equal(astroRequests[5].sid, '');
     assert.ok(partial.data.answers[0].reply && partial.data.answers[1].reply);
     assert.match(partial.data.answers[2].error, /Astro Chat is busy/);
   } finally {

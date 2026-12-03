@@ -7,7 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -335,7 +335,10 @@ export function createServer() {
         if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
         const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
         const userId = currentUser.id;
-        const astroInput = { question, birth, gender:payload.gender };
+        const now = new Date();
+        const nodeRequest = rahuKetuRequest(question, now);
+        const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
+        const astroInput = { question, birth, gender:payload.gender, meanNodeCycle };
         if (specialist === 'astro-chat') {
           await consumeUsage(userId, 'AI astrologer questions', limit);
           const reply = await createAstroChatReply({ ...astroInput, userId });
@@ -344,19 +347,18 @@ export function createServer() {
           return send(res, 200, { specialist, reply });
         }
         const history = specialist === 'compare' ? [] : await loadAiHistory(userId, 10, specialist);
-        const personalReply = personalRelationshipReply(question, history);
+        const personalReply = meanNodeCycle ? null : personalRelationshipReply(question, history);
         const buildChart = async () => {
           if (personalReply) return null;
-          const now = new Date();
-          const nodeRequest = rahuKetuRequest(question, now);
-          if (nodeRequest && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
+          const needsNodeCalculation = nodeRequest && !meanNodeCycle;
+          if (needsNodeCalculation && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
           const savedNatal = await loadAiProfile(currentUser.id, birth);
           const transitDates = nodeRequest ? [] : forecastTransitDates(question, now);
           const [planets, dasha, transitResults, nodeCycle] = await Promise.all([
             savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
             nodeRequest ? Promise.resolve({ ok:true, data:null }) : providerCall('current_vdasha', birth),
             Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
-            nodeRequest ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
+            needsNodeCalculation ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
           ]);
           if (!planets.ok) throw new Error(planets.error);
           if (!dasha.ok) throw new Error(dasha.error);
@@ -364,12 +366,14 @@ export function createServer() {
           if (failedTransit) throw new Error(failedTransit.error);
           if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
           const chart = chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
-          if (nodeCycle) {
+          if (meanNodeCycle || nodeCycle) {
             const { rahu, ketu } = analyseRahuKetu({
               natalPlanets:planets.data,
-              transitPlanets:[nodeCycle.selected.rahu, nodeCycle.selected.ketu]
+              transitPlanets:meanNodeCycle
+                ? [{ name:'Rahu', sign:meanNodeCycle.rahuSign }, { name:'Ketu', sign:meanNodeCycle.ketuSign }]
+                : [nodeCycle.selected.rahu, nodeCycle.selected.ketu]
             });
-            chart.rahu_ketu_cycle = {
+            chart.rahu_ketu_cycle = meanNodeCycle ? { rahu, ketu, meanNodeCycle } : {
               start:nodeCycle.selected.start, end:nodeCycle.selected.end, rahu, ketu,
               ...(nodeCycle.useUpcoming ? { previousRahuSign:nodeCycle.current.rahu.sign, previousKetuSign:nodeCycle.current.ketu.sign } : {})
             };
