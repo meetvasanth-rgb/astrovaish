@@ -640,7 +640,7 @@ test('Rahu–Ketu covers different work situations without turning every answer 
   assert.equal(english[1].title,'Financial Outlook');
   assert.equal(tamil[1].title,'நிதிநிலை பலன்கள்');
   assert.equal(english[2].title,'Property and Vehicle Outlook');
-  assert.match(english[2].answer,/For land or a home[\s\S]*For a car[\s\S]*your home and vehicle lord/);
+  assert.match(english[2].answer,/For a house or land[\s\S]*For a car[\s\S]*your home and vehicle lord/);
   const [employee,owner,starter]=english[0].paths;
   assert.match(employee.title,/work for a company/);
   assert.match(employee.text,/manager.*job change/);
@@ -656,7 +656,7 @@ test('Rahu–Ketu covers different work situations without turning every answer 
     assert.ok(readings.every(section=>!('windows' in section) && !/202[6-8]/.test(section.answer)));
     assert.ok(readings.slice(1).every(section=>!('paths' in section)));
   }
-  assert.match(english[1].answer,/earn a salary[\s\S]*run a business/);
+  assert.match(english[1].answer,/employed[\s\S]*self-employed/);
   assert.match(english[3].answer,/If work crowds out time together[\s\S]*Transit Ketu is in house 4 from your Ascendant.*Venus is in house 3/);
   assert.match(english[4].answer,/If you have children[\s\S]*Transit Rahu is in house 5 from your birth Moon.*Sun is in house 2/);
   const noCycle=decisionReadings({...analysis,cycle:null});
@@ -683,11 +683,14 @@ test('Claude writes the same report sections from placements without receiving b
     assert.equal(input.placements.careerLord.planet,'Saturn');
     assert.equal(input.placements.homeAndVehicleLord.planet,'Moon');
     assert.equal(input.placements.propertyAreaActivated,true);
-    assert.match(input.topicFocus.career.facts,/Rahu is in house 10/);
-    assert.match(input.topicFocus.career.natalLens,/running reliably/);
-    assert.deepEqual(Object.keys(input.sections),Object.keys(prose));
+    if(input.topicFocus.career){
+      assert.match(input.topicFocus.career.facts,/Rahu is in house 10/);
+      assert.equal(input.topicFocus.career.signalStrength,'direct');
+      assert.match(input.topicFocus.career.priority,/recurring work problem stays fixed/);
+    }
+    assert.equal(Object.keys(input.sections).length,4);
     assert.doesNotMatch(body.messages[0].content,/2026|2028|birthDate|email|latitude|placeOfBirth/);
-    return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(prose)}]});
+    return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(Object.fromEntries(Object.keys(input.sections).map(key=>[key,prose[key]])))}]});
   });
   assert.deepEqual(result,Object.fromEntries(Object.entries(prose).map(([key,parts])=>[key,Object.values(parts)])));
   const [career,finance,property]=decisionReadings(analysis,'en',result);
@@ -718,8 +721,14 @@ test('the same transit produces different topic evidence for different natal cha
   assert.match(b.career.facts,/Rahu is in house 3.*Sun is in house 8/);
   assert.match(a.career.natalLens,/running reliably/);
   assert.match(b.career.natalLens,/investigating difficult problems/);
-  assert.match(a.property.transitDirection,/brings home and transport arrangements into review/);
-  assert.match(b.property.transitDirection,/limited direct indications/);
+  assert.match(a.property.direction,/brings home and transport arrangements into review/);
+  assert.match(b.property.direction,/limited direct indications/);
+  assert.equal(a.property.signalStrength,'direct');
+  assert.equal(b.property.signalStrength,'limited');
+  assert.match(a.property.priority,/repair bills and missed trips/);
+  assert.match(b.property.priority,/test the location against your routine/);
+  assert.match(a.finance.priority,/overdue invoices/);
+  assert.match(b.finance.priority,/regular bill that absorbs/);
   assert.match(a.spouse.natalLens,/everyday conversations/);
   assert.match(b.spouse.natalLens,/shared obligations, privacy and trust/);
   assert.match(decisionReadings(chartA)[0].paths[0].text,/operational problem you can measure/);

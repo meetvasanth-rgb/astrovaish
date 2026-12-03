@@ -39,38 +39,52 @@ export async function writeClaudeRahuKetuReading(analysis, language, env=process
   const model = env.CLAUDE_MODEL?.trim() || DEFAULT_MODEL;
   const tamil = language === 'ta';
   const system = `Write original, personal Vedic astrology interpretations in ${tamil?'natural, everyday Tamil written in Tamil script':'plain English'}.
-Use the supplied topicFocus as the editorial plan. For each topic, connect the transit direction and the natal lens where present to a concrete consequence in the opening paragraph. The employee, owner and starter sections share the career lens but must apply it to three different work situations. The chart facts and natal lens are already printed before the interpretation, so extend them with examples instead of paraphrasing them.
-Choose each opportunity and practical next step from the specific placements for this topic. For example, work involving reliable daily operations calls for a different example from work involving investigations, transitions or independent initiative. When there is no direct transit indication, explain the natal tendency as background and keep the outlook modest. Skip generic themes such as "be patient", "you will get recognition", or "communicate more" unless you can tie them to a specific task, decision or situation in that chart. Do not invent a placement or use one topic's evidence to justify another. Do not restate exact signs, house numbers, star names or Dasha figures. Use conditional language and do not assume a job, business, spouse or children. Describe the full transit as one period. Do not include numerals, dates, phases, headings, lists, chart tables, remedies, guarantees, or medical or investment advice.
+Use topicFocus to explain the specific chart behind each decision. The PDF already states the priority and placements. Do not restate them. In outlook, name one trade-off the reader faces. In opportunity, describe a concrete situation distinct to this chart and what would count as progress. In practical, name a specific finding that would change the recommendation.
+The employee, owner and starter answers must apply the career lens to different work situations. Use signalStrength: when it is limited, describe the natal theme as context without forecasting an event. When the signal is related, show the indirect route. Never assume a job, business, marriage or children. Avoid stock advice about patience, recognition and communication, unsupported events, speculation about feelings, dates, astrology jargon, medical or investment advice, and guarantees. Write for the full transit, without stages.
 Return one JSON object with exactly the requested section keys. Each section is an object with exactly three plain-text string values in this order:
 "outlook": Explain the overall direction and why this chart suggests it, with everyday consequences.
 "opportunity": Develop a credible positive possibility and a distinct real-life example.
 "practical": Explain the main risk, what to watch, and what would support taking the next step.
 Use complete paragraphs and vary the examples across sections. Aim for 45–65 words per paragraph for finance, property, spouse and children, and 35–50 for the three work situations. Keep career overview paragraphs focused. For the property section, give the land or home example in opportunity and the vehicle example in practical. Do not turn these paragraphs into a sequence of events or a date-by-date forecast.`;
-  try {
+  const placements=reportFacts(analysis);
+  const focus=topicFocus(analysis);
+  const incomplete=()=>new Error(temporaryError);
+  const writeGroup=async group => {
+    const relevantSections=Object.fromEntries(group.map(section=>[section,sections[section]]));
+    const relevantFocus=Object.fromEntries(
+      [...new Set(group.map(section=>Object.hasOwn(focus,section)?section:'career'))]
+        .map(section=>[section,focus[section]])
+    );
     const response=await fetchImpl('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'x-api-key':key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},
       body:JSON.stringify({
-        model, max_tokens:11500, system,
-        ...(model === DEFAULT_MODEL && {thinking:{type:'between_tools'}}),
-        messages:[{role:'user',content:JSON.stringify({placements:reportFacts(analysis),topicFocus:topicFocus(analysis),sections})}]
+        model,max_tokens:5800,system,
+        ...(model===DEFAULT_MODEL && {thinking:{type:'between_tools'}}),
+        messages:[{role:'user',content:JSON.stringify({placements,topicFocus:relevantFocus,sections:relevantSections})}]
       }),
-      signal:AbortSignal.timeout(95_000)
+      signal:AbortSignal.timeout(65_000)
     });
-    if (response.status === 429) throw new Error('Claude reports are busy at the moment. Please try again shortly.');
-    if (!response.ok) throw new Error(temporaryError);
+    if(response.status===429)throw new Error('Claude reports are busy at the moment. Please try again shortly.');
+    if(!response.ok)throw incomplete();
     const result=await response.json();
-    if (result.stop_reason !== 'end_turn') throw new Error(temporaryError);
+    if(result.stop_reason!=='end_turn')throw incomplete();
     const text=result.content.filter(block=>block.type==='text').map(block=>block.text).join('').trim();
     const parsed=JSON.parse(text.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
-    const paragraphs=keys.flatMap(key=>parts.map(part=>parsed?.[key]?.[part]));
-    if (!paragraphs.every(text=>typeof text==='string' && text.trim().length>=65 && text.length<=1300 &&
-      !/\p{N}|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(text) &&
-      (tamil ? /\p{Script=Tamil}/u.test(text) : !/\p{Script=Tamil}/u.test(text))) ||
-      new Set(paragraphs.map(text=>text.trim())).size!==paragraphs.length) throw new Error(temporaryError);
-    return Object.fromEntries(keys.map(key=>[key,parts.map(part=>parsed[key][part].trim().replace(/\s+/g,' '))]));
-  } catch (error) {
-    if (error.message === 'Claude reports are busy at the moment. Please try again shortly.') throw error;
-    throw new Error(temporaryError);
+    const output=Object.fromEntries(group.map(section=>[section,parts.map(part=>parsed?.[section]?.[part])]));
+    if(!Object.values(output).flat().every(paragraph=>typeof paragraph==='string' &&
+      paragraph.trim().length>=65 && paragraph.length<=1600 &&
+      !/[\p{N}]{4}|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(paragraph) &&
+      (tamil?/\p{Script=Tamil}/u.test(paragraph):!/\p{Script=Tamil}/u.test(paragraph))))throw incomplete();
+    return Object.fromEntries(group.map(section=>[section,output[section].map(paragraph=>paragraph.trim().replace(/\s+/g,' '))]));
+  };
+  try {
+    const [work,life]=await Promise.all([writeGroup(keys.slice(0,4)),writeGroup(keys.slice(4))]);
+    const paragraphs=[...Object.values(work),...Object.values(life)].flat();
+    if(new Set(paragraphs).size!==paragraphs.length)throw incomplete();
+    return {...work,...life};
+  }catch(error){
+    if(error.message==='Claude reports are busy at the moment. Please try again shortly.')throw error;
+    throw incomplete();
   }
 }

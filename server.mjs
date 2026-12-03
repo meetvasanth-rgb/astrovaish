@@ -581,7 +581,7 @@ export function createServer() {
         await saveBirthProfile(currentUser.id,{name,gender:payload.gender||'',birth});
         let claude = null;
         if (interpretation === 'claude') {
-          const key = `rahu-claude-v3|${currentUser.id}|${cacheKey(birth)}|${language}|${cycle.selected.start}|${cycle.selected.end}`;
+          const key = `rahu-claude-v4|${currentUser.id}|${cacheKey(birth)}|${language}|${cycle.selected.start}|${cycle.selected.end}`;
           try {
             ({data:claude} = await cachedSavedForecast(key, () => writeClaudeRahuKetuReading(analysis,language)));
           } catch(error) {

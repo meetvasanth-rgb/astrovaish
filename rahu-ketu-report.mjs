@@ -176,21 +176,22 @@ const CHILDREN_GUIDANCE = {
   ]
 };
 
-function topicSignal(analysis, guidance, directHouse) {
+function topicSignal(analysis, guidance, directHouses) {
   const signals = [
     {node:0,axis:0,house:analysis.rahu.ascendantHouse}, {node:1,axis:0,house:analysis.ketu.ascendantHouse},
     {node:0,axis:1,house:analysis.rahu.moonHouse}, {node:1,axis:1,house:analysis.ketu.moonHouse}
   ];
   const supportsTopic = ({house}) => Object.hasOwn(guidance,house);
-  return signals.find(row => row.house === directHouse && supportsTopic(row)) || signals.find(supportsTopic);
+  return signals.find(row => directHouses.includes(row.house) && supportsTopic(row)) || signals.find(supportsTopic);
 }
 
 function topicReading(analysis, language) {
   const tamil = language === 'ta';
   const pick = pair => pair[tamil ? 1 : 0];
   const formatHouse = house => tamil ? `${house}-ஆம் பாவம்` : `house ${house}`;
-  return (guidance, lord, lordLabel, fallback, directHouse) => {
-    const signal = topicSignal(analysis,guidance,directHouse);
+  return (guidance, lord, lordLabel, fallback, primary) => {
+    const directHouses = Array.isArray(primary) ? primary : [primary];
+    const signal = topicSignal(analysis,guidance,directHouses);
     const message = signal ? pick(guidance[signal.house][signal.node]) : pick(fallback);
     const why = [];
     if (signal) {
@@ -200,7 +201,8 @@ function topicReading(analysis, language) {
     }
     if (lord) why.push(tamil ? `பிறப்பு ஜாதகத்தில் ${pick(lordLabel)} ${taPlanet(lord.planet)} ${formatHouse(lord.house)}.`
       : `In your birth chart, ${pick(lordLabel)} ${lord.planet} is in ${formatHouse(lord.house)}.`);
-    return { message, basis:why.join(' ') };
+    const signalStrength=!signal?'limited':directHouses.includes(signal.house)?'direct':'related';
+    return {message,basis:why.join(' '),signalStrength};
   };
 }
 
@@ -281,6 +283,44 @@ const CAREER_ROLE_LENSES = {
   ]
 };
 
+const DECISION_PRIORITIES = {
+  career:{
+    6:['Show that a recurring work problem stays fixed before asking for greater responsibility.',
+       'அடிக்கடி வரும் வேலைச் சிக்கலைச் சரிசெய்து, அது மீண்டும் வராமல் இருப்பதைக் காட்டுங்கள். அந்த முடிவைப் பெரிய பொறுப்புக்கான ஆதாரமாகப் பயன்படுத்தலாம்.'],
+    8:['Make the result of a difficult investigation or handover visible before asking for a bigger role.',
+       'ஒரு கடினமான சிக்கலை ஆராய்ந்ததன் முடிவையோ, குளறுபடியான பணி ஒப்படைப்பைச் சீர்செய்ததையோ தெளிவாகக் காட்டிய பிறகு பெரிய பொறுப்பைப் பற்றிப் பேசுங்கள்.']
+  },
+  finance:{
+    3:['Track the gap between an agreement and the money arriving. If employed, confirm when an unconfirmed payment reaches you. If self-employed, follow up in writing on overdue invoices.',
+       'ஒப்புக்கொண்ட பணம் எப்போது கைக்கு வருகிறது என்பதைக் கவனியுங்கள். நிறுவனத்தில் இருந்தால், உறுதியாகாத தொகை எப்போது வரவு வைக்கப்படும் என்று கேளுங்கள். தொழில் நடத்தினால், நிலுவைக் கட்டணத்தை எழுத்தில் நினைவூட்டுங்கள்.'],
+    6:['Start with the month you already have. If you earn a salary, identify the regular bill that absorbs the most take-home pay. If you run a business, see how staff time and recurring costs reduce what you keep.',
+       'இப்போதைய மாதக் கணக்கிலிருந்து தொடங்குங்கள். சம்பளம் வாங்கினால், கைக்கு வரும் தொகையில் எந்தச் செலவு அதிகமாகப் பிடிக்கிறது என்று பாருங்கள். தொழில் நடத்தினால், ஊழியர் நேரமும் தொடர் செலவுகளும் மிச்சத்தை எவ்வளவு குறைக்கின்றன என்று பாருங்கள்.']
+  },
+  property:{
+    1:['Identify which daily need a purchase solves. For a home or land, test the location against your routine. For a car, check whether your current transport already covers most of your trips.',
+       'வீடோ நிலமோ என்றால், அந்த இடம் உங்கள் அன்றாட வழக்கத்திற்குப் பொருந்துகிறதா என்று சோதியுங்கள். கார் என்றால், இப்போதைய போக்குவரத்தில் பூர்த்தியாகாத பயணத் தேவை என்ன என்பதை முதலில் பாருங்கள்.'],
+    6:['For a house or land, look at the upkeep or commute problem you want to solve. For a car, compare recurring repair bills and missed trips with what a replacement would improve.',
+       'வீடு அல்லது நிலம் என்றால், தொடரும் பராமரிப்புச் சிக்கலையோ சிரமமான பயணத்தையோ முதலில் பாருங்கள். கார் என்றால், அடிக்கடி வரும் பழுதுச் செலவும் தடைப்படும் பயணங்களும் வாகனத்தை மாற்றுவதால் குறையுமா என்று ஒப்பிடுங்கள்.']
+  },
+  spouse:{
+    3:['If you have a partner and work eats into time together, ask for one specific change to your shared schedule.',
+       'துணை இருந்தால், வேலை காரணமாகச் சேர்ந்து செலவிடும் நேரம் குறையும் போது, இருவரின் வார அட்டவணையிலும் செய்யக்கூடிய ஒரு குறிப்பிட்ட மாற்றத்தைப் பற்றிப் பேசுங்கள்.'],
+    8:['If you have a partner and a shared obligation is unclear, agree privately who will handle it and what you both want kept private.',
+       'துணை இருந்தால், ஒரு கூட்டுச் செலவோ பொறுப்போ தெளிவில்லாமல் இருக்கும் போது, யார் எதை ஏற்க வேண்டும், எதை இருவருக்குள் வைத்திருக்க வேண்டும் என்று தனியாக அமர்ந்து பேசுங்கள்.']
+  },
+  children:{
+    2:['If you have children, let them explain what they liked about a new activity before you comment on results or decide how much to spend on it.',
+       'குழந்தைகள் இருந்தால், ஒரு புதிய செயலில் அவர்களுக்கு என்ன பிடித்தது என்று முதலில் கேளுங்கள். அதன் பிறகு முயற்சியைப் பற்றிய கருத்தையோ அந்தச் செயலுக்கான செலவையோ பற்றிப் பேசுங்கள்.'],
+    6:['If you have children, remove one obstacle from a routine that already causes friction, such as starting homework, before adding another commitment.',
+       'குழந்தைகள் இருந்தால், வீட்டுப்பாடம் தொடங்குவது போன்ற அன்றாடச் சிக்கல் ஒன்றில் ஒரு தடையை முதலில் சரிசெய்யுங்கள். அதன் பிறகு புதிய வகுப்போ பொறுப்போ சேர்ப்பதைப் பற்றிச் சிந்திக்கலாம்.']
+  }
+};
+const SIGNAL_LABELS = {
+  direct:['Direct transit focus','பெயர்ச்சியில் நேரடியாகக் கவனம் பெறுவது'],
+  related:['Related transit theme','பெயர்ச்சியுடன் மறைமுகத் தொடர்பு'],
+  limited:['Limited transit indication','பெயர்ச்சியில் நேரடிக் குறிப்பு குறைவு']
+};
+
 export function decisionReadings(analysis, language='en', claude=null) {
   const locale = language === 'ta' ? 1 : 0;
   const reading = topicReading(analysis, language);
@@ -291,7 +331,7 @@ export function decisionReadings(analysis, language='en', claude=null) {
   const finance = reading(FINANCE_GUIDANCE,analysis.incomeLord,['your personal-resources lord','பணப் பாவத்தின் அதிபதி'],[
     'This transit gives a limited direct money signal. Start by comparing the money you receive with regular expenses and reserves.',
     'இந்தப் பெயர்ச்சியில் பணம் பற்றிய நேரடிக் குறிப்பு குறைவு. கைக்கு வரும் பணத்தையும் வழக்கமான செலவுகளையும் சேமிப்பையும் ஒப்பிட்டுத் தொடங்குங்கள்.'
-  ]);
+  ],[2,11]);
   const property = reading(PROPERTY_GUIDANCE,analysis.propertyLord,['your home and vehicle lord','வீடு, வாகனத்துக்கான பாவத்தின் அதிபதி'],[
     'The transit gives limited direct indications for a purchase. If you are considering one, start with what a property or vehicle would solve in everyday life.',
     'இந்தப் பெயர்ச்சியில் சொத்து அல்லது வாகனம் வாங்குவதற்கான நேரடிக் குறிப்பு குறைவு. வாங்க நினைத்தால், அது அன்றாட வாழ்வில் எந்தத் தேவையைத் தீர்க்கும் என்று முதலில் பாருங்கள்.'
@@ -345,13 +385,14 @@ export function decisionReadings(analysis, language='en', claude=null) {
   ];
   return sections.map(({key, title, reading: result, example,lord}) => {
     const natalLens = TOPIC_LENSES[key]?.[lord?.house]?.[locale];
-    const grounding = [result.basis,natalLens].filter(Boolean).join(' ');
-    const prose = claude ? claude[key] : [result.message,natalLens && ['spouse','children'].includes(key)?null:example?.[locale]];
+    const priority=DECISION_PRIORITIES[key]?.[lord?.house]?.[locale];
+    const decision=`${SIGNAL_LABELS[result.signalStrength][locale]} · ${priority??result.message}`;
+    const prose=claude?claude[key]:[decision,priority?result.message:example?.[locale]];
     return {
       title:title[locale],
-      answer:[...prose,result.basis,...(claude?[]:[natalLens])].filter(Boolean).join('\n\n'),
-      chartFocus:{key,facts:result.basis,transitDirection:result.message,natalLens},
-      ...(claude && {prose,basis:grounding}),
+      answer:[...prose,result.basis].filter(Boolean).join('\n\n'),
+      chartFocus:{key,facts:result.basis,signalStrength:result.signalStrength,direction:result.message,natalLens,priority},
+      ...(claude && {prose,basis:[decision,result.basis].filter(Boolean).join('\n\n')}),
       ...(key === 'career' && {paths:CAREER_PATHS.map(({title,text},pathIndex)=>(
         claude ? {title:title[locale],prose:claude[['employee','owner','starter'][pathIndex]]}
           : {title:title[locale],text:CAREER_ROLE_LENSES[analysis.businessLord?.house]?.[pathIndex]?.[locale]??text[locale]}
