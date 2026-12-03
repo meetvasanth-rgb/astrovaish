@@ -452,7 +452,19 @@ function taPage(doc,title,intro='',sectionBodyHeight=135){
 function taCard(doc,title,text,tone=C.pale,link=null){
   card(doc,title,text,tone,link,'ta');
 }
-function taFact(doc,label,value){if(doc.y+31>735)taContentPage(doc);const y=doc.y;doc.fillColor(C.muted).font('TamilBold').fontSize(8.5).text(label,54,y,{width:175});doc.fillColor(C.ink).font('Tamil').fontSize(9.5).text(clean(value),230,y,{width:310});doc.moveTo(52,y+21).lineTo(540,y+21).strokeColor(C.line).stroke();doc.y=y+31;}
+function taFact(doc,label,value){
+  const text=clean(value);
+  doc.font('TamilBold').fontSize(8.5);
+  const labelHeight=doc.heightOfString(label,{width:161});
+  doc.font('Tamil').fontSize(9.5);
+  const height=Math.max(labelHeight,doc.heightOfString(text,{width:310}))+12;
+  if(doc.y+height>735)taContentPage(doc);
+  const y=doc.y;
+  doc.fillColor(C.muted).font('TamilBold').fontSize(8.5).text(label,54,y,{width:161});
+  doc.fillColor(C.ink).font('Tamil').fontSize(9.5).text(text,230,y,{width:310});
+  doc.moveTo(52,y+height-6).lineTo(540,y+height-6).strokeColor(C.line).stroke();
+  doc.y=y+height;
+}
 
 async function buildTamilRahuKetuPdf({name,birth,analysis}){
   const doc=new PDFDocument({size:'A4',margin:46,bufferPages:true,autoFirstPage:false,info:{Title:`${name} - ராகு கேது பெயர்ச்சி அறிக்கை`,Author:'Astrovaish'}});
@@ -485,10 +497,9 @@ async function buildTamilRahuKetuPdf({name,birth,analysis}){
   taPage(doc,'பெயர்ச்சிக் கணக்கு','இந்தப் பகுதியில் ஜோதிடக் கணக்குகளின் விவரங்கள் உள்ளன.');
   taFact(doc,'தொடக்க நாள்',taDate(period?.start));taFact(doc,'முடிவு நாள்',taDate(period?.end));taFact(doc,'ராகு ராசி',taSign(analysis.rahu.sign));taFact(doc,'கேது ராசி',taSign(analysis.ketu.sign));taFact(doc,'சந்திரனிலிருந்து',`ராகு ${analysis.rahu.moonHouse}ஆம் பாவம் · கேது ${analysis.ketu.moonHouse}ஆம் பாவம்`);taFact(doc,'லக்னத்திலிருந்து',`ராகு ${analysis.rahu.ascendantHouse}ஆம் பாவம் · கேது ${analysis.ketu.ascendantHouse}ஆம் பாவம்`);
 
-  taPage(doc,'ஜென்ம ராகு - கேது','ஜென்ம நிலை நீண்டகால பழக்கம் மற்றும் வளர்ச்சி பாதையை காட்டுகிறது.');
-  taCard(doc,'ஜென்ம ராகு',`ராகு ${taSign(analysis.natalRahu.sign)} ராசியில், ${taStar(analysis.natalRahu.nakshatra)} நட்சத்திரத்தில் உள்ளது. சந்திரனிலிருந்து ${analysis.natalRahu.moonHouse}ஆம் பாவம்; லக்னத்திலிருந்து ${analysis.natalRahu.ascendantHouse}ஆம் பாவம்.`,C.pale);
-  taCard(doc,'ஜென்ம கேது',`கேது ${taSign(analysis.natalKetu.sign)} ராசியில், ${taStar(analysis.natalKetu.nakshatra)} நட்சத்திரத்தில் உள்ளது. சந்திரனிலிருந்து ${analysis.natalKetu.moonHouse}ஆம் பாவம்; லக்னத்திலிருந்து ${analysis.natalKetu.ascendantHouse}ஆம் பாவம்.`,C.rose);
-  taCard(doc,'நீண்டகால பாடம்','ராகு புதிய அனுபவத்தை பெரிதாக்கும் இடத்தையும் கேது இயல்பாக வந்தாலும் சில நேரங்களில் விலகலாக மாறும் இடத்தையும் காட்டுகிறது. இரண்டையும் நல்லது அல்லது கெட்டது என்று மட்டும் பார்க்க வேண்டாம்.');
+  taPage(doc,'ஜென்ம ராகு - கேது','',55);
+  taFact(doc,'ஜென்ம ராகு',`ராகு ${taSign(analysis.natalRahu.sign)} ராசியில், ${taStar(analysis.natalRahu.nakshatra)} நட்சத்திரத்தில் உள்ளது. சந்திரனிலிருந்து ${analysis.natalRahu.moonHouse}ஆம் பாவம்; லக்னத்திலிருந்து ${analysis.natalRahu.ascendantHouse}ஆம் பாவம்.`);
+  taFact(doc,'ஜென்ம கேது',`கேது ${taSign(analysis.natalKetu.sign)} ராசியில், ${taStar(analysis.natalKetu.nakshatra)} நட்சத்திரத்தில் உள்ளது. சந்திரனிலிருந்து ${analysis.natalKetu.moonHouse}ஆம் பாவம்; லக்னத்திலிருந்து ${analysis.natalKetu.ascendantHouse}ஆம் பாவம்.`);
 
   if(period?.stages?.length)taPage(doc,'நட்சத்திரக் கணக்கு','',35);
   for(const stage of period?.stages||[])taFact(doc,taDate(stage.start),`ராகு: ${taStar(stage.rahu.nakshatra)}. கேது: ${taStar(stage.ketu.nakshatra)}.`);
