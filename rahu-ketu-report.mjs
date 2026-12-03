@@ -393,12 +393,12 @@ function taFact(doc,label,value){
   doc.font('TamilBold').fontSize(8.5);
   const labelHeight=doc.heightOfString(label,{width:161});
   doc.font('Tamil').fontSize(9.5);
-  const height=Math.max(labelHeight,doc.heightOfString(text,{width:310}))+12;
+  const height=Math.max(labelHeight,doc.heightOfString(text,{width:310}))+9;
   if(doc.y+height>735)taContentPage(doc);
   const y=doc.y;
   doc.fillColor(C.muted).font('TamilBold').fontSize(8.5).text(label,54,y,{width:161});
   doc.fillColor(C.ink).font('Tamil').fontSize(9.5).text(text,230,y,{width:310});
-  doc.moveTo(52,y+height-6).lineTo(540,y+height-6).strokeColor(C.line).stroke();
+  doc.moveTo(52,y+height-4).lineTo(540,y+height-4).strokeColor(C.line).stroke();
   doc.y=y+height;
 }
 
