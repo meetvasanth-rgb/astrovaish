@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastHorizonYears, forecastTransitDates, loadAiHistory, loadAiProfile, needsCurrentTransits, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastHorizonYears, forecastTransitDates, loadAiHistory, loadAiProfile, needsCurrentTransits, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 
 test('AI questions are bounded and chart context keeps verified astrology fields', () => {
   assert.equal(cleanAiQuestion('  What should I focus on now?  '), 'What should I focus on now?');
@@ -35,6 +35,7 @@ test('written-out annual horizons request midpoint and endpoint checkpoints', ()
   const now = new Date('2026-12-02T10:00:00Z');
   const dates = forecastTransitDates('How is my horoscope for the next one year?', now);
   assert.deepEqual(dates.map(date => date.toISOString().slice(0,10)), ['2026-12-02','2027-06-02','2027-12-02']);
+  assert.deepEqual(forecastTransitDates('Over the next year, should I start a paid pilot?', now), dates);
   assert.deepEqual(forecastAntardashas([
     { planet:'Sun', start:'1-1-2025', end:'1-10-2025' },
     { planet:'Moon', start:'30-9-2025  7:00', end:'30-1-2027  7:00' },
@@ -134,20 +135,21 @@ test('second marriage and software questions use deterministic chart logic witho
     {name:'Mercury',sign:'Gemini',normDegree:11.54},{name:'Venus',sign:'Gemini',normDegree:13.33},{name:'Moon',sign:'Virgo',normDegree:12.71},
     {name:'Jupiter',sign:'Virgo',normDegree:7.15},{name:'Saturn',sign:'Virgo',normDegree:9.43},{name:'Rahu',sign:'Cancer',normDegree:10.4},{name:'Ketu',sign:'Capricorn',normDegree:10.4}
   ];
-  const dasha={major:{planet:'Jupiter',start:'2014',end:'2030'},minor:{planet:'Moon',start:'2025',end:'2027'},sub_minor:{planet:'Venus',start:'2026',end:'2027'}};
+  const dasha={major:{planet:'Jupiter',start:'31-5-2014',end:'31-5-2030'},minor:{planet:'Moon',start:'30-9-2025',end:'30-1-2027'},sub_minor:{planet:'Venus',start:'16-10-2026',end:'5-1-2027'}};
   const transit=[[{name:'Jupiter',sign:'Leo'},{name:'Saturn',sign:'Pisces'},{name:'Rahu',sign:'Aquarius'}]];
   const chart=chartContext(planets,dasha,transit,['2026-12-02T00:00:00.000Z']);
+  chart.forecast_antardashas = [{ planet:'Mars', start:'30-1-2027', end:'2-1-2028' }];
   let called=false;
   const marriage=await createRishiReply({question:'Is there a possibility for second marriage?',chart},{},async()=>{called=true;});
-  const business=await createRishiReply({question:'I want to develop software and expand in the next year. Is that fine?',chart},{},async()=>{called=true;});
+  const business=await createRishiReply({question:'I want to develop software and expand in the next year. Is that fine?',chart,asOf:new Date('2026-12-03T06:00:00Z')},{},async()=>{called=true;});
   assert.equal(called,false);
-  assert.match(marriage,/moderate astrological possibility/i);
-  assert.match(marriage,/Sun and Mars/);
+  assert.match(marriage,/no reliable basis to call a second marriage likely or date it/i);
+  assert.match(marriage,/partnership lord Venus.*3rd house/i);
   assert.doesNotMatch(marriage,/empty|unoccupied|Kaal Sarp/i);
-  assert.match(business,/moderate-to-strong support/i);
-  assert.match(business,/working product/);
-  assert.match(business,/2026-12-02/);
-  assert.match(business,/dated checkpoints/i);
+  assert.match(business,/start with a paid pilot/i);
+  assert.match(business,/Moon Antardasha ends on 30 January 2027 and Mars Antardasha begins/);
+  assert.match(business,/planning checkpoint to review paid demand/i);
+  assert.doesNotMatch(business,/2026-12-02|5 January|ideal|2nd house/i);
 });
 
 test('AI chat history is retained for the signed-in user', async () => {
@@ -196,20 +198,18 @@ test('the earlier Perumal recommendation is labeled as superseded', async () => 
   assert.match(current.content, /^Every Friday/);
 });
 
-test('two-year love-life answers group checked dates and avoid a technical chart dump', async () => {
+test('love-life timing uses confirmed Dasha boundaries without prescribing dates from Venus snapshots', async () => {
   const chart = chartContext(
     [{ name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }],
-    { major:{ planet:'Jupiter' }, sub_sub_sub_minor:{ planet:'Venus' } },
+    { major:{ planet:'Jupiter' }, minor:{ planet:'Moon', start:'30-9-2025', end:'30-1-2027' }, sub_sub_sub_minor:{ planet:'Venus' } },
     ['Libra', 'Sagittarius', 'Libra'].map(sign => [{ name:'Venus', sign }]),
     [2026, 2027, 2028].map(year => `${year}-12-02T15:00:00Z`)
   );
-  const reply = await createRishiReply({ question:'hows my love life for next 2 years', chart }, {},
+  const reply = await createRishiReply({ question:'hows my love life for next 2 years', chart, asOf:new Date('2026-12-03T06:00:00Z') }, {},
     () => assert.fail('Relationship replies should use the chart directly'));
   assert.match(reply, /connection.*regular conversations/);
-  assert.match(reply, /2 December 2026 and 2 December 2028.*both want/);
-  assert.match(reply, /2 December 2027.*common ground/);
-  assert.match(reply, /individual dates/);
-  assert.doesNotMatch(reply, /occupants|Prana Dasha|UTC|House [0-9]/i);
+  assert.match(reply, /Moon Antardasha ends on 30 January 2027.*planning checkpoint/);
+  assert.doesNotMatch(reply, /2 December|occupants|Prana Dasha|UTC|House [0-9]/i);
 });
 
 test('a personal marriage disclosure gets a direct reply without astrology or a model call', async () => {
@@ -236,6 +236,13 @@ test('marriage follow-ups use the new detail and ask only one useful question', 
   assert.match(followUp, /day-to-day things.*how you both feel/);
   assert.equal(followUp.match(/\?/g)?.length, 1);
   assert.doesNotMatch(followUp, /are you still talking|houses?|dasha|transit/i);
+  const wording = await createRishiReply({
+    question:'We still live together, but our conversations are only about bills and our child. What should I say first?', history
+  }, {}, noModel);
+  assert.match(wording, /^“I’d like us to talk about something other than the day-to-day things/);
+  assert.doesNotMatch(wording, /\b(?:he|she|wife|husband|chart|dasha)\b/i);
+  const hypothetical = personalRelationshipReply('Should we live together again? Will my marriage recover?', history);
+  assert.doesNotMatch(hypothetical, /You’re still living together/);
 });
 
 test('the natal chart profile is reused for the same user and birth details', async () => {

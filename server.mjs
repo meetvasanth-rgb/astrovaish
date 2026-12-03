@@ -358,7 +358,7 @@ export function createServer() {
           const [planets, dasha, transitResults, nodeCycle] = await Promise.all([
             savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
             nodeRequest
-              ? meanNodeCycle && specialist !== 'rishi-dev' ? providerCall('current_vdasha', birth).catch(() => null) : null
+              ? meanNodeCycle ? providerCall('current_vdasha', birth).catch(() => null) : null
               : providerCall('current_vdasha', birth),
             Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
             needsNodeCalculation ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
@@ -398,7 +398,7 @@ export function createServer() {
         if (specialist === 'compare') {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
-            sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language })),
+            sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language, asOf:now })),
             sharedChart.then(chart => createMeeraReply({ question, chart, language })),
             createAstroChatReply(astroInput)
           ]);
@@ -411,7 +411,7 @@ export function createServer() {
         const chart = await buildChart();
         const freshReading = chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
         const replyHistory = freshReading ? [] : history;
-        const replyInput = { question, chart, history:replyHistory, language };
+        const replyInput = { question, chart, history:replyHistory, language, asOf:now };
         const reply = specialist === 'rishi-dev' ? await createRishiReply(replyInput) : await createMeeraReply(replyInput);
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);

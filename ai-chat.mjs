@@ -183,12 +183,13 @@ export function needsCurrentTransits(question) {
 }
 
 const NUMBER_WORDS = ['a','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const FORECAST_WINDOW = new RegExp(`\\b(?:next|coming|for|over)\\s+(?:the\\s+)?(?:(\\d{1,2}|${NUMBER_WORDS.join('|')})[\\s-]+)?(months?|years?)\\b`, 'i');
 const MONTH_WORDS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
 const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி|गोचर|राशि\s*परिवर्तन/i;
 
 export function forecastHorizonMonths(question) {
   const text = String(question || '');
-  const match = text.match(/\b(?:next|coming|for|over)\s+(?:the\s+)?(?:(\d{1,2}|[a-z]+)[\s-]+)?(months?|years?)\b/i);
+  const match = text.match(FORECAST_WINDOW);
   if (match) {
     const count = !match[1] || match[1].toLowerCase() === 'a' ? 1 : Number(match[1]) || NUMBER_WORDS.indexOf(match[1].toLowerCase());
     if (count > 0) return Math.min(60, count * (match[2].toLowerCase().startsWith('year') ? 12 : 1));
@@ -490,23 +491,26 @@ function chartPlanet(chart, name) {
   return chart?.natal_planets?.find(planet => planet.planet.toLowerCase() === String(name).toLowerCase()) || null;
 }
 
-function periodText(period) {
-  return `${period.level}: ${period.planet}${period.start || period.end ? ` (${period.start || 'start unavailable'} to ${period.end || 'end unavailable'})` : ''}`;
+function antardashaCheckpoint(chart, asOf, purpose) {
+  const asOfDay = Date.parse(asOf.toISOString().slice(0,10));
+  const antardasha = chart?.current_vimshottari_dasha_levels?.find(period => period.level.startsWith('Antardasha'));
+  const schedule = chart?.forecast_antardashas ?? [];
+  const active = schedule.find(period => dashaDate(period.start) <= asOfDay && asOfDay < dashaDate(period.end)) ?? antardasha;
+  const end = dashaDate(active?.end);
+  if (!(dashaDate(active?.start) <= asOfDay && end > asOfDay)) return '';
+  const date = new Date(end).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
+  const next = schedule.find(period => dashaDate(period.start) === end && period.planet !== active.planet);
+  const transition = next ? ` and ${next.planet} Antardasha begins` : '';
+  return `${active.planet} Antardasha ends on ${date}${transition}. Use that as a planning checkpoint to ${purpose}.`;
 }
 
 function secondMarriageReply(chart) {
-  const seventh=chartHouse(chart,7),second=chartHouse(chart,2),ninth=chartHouse(chart,9);
-  if(!seventh||!second||!ninth)return 'The supplied chart is incomplete, so I cannot responsibly assess a second marriage yet. The Ascendant and house-lord calculation must be available first.';
-  const periods=chart.current_vimshottari_dasha_levels||[];
-  const activeRelationship=periods.filter(period=>[seventh.lord,'Venus','Jupiter'].includes(period.planet));
-  const aspects=chart.derived_vedic_chart?.classical_planetary_aspects||[];
-  const laterUnionAspects=aspects.filter(aspect=>[2,7,9].includes(aspect.aspect_house)&&['Venus','Jupiter'].includes(aspect.planet));
-  const indication=activeRelationship.some(period=>period.planet===seventh.lord)&&laterUnionAspects.length?'moderate':'low to moderate';
-  const seventhLord=chartPlanet(chart,seventh.lord);
-  const ninthLord=chartPlanet(chart,ninth.lord);
-  const familyBodies=second.occupants.length?second.occupants.join(' and '):'no direct natal planet';
-  const timing=activeRelationship.length?`The currently relevant relationship-linked period is ${activeRelationship.map(periodText).join('; ')}.`:'No relationship-linked planet appears in the supplied current Dasha levels.';
-  return `There is a ${indication} astrological possibility of a second marriage, but the chart supplied here does not justify calling it certain. The 7th house is ${seventh.sign}; its lord ${seventh.lord} is placed in House ${seventhLord?.house || 'unavailable'} in ${seventhLord?.sign || 'an unavailable sign'}. For a later union, the 2nd house of family continuity contains ${familyBodies}, while the 9th house is ${ninth.sign} and its lord ${ninth.lord} is placed in House ${ninthLord?.house || 'unavailable'}. ${laterUnionAspects.length?`The verified aspect list includes ${laterUnionAspects.map(aspect=>`${aspect.planet} aspecting House ${aspect.aspect_house}`).join(' and ')}, which is why the possibility is not dismissed.`:'The verified aspect list does not add a strong Venus or Jupiter connection to Houses 2, 7 or 9.'} ${timing} The practical conclusion is that relationship opportunities can be taken seriously, but an exact remarriage window needs the future Dasha sequence and a verified Navamsa calculation; a single transit snapshot is not enough.`;
+  const lord = chartPlanet(chart, chartHouse(chart,7)?.lord);
+  const theme = LOVE_THEMES[lord?.house];
+  const placement = lord?.house && theme
+    ? `Your partnership lord ${lord.planet} is in your ${lord.house === 3 ? '3rd' : `${lord.house}th`} house. In Vedic astrology, this is a reason to pay attention to whether you and a partner can ${theme}.` : '';
+  return ['The chart can speak to partnership patterns, but it gives me no reliable basis to call a second marriage likely or date it.',
+    placement, 'If you are weighing a future commitment, start by clarifying what you would need from that relationship and what circumstances would have to change.'].filter(Boolean).join('\n\n');
 }
 
 const BUSINESS_THEMES={1:'personal direction',2:'revenue and reserves',3:'product skills, sales and communication',4:'home base and infrastructure',5:'strategy and product creation',6:'operations, service and competition',7:'clients and partnerships',8:'shared money and risk',9:'mentors, learning and expansion',10:'execution and reputation',11:'gains and networks',12:'expenses and behind-the-scenes work'};
@@ -528,11 +532,18 @@ export function personalRelationshipReply(question, history = []) {
   const outsideRelationship = /\b(?:(?:having|i have) (?:(?:a|an|some|a few|few|several) )?affairs?|i(?:['’]m| am| have been) (?:cheating|seeing someone else))\b/i.test(question);
   const lastQuestion = history.findLast(item => item?.role === 'user')?.content ?? '';
   const marriageContext = MARRIAGE_OUTLOOK.test(lastQuestion) ||
-    /\b(?:marriage|married|wife|husband|spouse)\b/i.test(lastQuestion);
-  const aboutMarriage = marriageContext || /\b(?:my|our) (?:marriage|wife|husband|spouse)\b/i.test(question);
-  const stillTalk = /\b(?:still|do)\s+(?:talk|communicate)\b|\b(?:talk|talking|communicate|communicating)\s+(?:with|to)\s+each other\b/i.test(question)
+    /\b(?:marriage|married|wife|husband|spouse|partner)\b/i.test(lastQuestion);
+  const aboutMarriage = marriageContext || /\b(?:my|our) (?:marriage|wife|husband|spouse|partner)\b/i.test(question);
+  const asksWhatToSay = /\b(?:what (?:should|could|can|do) i say|how (?:should|could|can|do) i (?:say|bring (?:it|this) up|start (?:the|a) conversation)|(?:give|suggest) me (?:one|a) sentence)\b/i.test(question);
+  if (aboutMarriage && asksWhatToSay) {
+    const logistics = /\b(?:we (?:only|mostly) talk|our conversations are (?:only|mostly)) about (?:bills|chores|logistics|schedules)\b/i.test(question);
+    return logistics
+      ? '“I’d like us to talk about something other than the day-to-day things for a bit. Could we set aside twenty minutes this weekend to catch up?”\n\nChoose a calm moment. Give your partner room to answer before trying to resolve anything.'
+      : '“Could we find a quiet time this week to talk about how things have been between us? I’d like to share how I feel and hear how you see it.”\n\nPick one specific concern to raise and give your partner time to respond.';
+  }
+  const stillTalk = /(?:^|[.!?]\s*|\band\s+)(?:we\s+)?still\s+(?:talk|communicate)\b|(?:^|[.!?]\s*)we\s+(?:talk|communicate)\s+to\s+each other\b/i.test(question)
     && !/\b(?:don['’]t|do not|never|not|no longer)\s+(?:still\s+)?(?:talk|communicat)/i.test(question);
-  const liveTogether = /\b(?:live|living|stay(?:ing)?)\s+(?:together|in the same (?:home|house))\b/i.test(question)
+  const liveTogether = /(?:^|[.!?]\s*)we(?:['’]re| are)?\s+(?:still\s+)?(?:live|living|stay(?:ing)?)\s+(?:together|in the same (?:home|house))\b/i.test(question)
     && !/\b(?:don['’]t|do not|not|no longer)\s+(?:live|living|stay|staying)\b/i.test(question);
   if (aboutMarriage && (stillTalk || liveTogether)) {
     const fact = stillTalk && liveTogether ? 'You’re still living together and talking' :
@@ -555,7 +566,7 @@ export function personalRelationshipReply(question, history = []) {
   return `${opening} ${agreements}\n\nWhat feels more urgent to figure out: what would need to change, or whether you want to stay?`;
 }
 
-function relationshipReply(chart) {
+function relationshipReply(chart, asOf) {
   const partnership = chartHouse(chart, 7);
   const lord = chartPlanet(chart, partnership?.lord);
   if (!partnership || !lord?.house) return 'I need a complete birth chart to give you a personal relationship reading. For now, try telling the other person what you want and asking what they want in return.';
@@ -564,44 +575,21 @@ function relationshipReply(chart) {
     ? `In your birth chart, ${lord.planet} governs partnerships. The way it’s placed suggests a connection has more room to grow when you ${theme}.`
     : `Over this period, pay attention to whether you can make plans together and keep them. Your partnership planet is ${lord.planet}. Its placement offers a point for reflection about what you need from a relationship.`;
 
-  const checkpoints = (chart.transit_snapshots ?? []).flatMap(snapshot => {
-    const date = new Date(snapshot.as_of ?? '');
-    const venus = snapshot.planets?.find(planet => planet.planet === 'Venus');
-    const focus = LOVE_THEMES[venus?.house];
-    if (!focus || Number.isNaN(date.getTime())) return [];
-    const label = date.toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Kolkata' });
-    return [{ label, focus }];
-  }).slice(0, 3);
-  const grouped = new Map();
-  for (const { label, focus } of checkpoints) grouped.set(focus, [...(grouped.get(focus) ?? []), label]);
-  const timing = [...grouped].map(([focus, dates]) => `On ${dates.join(' and ')}, the Venus reading suggests you ${focus}.`);
-  if (timing.length) timing.push('These are individual dates. The periods between them would need a fuller timing calculation.');
-  return [lead, ...timing, 'If you’re single, look for someone who follows through after the first few conversations. If you’re with someone, choose one shared plan and agree on what each of you will do.'].join('\n\n');
+  const timing = antardashaCheckpoint(chart, asOf, 'review what has changed in your conversations and what still needs attention');
+  return [lead, timing, 'Start with one concrete conversation about what you need, and leave space to hear what the other person wants.'].filter(Boolean).join('\n\n');
 }
 
-function businessCheckpoints(chart) {
-  const snapshots=chart?.transit_snapshots||[];
-  if(!snapshots.length)return 'No verified transit checkpoints were supplied, so I will not invent month-by-month timing.';
-  return snapshots.map(snapshot=>{
-    const bodies=['Jupiter','Saturn','Rahu'].map(name=>snapshot.planets.find(planet=>planet.planet===name)).filter(Boolean);
-    return `${String(snapshot.as_of||'').slice(0,10)}: ${bodies.map(body=>`${body.planet} in natal House ${body.house}, emphasizing ${BUSINESS_THEMES[body.house]||'that life area'}`).join('; ')}`;
-  }).join('. ')+'. These are dated checkpoints, not claims that a planet remains there for the whole intervening year.';
-}
-
-function businessReply(question, chart) {
-  const second=chartHouse(chart,2),third=chartHouse(chart,3),sixth=chartHouse(chart,6),tenth=chartHouse(chart,10),eleventh=chartHouse(chart,11);
-  if(!second||!third||!sixth||!tenth||!eleventh)return 'The supplied chart is incomplete, so I cannot responsibly assess business timing yet.';
-  const mercury=chartPlanet(chart,'Mercury');
-  const tenthLord=chartPlanet(chart,tenth.lord),eleventhLord=chartPlanet(chart,eleventh.lord);
-  const periods=chart.current_vimshottari_dasha_levels||[];
-  const activeBusiness=periods.filter(period=>[tenth.lord,eleventh.lord,'Mercury','Jupiter','Venus'].includes(period.planet));
-  const software=/\b(?:softwares?|apps?|saas|technology|tech|coding|platform)\b/i.test(question);
-  const softwareSupport=software&&mercury&&[3,6,10,11].includes(mercury.house);
-  const headline=softwareSupport?'Your chart gives moderate-to-strong support for building a software or service business, but rapid expansion should be earned in stages.':'Your chart gives moderate support for business development, with execution and cash discipline more important than rapid expansion.';
-  const skillEvidence=mercury?`Mercury is in House ${mercury.house} in ${mercury.sign}, connecting your working style with ${BUSINESS_THEMES[mercury.house]}.`:'';
-  const careerEvidence=`The 10th-house lord ${tenth.lord} is in House ${tenthLord?.house || 'unavailable'}, and the 11th-house lord ${eleventh.lord} is in House ${eleventhLord?.house || 'unavailable'}; this links career and gains with ${BUSINESS_THEMES[tenthLord?.house]||'the supplied placements'}.`;
-  const dashaEvidence=activeBusiness.length?`The relevant active timing layers are ${activeBusiness.map(periodText).join('; ')}.`:'No business-linked planet is present in the supplied current Dasha levels.';
-  return `${headline} ${skillEvidence} ${careerEvidence} The 2nd house of resources contains ${second.occupants.length?second.occupants.join(' and '):'no direct natal planet'}, so pricing, reserves and speech should be handled deliberately rather than emotionally. ${dashaEvidence} ${businessCheckpoints(chart)} For the next year, use three gates: first build a working product, then prove repeat customer demand, and only then expand hiring and fixed costs. The chart supports disciplined product-building more clearly than a large one-step expansion, so scale from measured usage, retention and cash flow—not from prediction alone.`;
+function businessReply(question, chart, asOf) {
+  const career = chartHouse(chart,10);
+  const careerLord = chartPlanet(chart, career?.lord);
+  const evidence = careerLord?.house
+    ? `In Vedic terms, your career lord ${careerLord.planet} is in house ${careerLord.house}, linking work with ${BUSINESS_THEMES[careerLord.house]}.` : '';
+  const asksAboutPilot = /\b(?:start|launch|pilot|test|hire|expand|consulting|wait)\b/i.test(question);
+  const lead = asksAboutPilot
+    ? 'If you can keep the scope and cost small, start with a paid pilot. Wait on hiring or a full launch until you see repeat demand.'
+    : 'For business growth, focus on work customers are willing to pay for repeatedly. Keep expansion tied to that evidence.';
+  const timing = antardashaCheckpoint(chart, asOf, 'review paid demand, renewals and delivery costs');
+  return [lead, evidence, timing, 'Set a review before you start. If nobody will pay the proposed price or delivery costs exceed the agreed fee, revise the offer before taking on fixed costs.'].filter(Boolean).join('\n\n');
 }
 
 async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, maxTokens=900 } = {}) {
@@ -627,8 +615,9 @@ export async function createMeeraReply({ question, chart, history = [], language
   if (!key) throw new Error('Meera is not configured yet.');
   const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Aim for 110–170 words in short plain-text paragraphs.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
-For a personal follow-up, start from the specific detail the user just clarified. Give one practical takeaway in one or two short paragraphs. Ask at most one question, only if its answer would change your guidance. Never ask for something the user has just answered. If they ask whether a marriage will last, explain what their specific situation tells you and what still depends on both partners’ choices.
+For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
+Use an Antardasha boundary as a review point, without casting it as an ideal, guaranteed or required date to launch a business or make a relationship decision. Give concrete decision criteria when asked. For relationship forecasts, do not turn individual Venus snapshots into dates for a conversation, commitment or new relationship.
 Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
 The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
 For a dated Rahu–Ketu question, follow the dedicated cycle section and open with what changes in everyday life. Distinguish transit placements from birth placements. For timing, explain what to watch for soon after the shift and use up to two supplied Dasha dates to describe later phases. If there is no usable Dasha schedule, suggest what to watch for over the first few weeks and how to respond as the cycle progresses. Skip generic disclaimers, missing-data commentary, and promises of specific events.
@@ -657,15 +646,19 @@ ${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, langu
   return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
 }
 
-export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
+export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date() }, env = process.env, fetchImpl = fetch) {
   const inLanguage = reply => ensureChatLanguage(reply, language, env, fetchImpl);
   const personalReply = personalRelationshipReply(question, history);
   if (personalReply && !chart?.rahu_ketu_cycle) return inLanguage(personalReply);
   if (chart?.rahu_ketu_cycle) {
     const { start, rahu, ketu, meanNodeCycle } = chart.rahu_ketu_cycle;
+    const periodStart = new Date(meanNodeCycle?.start ?? start);
+    const reviewFrom = periodStart > asOf ? periodStart : asOf;
+    const timing = antardashaCheckpoint(chart, reviewFrom, 'see which work and personal routines have actually changed');
     if (meanNodeCycle && language === 'ta') {
+      const timingTamil = timing ? `\n\n${await inLanguage(timing)}` : '';
       return withMeanNodeDates(
-        `லக்னத்திலிருந்து ராகு ${rahu.ascendantHouse ?? '—'} ஆம் வீட்டிலும், கேது ${ketu.ascendantHouse ?? '—'} ஆம் வீட்டிலும் உள்ளனர். பிறப்பு ராசியிலிருந்து அவை முறையே ${rahu.moonHouse ?? '—'} மற்றும் ${ketu.moonHouse ?? '—'} ஆம் வீடுகள். புதிய முடிவுகளைச் சிறிய அளவில் சோதித்து, அதன் விளைவுகளைப் பார்த்துப் பிறகு அடுத்த கட்டத்திற்குச் செல்லுங்கள்.`,
+        `லக்னத்திலிருந்து ராகு ${rahu.ascendantHouse ?? '—'} ஆம் வீட்டிலும், கேது ${ketu.ascendantHouse ?? '—'} ஆம் வீட்டிலும் உள்ளனர். பிறப்பு ராசியிலிருந்து அவை முறையே ${rahu.moonHouse ?? '—'} மற்றும் ${ketu.moonHouse ?? '—'} ஆம் வீடுகள். புதிய முடிவுகளைச் சிறிய அளவில் சோதித்து, அதன் விளைவுகளைப் பார்த்துப் பிறகு அடுத்த கட்டத்திற்குச் செல்லுங்கள்.${timingTamil}`,
         meanNodeCycle, language
       );
     }
@@ -675,7 +668,7 @@ export async function createRishiReply({ question, chart, history = [], language
     if (meanNodeCycle) {
       const ascendant = rahu.ascendantHouse && ketu.ascendantHouse
         ? `From your ascendant, Rahu is in house ${rahu.ascendantHouse} and Ketu is in house ${ketu.ascendantHouse}. Pay attention to ${NODE_THEMES[rahu.ascendantHouse]} and make time for ${NODE_THEMES[ketu.ascendantHouse]}.\n\n` : '';
-      return withMeanNodeDates(await inLanguage(`${ascendant}${explanation}`), meanNodeCycle, language);
+      return withMeanNodeDates(await inLanguage([`${ascendant}${explanation}`, timing].filter(Boolean).join('\n\n')), meanNodeCycle, language);
     }
     const date = new Date(start).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
     return inLanguage(`Around ${date}, our sidereal calculation places Rahu in ${rahu.sign} and Ketu in ${ketu.sign}. That date is an estimate.\n\n${explanation}`);
@@ -690,8 +683,8 @@ export async function createRishiReply({ question, chart, history = [], language
   }
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
   if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return inLanguage(secondMarriageReply(chart));
-  if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion)\b/i.test(question)) return inLanguage(businessReply(question,chart));
-  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|(?:my|our) relationships?)\b/i.test(question)) return inLanguage(relationshipReply(chart));
+  if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion|consulting)\b/i.test(question)) return inLanguage(businessReply(question,chart,asOf));
+  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|(?:my|our) relationships?)\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);
   const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person. ${chatLanguageInstruction(language)}
@@ -707,6 +700,8 @@ ACCURACY RULES:
 - transit_snapshots are separate from natal planets and are labelled by date. Compare them to the natal houses to explain changing phases. If absent, limit timing claims to supplied Dasha dates.
 - A transit snapshot proves a position only on its labelled date. Never claim that a planet enters, moves through, shifts, or remains in a sign for a span of months from isolated snapshots. Describe each snapshot by its exact date.
 - For a long-range reading, use the verified Antardasha schedule for intervals and the transit checkpoints only for individual dates.
+- Never turn a chart date into an ideal date to act. Explain where the verified timing gives a review point and what observable facts would inform the decision.
+- Use only relationship details the user actually stated. Do not infer a partner's gender, feelings, behaviour, living situation or future decisions from a horoscope.
 - Answer the actual question in the first two sentences. Use a clear judgement such as low, moderate, or strong astrological indication when the user asks about a possibility. Never hide the conclusion behind disclaimers.
 - For marriage questions, examine the 7th house, 7th lord, Venus, Jupiter, relationship-relevant aspects, Dasha support, and supplied transits. For a second-marriage question, also consider the 2nd house of family continuity and the 9th house used by some Vedic traditions for a later union. A second marriage is not confirmed or denied by an empty or occupied 7th house alone.
 - For business and wealth, examine the 2nd, 6th, 10th, and 11th houses and their lords, relevant planets, Dasha support, and supplied transits. For a multi-year question, divide the answer into meaningful time phases from the dated snapshots.
@@ -732,6 +727,7 @@ NON-NEGOTIABLE CHECKS:
 - A planet occupies only the natal house stated in the fact sheet. Do not move it to another house.
 - Call a planet active in Dasha only if it is listed in the Dasha section.
 - A dated transit snapshot proves only that date. Do not claim a planet enters, stays, moves through, or shifts across a longer period.
+- Remove claims that a date is ideal or required for a decision, and remove assumptions about someone's gender, feelings, circumstances or future decisions.
 - Do not invent a Dosha, divisional-chart result, aspect, conjunction, date, event, or guarantee.
 - Remove temple, deity and worship-day recommendations from general answers.
 - Do not repeat disclaimers. Put at most one short limitation sentence at the end.
