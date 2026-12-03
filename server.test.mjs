@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
+import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 import { forecastTransitInput, forecastWindow } from './chart-forecast.mjs';
 
@@ -659,6 +660,37 @@ test('Rahu–Ketu covers different work situations without turning every answer 
   const partial=decisionReadings({...analysis,rahu:{},ketu:{},spouseLord:null,childrenLord:null});
   assert.match(partial[2].answer,/limited direct partnership evidence/);
   assert.match(partial[3].answer,/limited direct evidence about children/);
+});
+
+test('Claude writes the same report sections from placements without receiving birth details', async () => {
+  const analysis=analyseRahuKetu({
+    natalPlanets:[{name:'Ascendant',sign:'Aries'},{name:'Moon',sign:'Virgo'},{name:'Saturn',sign:'Virgo'}],
+    transitPlanets:[{name:'Rahu',sign:'Capricorn'},{name:'Ketu',sign:'Cancer'}],
+    cycle:{selected:{start:'2026-12-05',end:'2028-06-24',stages:[]}}
+  });
+  const prose=Object.fromEntries(['career','employee','owner','starter','finance','spouse','children'].map(key=>
+    [key,`A distinct ${key} interpretation for the full transit should give a clear and useful example.`]));
+  const result=await writeClaudeRahuKetuReading(analysis,'en',{CLAUDE_API_KEY:'test-key'},async (url,request) => {
+    assert.equal(url,'https://api.anthropic.com/v1/messages');
+    const body=JSON.parse(request.body);
+    const input=JSON.parse(body.messages[0].content);
+    assert.equal(input.placements.transitRahu.ascendantHouse,10);
+    assert.equal(input.placements.careerLord.planet,'Saturn');
+    assert.deepEqual(Object.keys(input.sections),Object.keys(prose));
+    assert.doesNotMatch(body.messages[0].content,/2026|2028|birthDate|email|latitude|placeOfBirth/);
+    return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(prose)}]});
+  });
+  assert.deepEqual(result,prose);
+  const [career,finance]=decisionReadings(analysis,'en',result);
+  assert.match(career.answer,/distinct career interpretation[\s\S]*Transit Rahu is in house 10/);
+  assert.deepEqual(career.paths.map(path=>path.text),[prose.employee,prose.owner,prose.starter]);
+  assert.match(finance.answer,/distinct finance interpretation/);
+  const pdf=await buildRahuKetuPdf({name:'Test Reader',birth:{...birth,place:'Chennai'},analysis,claude:result});
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.ok((pdf.toString('latin1').match(/\/Type \/Page\b/g)??[]).length >= 3);
+  const invalid={...prose,finance:'On 5 December 2026, write one prediction for this particular date as a specific fact.'};
+  await assert.rejects(writeClaudeRahuKetuReading(analysis,'en',{CLAUDE_API_KEY:'test-key'},async ()=>
+    Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(invalid)}]})),/could not prepare/);
 });
 
 test('horoscope calls use the existing access token and requested endpoint', async () => {

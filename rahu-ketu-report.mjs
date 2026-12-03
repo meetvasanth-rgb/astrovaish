@@ -74,6 +74,10 @@ export function analyseRahuKetu({ natalPlanets, transitPlanets, cycle=null, dash
   rahu.house=rahu.moonHouse; ketu.house=ketu.moonHouse;
   return {
     asOf,source,ascendantSign,moonSign,birthNakshatra:moon?.nakshatra,birthPada:moon?.pada,
+    birthPlanets: ['Ascendant','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'].flatMap(name => {
+      const sign = findPlanet(natalPlanets,name)?.sign;
+      return SIGNS.includes(sign) ? [{name,sign}] : [];
+    }),
     natalRahu:nodePlacement(findPlanet(natalPlanets,'Rahu'),ascendantSign,moonSign),
     natalKetu:nodePlacement(findPlanet(natalPlanets,'Ketu'),ascendantSign,moonSign),
     rahu,ketu,cycle,dasha:activeDasha(dasha,cycle?.selected?.start||new Date().toISOString()),
@@ -214,7 +218,7 @@ const CAREER_PATHS = [
   }
 ];
 
-export function decisionReadings(analysis, language='en') {
+export function decisionReadings(analysis, language='en', claude=null) {
   const locale = language === 'ta' ? 1 : 0;
   const reading = topicReading(analysis, language);
   const career = reading(CAREER_GUIDANCE,analysis.businessLord,['your career lord','தொழில் பாவத்தின் அதிபதி'],[
@@ -264,11 +268,17 @@ export function decisionReadings(analysis, language='en') {
       ]
     }
   ];
-  return sections.map(({ title, reading: result, example }, index) => ({
-    title:title[locale],
-    answer:[result.message,example?.[locale],result.basis].filter(Boolean).join('\n\n'),
-    ...(index === 0 && { paths:CAREER_PATHS.map(({title,text})=>({title:title[locale],text:text[locale]})) })
-  }));
+  return sections.map(({ title, reading: result, example }, index) => {
+    const key = ['career','finance','spouse','children'][index];
+    const prose = claude ? [claude[key]] : [result.message,example?.[locale]];
+    return {
+      title:title[locale],
+      answer:[...prose,result.basis].filter(Boolean).join('\n\n'),
+      ...(index === 0 && {paths:CAREER_PATHS.map(({title,text}, pathIndex)=>({
+        title:title[locale],text:claude ? claude[['employee','owner','starter'][pathIndex]] : text[locale]
+      }))})
+    };
+  });
 }
 
 function englishContentPage(doc){
@@ -321,10 +331,10 @@ function factRow(doc,label,value){
   doc.fillColor(C.ink).font('Helvetica').fontSize(10).text(clean(value),230,y,{width:310});
   doc.moveTo(52,y+height-8).lineTo(540,y+height-8).strokeColor(C.line).stroke();doc.y=y+height;
 }
-function writeDecisionReadings(doc,analysis,language='en'){
+function writeDecisionReadings(doc,analysis,language='en',claude=null){
   const tamil=language==='ta';
   const writePage=tamil?taPage:page;
-  const sections=decisionReadings(analysis,language);
+  const sections=decisionReadings(analysis,language,claude);
   const first=sections[0];
   const firstCard=measureCard(doc,`1. ${first.title}`,first.answer,language);
   writePage(doc,tamil?'உங்கள் கேள்விகளுக்கு நேரடி பதில்கள்':'Your questions, answered',
@@ -335,14 +345,21 @@ function writeDecisionReadings(doc,analysis,language='en'){
     for(const path of paths)card(doc,path.title,path.text,C.white,null,language);
   }
 }
-function chart(doc,placements,subtitle,x,y){
+function chart(doc,placements,subtitle,x,y,language='en'){
+  const tamil=language==='ta';
+  const bold=tamil?'TamilBold':'Helvetica-Bold';
   const size=CHART_SIZE/4;
   const cells=[['Pisces',0,0],['Aries',1,0],['Taurus',2,0],['Gemini',3,0],['Aquarius',0,1],['Cancer',3,1],['Capricorn',0,2],['Leo',3,2],['Sagittarius',0,3],['Scorpio',1,3],['Libra',2,3],['Virgo',3,3]];
   const occupants=new Map();
   for(const item of placements){if(!item.sign)continue;const list=occupants.get(item.sign)||[];list.push(item.label);occupants.set(item.sign,list);}
-  for(const [sign,col,row] of cells){const cx=x+col*size,cy=y+row*size;doc.rect(cx,cy,size,size).fillAndStroke(C.white,C.gold);doc.fillColor(C.muted).font('Helvetica-Bold').fontSize(7).text(sign.toUpperCase(),cx+4,cy+6,{width:size-8});doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(8).text((occupants.get(sign)||[]).join('\n'),cx+4,cy+21,{width:size-8,align:'center',lineGap:2});}
+  for(const [sign,col,row] of cells){
+    const cx=x+col*size,cy=y+row*size;
+    doc.rect(cx,cy,size,size).fillAndStroke(C.white,C.gold);
+    doc.fillColor(C.muted).font(bold).fontSize(7).text(tamil?taSign(sign):sign.toUpperCase(),cx+4,cy+6,{width:size-8});
+    doc.fillColor(C.teal).font(bold).fontSize(8).text((occupants.get(sign)||[]).join(' · '),cx+4,cy+21,{width:size-8,align:'center',lineGap:2});
+  }
   doc.rect(x+size,y+size,size*2,size*2).fillAndStroke(C.pale,C.gold);
-  doc.fillColor(C.ink).font('Times-Bold').fontSize(15).text(subtitle,x+size+5,y+size+48,{width:size*2-10,align:'center'});
+  doc.fillColor(C.ink).font(tamil?'TamilBold':'Times-Bold').fontSize(tamil?11:15).text(subtitle,x+size+5,y+size+48,{width:size*2-10,align:'center'});
 }
 function placementLine(label,p){return `${label} is in ${clean(p.sign)} at ${degreeText(p.degree)}, ${clean(p.nakshatra)} Nakshatra${p.pada?`, Pada ${p.pada}`:''}. It occupies House ${clean(p.moonHouse)} from the Moon and House ${clean(p.ascendantHouse)} from the Ascendant.`;}
 
@@ -402,20 +419,96 @@ function taFact(doc,label,value){
   doc.y=y+height;
 }
 
-async function buildTamilRahuKetuPdf({name,birth,analysis}){
+function writeChartOpening(doc, name, birth, analysis, language){
+  const tamil=language==='ta';
+  const heading=tamil?taPage:page;
+  const nextPage=tamil?taContentPage:englishContentPage;
+  const fact=tamil?taFact:factRow;
+  const date=tamil?taDate:reportDate;
+  const sign=tamil?taSign:clean;
+  const star=tamil?taStar:clean;
+  const planet=tamil?taPlanet:clean;
+  const word=(en,ta)=>tamil?ta:en;
+  const labels={
+    Ascendant:word('Asc','லக்'), Sun:word('Su','சூரி'), Moon:word('Mo','சந்'),
+    Mars:word('Ma','செவ்'), Mercury:word('Me','புத'), Jupiter:word('Ju','குரு'),
+    Venus:word('Ve','சுக்'), Saturn:word('Sa','சனி'), Rahu:word('Ra','ராகு'), Ketu:word('Ke','கேது')
+  };
+  const markers=rows=>rows.map(({name,sign})=>({sign,label:labels[name]}));
+  const birthPlanets=analysis.birthPlanets;
+  const period=analysis.cycle?.selected;
+  const birthStar=star(analysis.birthNakshatra);
+  const birthTime=`${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`;
+
+  heading(doc,word('Birth details and natal chart','பிறந்த விவரங்களும் ஜென்ம ஜாதகமும்'),
+    word('Rahu–Ketu report · Claude interpretation','ராகு கேது பெயர்ச்சி அறிக்கை · கிளாட் விளக்கம்'));
+  fact(doc,word('Name','பெயர்'),name);
+  fact(doc,word('Birth date and time','பிறந்த தேதி மற்றும் நேரம்'),`${birth.day}/${birth.month}/${birth.year} · ${birthTime}`);
+  fact(doc,word('Birth place','பிறந்த இடம்'),birth.place);
+  fact(doc,word('Ascendant','லக்னம்'),sign(analysis.ascendantSign));
+  fact(doc,word('Moon sign','சந்திர ராசி'),sign(analysis.moonSign));
+  fact(doc,word('Birth star','ஜென்ம நட்சத்திரம்'),analysis.birthPada?`${birthStar} · ${word('Pada','பாதம்')} ${analysis.birthPada}`:birthStar);
+  fact(doc,word('Ayanamsa','அயனாம்சம்'),word('Lahiri / Chitra Paksha','லஹிரி / சித்ர பக்ஷம்'));
+  const birthY=doc.y+12;
+  chart(doc,markers(birthPlanets),word('Natal chart','ஜென்ம ஜாதகம்'),46,birthY,language);
+  doc.fillColor(C.teal).font(tamil?'TamilBold':'Helvetica-Bold').fontSize(11)
+    .text(word('Birth placements','பிறப்பின் கிரக நிலைகள்'),309,birthY+2,{width:235});
+  const chartList=birthPlanets.map(({name,sign:placement})=>`${labels[name]} · ${name==='Ascendant'?word('Ascendant','லக்னம்'):planet(name)} – ${sign(placement)}`);
+  doc.fillColor(C.ink).font(tamil?'Tamil':'Helvetica').fontSize(9)
+    .text(chartList.join('\n'),309,doc.y+8,{width:235,lineGap:5});
+  doc.image(GANESHA,462,doc.y+12,{fit:[72,72],align:'center'});
+
+  nextPage(doc);
+  heading(doc,word('Rahu–Ketu transit and Dasha','ராகு கேது பெயர்ச்சியும் தசைகளும்'),
+    period?word(`${date(period.start)} to ${date(period.end)}`,`${date(period.start)} முதல் ${date(period.end)} வரை`):analysis.asOf);
+  const transitY=doc.y;
+  const transitPlanets=[
+    {name:'Ascendant',sign:analysis.ascendantSign},{name:'Moon',sign:analysis.moonSign},
+    {name:'Rahu',sign:analysis.rahu.sign},{name:'Ketu',sign:analysis.ketu.sign}
+  ];
+  chart(doc,markers(transitPlanets),word('Transit chart','பெயர்ச்சி ஜாதகம்'),46,transitY,language);
+  const nodeLine=(name,node)=>word(
+    `${name} in ${sign(node.sign)} · house ${clean(node.moonHouse)} from Moon, ${clean(node.ascendantHouse)} from Ascendant`,
+    `${planet(name)}: ${sign(node.sign)} · சந்திர ராசியிலிருந்து ${clean(node.moonHouse)}ஆம் பாவம், லக்னத்திலிருந்து ${clean(node.ascendantHouse)}ஆம் பாவம்`);
+  const dasha=(analysis.dasha??[]).map((item,i)=>`${word(['Mahadasha','Antardasha','Pratyantardasha'][i],['மகாதசை','அந்தர்தசை','பிரத்யந்தர்தசை'][i])} · ${planet(item.name)}\n${date(item.start)} – ${date(item.end)}`);
+  const x=309, textWidth=235;
+  doc.fillColor(C.teal).font(tamil?'TamilBold':'Helvetica-Bold').fontSize(11)
+    .text(word('Transit placements','பெயர்ச்சி நிலைகள்'),x,transitY+2,{width:textWidth});
+  doc.fillColor(C.ink).font(tamil?'Tamil':'Helvetica').fontSize(9)
+    .text([nodeLine('Rahu',analysis.rahu),nodeLine('Ketu',analysis.ketu)].join('\n\n'),x,doc.y+6,{width:textWidth,lineGap:3});
+  doc.fillColor(C.teal).font(tamil?'TamilBold':'Helvetica-Bold').fontSize(11)
+    .text(word('Dasha at the start of the cycle','பெயர்ச்சி தொடக்கத் தசைகள்'),x,doc.y+10,{width:textWidth});
+  doc.fillColor(C.ink).font(tamil?'Tamil':'Helvetica').fontSize(9)
+    .text(dasha.join('\n\n')||word('Details unavailable','விவரம் கிடைக்கவில்லை'),x,doc.y+6,{width:textWidth,lineGap:3});
+  doc.y=Math.max(doc.y,transitY+CHART_SIZE)+12;
+  if(period?.stages?.length){
+    heading(doc,word('Nakshatra calculation','நட்சத்திரக் கணக்கு'),'',34);
+    for(const stage of period.stages){
+      fact(doc,date(stage.start),word(
+        `Rahu: ${star(stage.rahu?.nakshatra)} · Ketu: ${star(stage.ketu?.nakshatra)}`,
+        `ராகு: ${star(stage.rahu?.nakshatra)} · கேது: ${star(stage.ketu?.nakshatra)}`));
+    }
+  }
+  nextPage(doc);
+}
+
+async function buildTamilRahuKetuPdf({name,birth,analysis,claude}){
   const doc=new PDFDocument({size:'A4',margin:46,bufferPages:true,autoFirstPage:false,info:{Title:`${name} - ராகு கேது பெயர்ச்சி அறிக்கை`,Author:'Astrovaish'}});
   doc.registerFont('Tamil',TAMIL_REGULAR);doc.registerFont('TamilBold',TAMIL_BOLD);
   const chunks=[];doc.on('data',c=>chunks.push(c));const done=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
   const rh=taHouse(analysis.rahu.house),kh=taHouse(analysis.ketu.house),period=analysis.cycle?.selected;
-  doc.addPage().rect(0,0,595.28,841.89).fill(C.white);doc.roundedRect(25,25,545,792,14).strokeColor(C.gold).stroke();
-  doc.fillColor(C.gold).font('TamilBold').fontSize(12).text('ASTROVAISH',46,52,{characterSpacing:3});
-  doc.fillColor(C.ink).font('TamilBold').fontSize(34).text('ராகு - கேது',46,142);doc.fillColor(C.gold).font('TamilBold').fontSize(23).text('தனிப்பட்ட பெயர்ச்சி வழிகாட்டி',46,194,{width:290});
-  doc.image(GANESHA,318,82,{fit:[210,330]});doc.fillColor(C.ink).font('TamilBold').fontSize(16).text(name,46,315,{width:250});
-  doc.fillColor(C.muted).font('Tamil').fontSize(9).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,348,{width:260,lineGap:5});
-  doc.roundedRect(46,666,503,76,8).fill(C.mint);doc.fillColor(C.teal).font('TamilBold').fontSize(10).text(period?`${taDate(period.start)} முதல் ${taDate(period.end)} வரை`:`கணிக்கப்பட்ட நாள்: ${analysis.asOf}`,62,683,{width:465});doc.fillColor(C.ink).font('Tamil').fontSize(8.5).text('சரிபார்க்கப்பட்ட வேத ஜோதிடக் கணக்குகள் · Astrovaish உருவாக்கிய எளிய விளக்கம்',62,714,{width:465});
-  doc.fillColor(C.muted).font('Tamil').fontSize(7.5).text('ஜோதிடம் வழிகாட்டும் பார்வை மட்டுமே. மருத்துவ, சட்ட அல்லது நிதி ஆலோசனைக்கு மாற்றாக பயன்படுத்த வேண்டாம்.',46,768,{width:500});
+  if(claude)writeChartOpening(doc,name,birth,analysis,'ta');
+  else {
+    doc.addPage().rect(0,0,595.28,841.89).fill(C.white);doc.roundedRect(25,25,545,792,14).strokeColor(C.gold).stroke();
+    doc.fillColor(C.gold).font('TamilBold').fontSize(12).text('ASTROVAISH',46,52,{characterSpacing:3});
+    doc.fillColor(C.ink).font('TamilBold').fontSize(34).text('ராகு - கேது',46,142);doc.fillColor(C.gold).font('TamilBold').fontSize(23).text('தனிப்பட்ட பெயர்ச்சி வழிகாட்டி',46,194,{width:290});
+    doc.image(GANESHA,318,82,{fit:[210,330]});doc.fillColor(C.ink).font('TamilBold').fontSize(16).text(name,46,315,{width:250});
+    doc.fillColor(C.muted).font('Tamil').fontSize(9).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,348,{width:260,lineGap:5});
+    doc.roundedRect(46,666,503,76,8).fill(C.mint);doc.fillColor(C.teal).font('TamilBold').fontSize(10).text(period?`${taDate(period.start)} முதல் ${taDate(period.end)} வரை`:`கணிக்கப்பட்ட நாள்: ${analysis.asOf}`,62,683,{width:465});doc.fillColor(C.ink).font('Tamil').fontSize(8.5).text('சரிபார்க்கப்பட்ட வேத ஜோதிடக் கணக்குகள் · Astrovaish உருவாக்கிய எளிய விளக்கம்',62,714,{width:465});
+    doc.fillColor(C.muted).font('Tamil').fontSize(7.5).text('ஜோதிடம் வழிகாட்டும் பார்வை மட்டுமே. மருத்துவ, சட்ட அல்லது நிதி ஆலோசனைக்கு மாற்றாக பயன்படுத்த வேண்டாம்.',46,768,{width:500});
+  }
 
-  writeDecisionReadings(doc,analysis,'ta');
+  writeDecisionReadings(doc,analysis,'ta',claude);
 
   taPage(doc,'இந்தக் காலத்தில் நீங்கள் கவனிக்க வேண்டியது',period
     ? `${taDate(period.start)} முதல் ${taDate(period.end)} வரை. இவை ஜோதிடத்தின் அடிப்படையில் சொல்லப்படும் சாத்தியங்கள்.`
@@ -455,27 +548,30 @@ async function buildTamilRahuKetuPdf({name,birth,analysis}){
   taCard(doc, 'விருப்பத் தலப் பயணம்', 'ராகு தலம்: திருநாகேஸ்வரம் நாகநாதசுவாமி கோயில். கேது தலம்: கீழப்பெரும்பள்ளம் நாகநாதசுவாமி கோயில். வசதிப்பட்டால் ஒரு முறை தரிசிக்கலாம்.');
   taCard(doc,'ராகுவுக்கான நடைமுறை','வாக்குறுதியை காப்பாற்றுங்கள், தகவலை பகிர்வதற்கு முன் சரிபாருங்கள், கட்டாய பழக்கத்தை குறையுங்கள், பெரிய முடிவுக்கு முன் இடைவெளி எடுத்துக் கொள்ளுங்கள்.',C.pale);taCard(doc,'கேதுவுக்கான நடைமுறை','தேவையற்ற பொருட்களை அகற்றுங்கள், புறக்கணிக்கப்பட்ட கடமையை முடிக்கவும், அமைதியான தியானம் அல்லது பிரார்த்தனையை தொடருங்கள்.',C.rose);taCard(doc,'தானம்','உங்கள் வசதிக்குள் மட்டுமே தானம் செய்யுங்கள். கடன் உருவாக்கும் பரிகாரம் வேண்டாம்.');
 
-  writeChartDetails();
+  if(!claude)writeChartDetails();
 
-  const range=doc.bufferedPageRange();for(let p=range.start;p<range.start+range.count;p++){doc.switchToPage(p);if(p===0)continue;doc.moveTo(46,760).lineTo(549,760).strokeColor(C.line).stroke();doc.fillColor(C.muted).font('Tamil').fontSize(7.5).text('ASTROVAISH · தனிப்பட்ட ராகு கேது வழிகாட்டி',46,771);doc.text(`${p+1} / ${range.count}`,490,771,{width:50,align:'right'});}
+  const range=doc.bufferedPageRange();for(let p=range.start;p<range.start+range.count;p++){doc.switchToPage(p);if(p===0&&!claude)continue;doc.moveTo(46,760).lineTo(549,760).strokeColor(C.line).stroke();doc.fillColor(C.muted).font('Tamil').fontSize(7.5).text('ASTROVAISH · தனிப்பட்ட ராகு கேது வழிகாட்டி',46,771);doc.text(`${p+1} / ${range.count}`,490,771,{width:50,align:'right'});}
   doc.end();return done;
 }
 
-export async function buildRahuKetuPdf({name,birth,analysis,language='en'}){
-  if(language==='ta')return buildTamilRahuKetuPdf({name,birth,analysis});
+export async function buildRahuKetuPdf({name,birth,analysis,language='en',claude=null}){
+  if(language==='ta')return buildTamilRahuKetuPdf({name,birth,analysis,claude});
   const doc=new PDFDocument({size:'A4',margin:46,bufferPages:true,autoFirstPage:false,info:{Title:`${name} - Rahu Ketu Transit Report`,Author:'Astrovaish'}});
   const chunks=[];doc.on('data',c=>chunks.push(c));const done=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
   const rh=houseText(analysis.rahu.house),kh=houseText(analysis.ketu.house),axis=axisText(analysis.rahu.house,analysis.ketu.house);
 
-  doc.addPage().rect(0,0,595.28,841.89).fill(C.white);doc.roundedRect(25,25,545,792,14).strokeColor(C.gold).stroke();
-  doc.fillColor(C.gold).font('Helvetica-Bold').fontSize(12).text('ASTROVAISH',46,52,{characterSpacing:3});
-  doc.fillColor(C.ink).font('Times-Bold').fontSize(39).text('Rahu–Ketu',46,142);doc.fillColor(C.gold).font('Times-Italic').fontSize(28).text('Personal Transit Guide',46,194);
-  doc.image(GANESHA,304,82,{fit:[225,350]});doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(18).text(name,46,312,{width:245});
-  doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,345,{width:245,lineGap:4});
-  doc.roundedRect(46,662,503,78,8).fill(C.mint);doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(11).text(analysis.cycle?.selected?`${reportDate(analysis.cycle.selected.start).toUpperCase()} – ${reportDate(analysis.cycle.selected.end).toUpperCase()}`:`CALCULATED FOR ${analysis.asOf}`,62,680,{width:465});doc.fillColor(C.ink).font('Helvetica').fontSize(9).text('Verified Vedic calculations · original plain-language interpretation by Astrovaish',62,710,{width:465});
-  doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('Astrology is interpretive. Use this guide for reflection, never as medical, legal or financial advice.',46,766,{width:500});
+  if(claude)writeChartOpening(doc,name,birth,analysis,'en');
+  else {
+    doc.addPage().rect(0,0,595.28,841.89).fill(C.white);doc.roundedRect(25,25,545,792,14).strokeColor(C.gold).stroke();
+    doc.fillColor(C.gold).font('Helvetica-Bold').fontSize(12).text('ASTROVAISH',46,52,{characterSpacing:3});
+    doc.fillColor(C.ink).font('Times-Bold').fontSize(39).text('Rahu–Ketu',46,142);doc.fillColor(C.gold).font('Times-Italic').fontSize(28).text('Personal Transit Guide',46,194);
+    doc.image(GANESHA,304,82,{fit:[225,350]});doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(18).text(name,46,312,{width:245});
+    doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,345,{width:245,lineGap:4});
+    doc.roundedRect(46,662,503,78,8).fill(C.mint);doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(11).text(analysis.cycle?.selected?`${reportDate(analysis.cycle.selected.start).toUpperCase()} – ${reportDate(analysis.cycle.selected.end).toUpperCase()}`:`CALCULATED FOR ${analysis.asOf}`,62,680,{width:465});doc.fillColor(C.ink).font('Helvetica').fontSize(9).text('Verified Vedic calculations · original plain-language interpretation by Astrovaish',62,710,{width:465});
+    doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('Astrology is interpretive. Use this guide for reflection, never as medical, legal or financial advice.',46,766,{width:500});
+  }
 
-  writeDecisionReadings(doc,analysis);
+  writeDecisionReadings(doc,analysis,'en',claude);
 
   page(doc,'The main themes of this transit','This report follows the complete Rahu–Ketu sign cycle, not only the position on the day you downloaded it. The birth Moon is the primary Vedic reference; the Ascendant adds practical context.');
   card(doc,analysis.cycle?.useUpcoming?'Why this report looks ahead':'The cycle covered',analysis.cycle?.useUpcoming?`The current cycle ends on ${reportDate(analysis.cycle.current.end)}. Because that transition is close, the main reading covers the next full cycle from ${reportDate(analysis.cycle.selected.start)} to ${reportDate(analysis.cycle.selected.end)}.`:`This full cycle runs from ${reportDate(analysis.cycle?.selected?.start)} to ${reportDate(analysis.cycle?.selected?.end)}.`,C.mint);
@@ -484,37 +580,39 @@ export async function buildRahuKetuPdf({name,birth,analysis,language='en'}){
   card(doc,`Ketu · House ${clean(analysis.ketu.house)} from Moon`,`${kh.name} is the area to simplify and observe without avoidance. Best response: ${kh.action}`,C.rose);
 
 
-  if(analysis.cycle?.selected){
-    page(doc,'The complete transit period','Cycle boundaries are calculated from verified sidereal position anchors. This is the period the interpretation covers.');
-    factRow(doc,'Cycle begins',reportDate(analysis.cycle.selected.start));factRow(doc,'Cycle ends',reportDate(analysis.cycle.selected.end));factRow(doc,'Rahu sign',analysis.rahu.sign);factRow(doc,'Ketu sign',analysis.ketu.sign);factRow(doc,'From birth Moon',`Rahu House ${analysis.rahu.moonHouse} · Ketu House ${analysis.ketu.moonHouse}`);factRow(doc,'From Ascendant',`Rahu House ${analysis.rahu.ascendantHouse} · Ketu House ${analysis.ketu.ascendantHouse}`);factRow(doc,'Calculation method','Verified sidereal anchors with locally calculated boundaries');
-    card(doc,'What changes at the boundary',`Until ${reportDate(analysis.cycle.current.end)}, Rahu remains in ${analysis.cycle.current.rahu.sign} and Ketu in ${analysis.cycle.current.ketu.sign}. From the boundary onward, the ${analysis.rahu.sign}–${analysis.ketu.sign} axis becomes the main background influence.`,C.pale);
+  if(!claude){
+    if(analysis.cycle?.selected){
+      page(doc,'The complete transit period','Cycle boundaries are calculated from verified sidereal position anchors. This is the period the interpretation covers.');
+      factRow(doc,'Cycle begins',reportDate(analysis.cycle.selected.start));factRow(doc,'Cycle ends',reportDate(analysis.cycle.selected.end));factRow(doc,'Rahu sign',analysis.rahu.sign);factRow(doc,'Ketu sign',analysis.ketu.sign);factRow(doc,'From birth Moon',`Rahu House ${analysis.rahu.moonHouse} · Ketu House ${analysis.ketu.moonHouse}`);factRow(doc,'From Ascendant',`Rahu House ${analysis.rahu.ascendantHouse} · Ketu House ${analysis.ketu.ascendantHouse}`);factRow(doc,'Calculation method','Verified sidereal anchors with locally calculated boundaries');
+      card(doc,'What changes at the boundary',`Until ${reportDate(analysis.cycle.current.end)}, Rahu remains in ${analysis.cycle.current.rahu.sign} and Ketu in ${analysis.cycle.current.ketu.sign}. From the boundary onward, the ${analysis.rahu.sign}–${analysis.ketu.sign} axis becomes the main background influence.`,C.pale);
 
-    if(analysis.cycle.selected.stages?.length)page(doc,'Transit calculation by stage');
-    for(const stage of analysis.cycle.selected.stages||[])factRow(doc,`${reportDate(stage.start)}`,
-      `Rahu: ${clean(stage.rahu?.nakshatra)} · Ketu: ${clean(stage.ketu?.nakshatra)}`);
+      if(analysis.cycle.selected.stages?.length)page(doc,'Transit calculation by stage');
+      for(const stage of analysis.cycle.selected.stages||[])factRow(doc,`${reportDate(stage.start)}`,
+        `Rahu: ${clean(stage.rahu?.nakshatra)} · Ketu: ${clean(stage.ketu?.nakshatra)}`);
 
-    page(doc,'Dasha at the start of this transit','These are the personal planetary periods active at the start of the cycle.',40);
-    if(analysis.dasha?.length)analysis.dasha.forEach((period,index)=>factRow(doc,['Mahadasha','Antardasha','Pratyantardasha'][index]||`Level ${index+1}`,`${period.name} · ${reportDate(period.start)} to ${reportDate(period.end)}`));
-    else factRow(doc,'Active periods','Unavailable for the start of this cycle.');
+      page(doc,'Dasha at the start of this transit','These are the personal planetary periods active at the start of the cycle.',40);
+      if(analysis.dasha?.length)analysis.dasha.forEach((period,index)=>factRow(doc,['Mahadasha','Antardasha','Pratyantardasha'][index]||`Level ${index+1}`,`${period.name} · ${reportDate(period.start)} to ${reportDate(period.end)}`));
+      else factRow(doc,'Active periods','Unavailable for the start of this cycle.');
+    }
+
+    page(doc,'Birth details and calculation basis','These are the inputs and reference points used for every interpretation that follows.');
+    factRow(doc,'Name',name);factRow(doc,'Birth date',`${birth.day}/${birth.month}/${birth.year}`);factRow(doc,'Birth time',`${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`);factRow(doc,'Birth place',birth.place);factRow(doc,'Coordinates',`${birth.lat}, ${birth.lon}`);factRow(doc,'Ascendant',analysis.ascendantSign);factRow(doc,'Moon sign',analysis.moonSign);factRow(doc,'Birth star',`${clean(analysis.birthNakshatra)}${analysis.birthPada?` · Pada ${analysis.birthPada}`:''}`);factRow(doc,'Ayanamsa','Lahiri / Chitra Paksha');factRow(doc,'Provider',analysis.source);factRow(doc,'Transit snapshot',analysis.asOf);
+
+    page(doc,'Birth and transit charts','Both charts show the Ascendant and Moon alongside Rahu and Ketu.',CHART_SIZE+12);
+    const chartY=doc.y;
+    const chartReferences=[{sign:analysis.ascendantSign,label:'ASC'},{sign:analysis.moonSign,label:'MOON'}];
+    chart(doc,[...chartReferences,{sign:analysis.natalRahu.sign,label:'RAHU'},{sign:analysis.natalKetu.sign,label:'KETU'}],'Birth chart',46,chartY);
+    chart(doc,[...chartReferences,{sign:analysis.rahu.sign,label:'RAHU'},{sign:analysis.ketu.sign,label:'KETU'}],'Transit chart',309,chartY);
+    doc.y=chartY+CHART_SIZE+12;
+    card(doc,'Natal Rahu',placementLine('Natal Rahu',analysis.natalRahu),C.pale);
+    card(doc,'Natal Ketu',placementLine('Natal Ketu',analysis.natalKetu),C.rose);
+
+    page(doc,'Exact transit positions','Moon-based houses drive the main prediction. Ascendant houses show where the same theme may become visible in practical life.');
+    card(doc,'Rahu position',placementLine('Transit Rahu',analysis.rahu),C.pale);
+    card(doc,'Ketu position',placementLine('Transit Ketu',analysis.ketu),C.rose);
+    card(doc,'Nakshatra filter',`Rahu moves through ${clean(analysis.rahu.nakshatra)}, ruled by ${clean(nakshatraLord(analysis.rahu.nakshatra))}; Ketu moves through ${clean(analysis.ketu.nakshatra)}, ruled by ${clean(nakshatraLord(analysis.ketu.nakshatra))}. Nakshatra adds nuance; the house axis remains the clearest starting point.`);
+    if(analysis.rahu.isRetro&&Number.isFinite(Number(analysis.rahu.degree))&&Number(analysis.rahu.degree)<3)card(doc,'Transition watch',`Rahu is within ${Number(analysis.rahu.degree).toFixed(2)}° of the beginning of ${analysis.rahu.sign}. Because the nodes move retrograde, a sign transition may be close. Generate a fresh report after the change; this degree is not an exact transition date.`,C.mint);
   }
-
-  page(doc,'Birth details and calculation basis','These are the inputs and reference points used for every interpretation that follows.');
-  factRow(doc,'Name',name);factRow(doc,'Birth date',`${birth.day}/${birth.month}/${birth.year}`);factRow(doc,'Birth time',`${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`);factRow(doc,'Birth place',birth.place);factRow(doc,'Coordinates',`${birth.lat}, ${birth.lon}`);factRow(doc,'Ascendant',analysis.ascendantSign);factRow(doc,'Moon sign',analysis.moonSign);factRow(doc,'Birth star',`${clean(analysis.birthNakshatra)}${analysis.birthPada?` · Pada ${analysis.birthPada}`:''}`);factRow(doc,'Ayanamsa','Lahiri / Chitra Paksha');factRow(doc,'Provider',analysis.source);factRow(doc,'Transit snapshot',analysis.asOf);
-
-  page(doc,'Birth and transit charts','Both charts show the Ascendant and Moon alongside Rahu and Ketu.',CHART_SIZE+12);
-  const chartY=doc.y;
-  const chartReferences=[{sign:analysis.ascendantSign,label:'ASC'},{sign:analysis.moonSign,label:'MOON'}];
-  chart(doc,[...chartReferences,{sign:analysis.natalRahu.sign,label:'RAHU'},{sign:analysis.natalKetu.sign,label:'KETU'}],'Birth chart',46,chartY);
-  chart(doc,[...chartReferences,{sign:analysis.rahu.sign,label:'RAHU'},{sign:analysis.ketu.sign,label:'KETU'}],'Transit chart',309,chartY);
-  doc.y=chartY+CHART_SIZE+12;
-  card(doc,'Natal Rahu',placementLine('Natal Rahu',analysis.natalRahu),C.pale);
-  card(doc,'Natal Ketu',placementLine('Natal Ketu',analysis.natalKetu),C.rose);
-
-  page(doc,'Exact transit positions','Moon-based houses drive the main prediction. Ascendant houses show where the same theme may become visible in practical life.');
-  card(doc,'Rahu position',placementLine('Transit Rahu',analysis.rahu),C.pale);
-  card(doc,'Ketu position',placementLine('Transit Ketu',analysis.ketu),C.rose);
-  card(doc,'Nakshatra filter',`Rahu moves through ${clean(analysis.rahu.nakshatra)}, ruled by ${clean(nakshatraLord(analysis.rahu.nakshatra))}; Ketu moves through ${clean(analysis.ketu.nakshatra)}, ruled by ${clean(nakshatraLord(analysis.ketu.nakshatra))}. Nakshatra adds nuance; the house axis remains the clearest starting point.`);
-  if(analysis.rahu.isRetro&&Number.isFinite(Number(analysis.rahu.degree))&&Number(analysis.rahu.degree)<3)card(doc,'Transition watch',`Rahu is within ${Number(analysis.rahu.degree).toFixed(2)}° of the beginning of ${analysis.rahu.sign}. Because the nodes move retrograde, a sign transition may be close. Generate a fresh report after the change; this degree is not an exact transition date.`,C.mint);
 
   page(doc,'Wellbeing and inner growth','Astrology cannot diagnose or treat illness. Persistent physical or emotional symptoms require qualified care.');
   card(doc,'Body and routine','Keep sleep, meals, movement and medication consistent. Record symptoms and triggers rather than attributing every change to Rahu or Ketu.');card(doc,'Mental load','Rahu can intensify focus and Ketu can reduce engagement. If worry, low mood, compulsion or isolation affects daily life, speak with a qualified professional.');card(doc,'Spiritual practice','Choose a modest practice you can sustain: prayer, breath awareness, journaling, scripture, quiet walking or service. Its value is steadiness, not fear.');card(doc,'Grounding question','What is within my control today, what needs expert help, and what can be released without neglecting responsibility?',C.mint);
@@ -527,9 +625,9 @@ export async function buildRahuKetuPdf({name,birth,analysis,language='en'}){
   card(doc,'For Rahu','Keep promises, verify information before sharing, reduce compulsive habits, serve excluded people and pause before high-stakes decisions.',C.pale);card(doc,'For Ketu','Simplify clutter, care for animals responsibly, practise quiet prayer or meditation, complete neglected duties and release resentment without abandoning boundaries.',C.rose);card(doc,'Giving','Donate only within your means and preferably to transparent organisations or people you can help directly. A remedy should never create debt.');
 
   page(doc,'Method, limits and quality checks','Transparency is part of a premium report. This page explains what was calculated and what was not claimed.');
-  card(doc,'Source and method',`Positions use the submitted birth data and Lahiri ayanamsa. Astrovaish counted whole-sign houses from both the birth Moon and Ascendant and generated this original explanation from those facts.`);card(doc,'Consistency check',`Rahu and Ketu must be opposite. Their Moon houses here are ${clean(analysis.rahu.moonHouse)} and ${clean(analysis.ketu.moonHouse)}; their Ascendant houses are ${clean(analysis.rahu.ascendantHouse)} and ${clean(analysis.ketu.ascendantHouse)}. The report refuses to invent a missing placement.`);card(doc,'Nakshatra and pada','The zodiac is divided into 27 Nakshatras and each into four padas. Astrovaish derives these deterministically from verified sidereal longitude.');card(doc,'Limits','This report does not guarantee events, calculate personal wealth, diagnose health, replace professional advice or claim one transit overrides the complete horoscope.');
+  card(doc,'Source and method',`Positions use the submitted birth data and Lahiri ayanamsa. Astrovaish counted whole-sign houses from the birth Moon and Ascendant. ${claude?'Claude wrote the question-by-question interpretations from those facts.':'Astrovaish wrote the interpretation from those facts.'}`);card(doc,'Consistency check',`Rahu and Ketu must be opposite. Their Moon houses here are ${clean(analysis.rahu.moonHouse)} and ${clean(analysis.ketu.moonHouse)}; their Ascendant houses are ${clean(analysis.rahu.ascendantHouse)} and ${clean(analysis.ketu.ascendantHouse)}. The report refuses to invent a missing placement.`);card(doc,'Nakshatra and pada','The zodiac is divided into 27 Nakshatras and each into four padas. Astrovaish derives these deterministically from verified sidereal longitude.');card(doc,'Limits','This report does not guarantee events, calculate personal wealth, diagnose health, replace professional advice or claim one transit overrides the complete horoscope.');
 
   const range=doc.bufferedPageRange();
-  for(let p=range.start;p<range.start+range.count;p++){doc.switchToPage(p);if(p===0)continue;doc.moveTo(46,760).lineTo(549,760).strokeColor(C.line).stroke();doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('ASTROVAISH · PERSONAL RAHU–KETU GUIDE',46,771);doc.text(`${p+1} / ${range.count}`,490,771,{width:50,align:'right'});}
+  for(let p=range.start;p<range.start+range.count;p++){doc.switchToPage(p);if(p===0&&!claude)continue;doc.moveTo(46,760).lineTo(549,760).strokeColor(C.line).stroke();doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('ASTROVAISH · PERSONAL RAHU–KETU GUIDE',46,771);doc.text(`${p+1} / ${range.count}`,490,771,{width:50,align:'right'});}
   doc.end();return done;
 }

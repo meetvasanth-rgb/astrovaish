@@ -5,6 +5,7 @@ import path from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
+import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
@@ -561,6 +562,9 @@ export function createServer() {
       try {
         const payload = await readJson(req);
         const birth = validateBirth(payload.birth);
+        const interpretation = payload.interpretation ?? 'astrovaish';
+        if (!['astrovaish','claude'].includes(interpretation)) return send(res,400,{error:'Choose a report interpretation.'});
+        if (interpretation === 'claude' && !meeraConfigured()) return send(res,503,{error:'Claude reports are temporarily unavailable.'});
         const now = new Date();
         if (!prokeralaConfigured()) throw new Error('Transit calculations are temporarily unavailable.');
         const [natal, cycle, dasha] = await Promise.all([
@@ -575,8 +579,17 @@ export function createServer() {
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0,80) : 'Astrovaish Client';
         const language=payload.language==='ta'?'ta':'en';
         await saveBirthProfile(currentUser.id,{name,gender:payload.gender||'',birth});
-        const pdf = await buildRahuKetuPdf({name,birth,analysis,language});
-        const suffix=language==='ta'?'rahu-ketu-tamil-report':'rahu-ketu-report';
+        let claude = null;
+        if (interpretation === 'claude') {
+          const key = `rahu-claude|${currentUser.id}|${cacheKey(birth)}|${language}|${cycle.selected.start}|${cycle.selected.end}`;
+          try {
+            ({data:claude} = await cachedSavedForecast(key, () => writeClaudeRahuKetuReading(analysis,language)));
+          } catch(error) {
+            return send(res,503,{error:error.message});
+          }
+        }
+        const pdf = await buildRahuKetuPdf({name,birth,analysis,language,claude});
+        const suffix=`rahu-ketu${language==='ta'?'-tamil':''}${claude?'-claude':''}-report`;
         res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-${suffix}.pdf"`,'Cache-Control':'no-store'}); res.end(pdf); return;
       } catch (error) { return send(res,400,{error:error instanceof SyntaxError?'Invalid Rahu–Ketu request.':error.message}); }
     }
