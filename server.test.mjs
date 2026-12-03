@@ -5,6 +5,7 @@ import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, 
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, tamilTransitStageNotes } from './rahu-ketu-report.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
+import { forecastTransitInput, forecastWindow } from './chart-forecast.mjs';
 
 const birth = { day: 11, month: 6, year: 1981, hour: 3, min: 52, lat: 9.37158, lon: 78.83077, tzone: 5.5 };
 
@@ -148,9 +149,12 @@ test('comparison returns all three answers without mixing chats or provider sess
   const previousKey = process.env.CLAUDE_API_KEY;
   const previousToken = process.env.ASTROLOGY_ACCESS_TOKEN;
   const previousSarvam = process.env.SARVAM_API_KEY;
+  const previousLimit = process.env.ASTROVAISH_AI_DAILY_LIMIT;
   process.env.CLAUDE_API_KEY = 'test-only';
   process.env.ASTROLOGY_ACCESS_TOKEN = 'test-wallet-token';
   process.env.SARVAM_API_KEY = 'test-sarvam-key';
+  process.env.ASTROVAISH_AI_DAILY_LIMIT = '0';
+  for (let count = 0; count < 20; count++) await consumeUsage(user.id,'AI astrologer questions',100);
   const endpoints = [];
   const astroRequests = [];
   const translatedLanguages = [];
@@ -264,7 +268,95 @@ test('comparison returns all three answers without mixing chats or provider sess
     else process.env.ASTROLOGY_ACCESS_TOKEN = previousToken;
     if (previousSarvam === undefined) delete process.env.SARVAM_API_KEY;
     else process.env.SARVAM_API_KEY = previousSarvam;
+    if (previousLimit === undefined) delete process.env.ASTROVAISH_AI_DAILY_LIMIT;
+    else process.env.ASTROVAISH_AI_DAILY_LIMIT = previousLimit;
   }
+});
+
+test('forecast windows use the viewing time zone, including daylight saving and year boundaries', () => {
+  const now = new Date('2026-12-31T20:30:00Z');
+  const date = day => day.toISOString().slice(0,10);
+  const yearly = forecastWindow('yearly','Asia/Kolkata',now);
+  assert.equal(date(yearly.start),'2027-01-01');
+  assert.equal(date(yearly.end),'2027-12-31');
+  assert.deepEqual(yearly.checkpoints.map(date),['2027-01-01','2027-04-01','2027-07-01','2027-10-01','2027-12-31']);
+  assert.equal(date(forecastWindow('daily','America/New_York',now).start),'2026-12-31');
+  assert.equal(forecastTransitInput(yearly.start,'Asia/Kolkata').tzone,5.5);
+  assert.equal(forecastTransitInput(new Date('2027-03-14T00:00Z'),'America/New_York').tzone,-4);
+  assert.throws(()=>forecastWindow('monthly','not-a-zone',now),/time zone/i);
+});
+
+test('all forecast periods and numerology use the saved account profile and reuse calculations', async t => {
+  const user = await registerUser({ name:'Forecast Tester', email:'saved-forecast@example.com', password:'a-strong-password' });
+  const session = await createSession(user.id);
+  const server = createServer();
+  const call = (payload, signedIn = true) => new Promise(resolve => {
+    const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+    Object.assign(req,{ method:'POST', url:'/api/forecast', headers:signedIn ? { cookie:`astrovaish_session=${session.token}` } : {} });
+    server.emit('request',req,{
+      writeHead(status) { this.status = status; },
+      end(data) { resolve({ status:this.status, body:JSON.parse(data) }); }
+    });
+  });
+
+  assert.equal((await call({type:'personal',period:'daily'},false)).status,401);
+  assert.equal((await call({type:'personal',period:'daily',birth})).body.code,'birth_profile_required');
+  const fictionalBirth = { ...birth, day:18, month:3, year:1994, place:'Chennai, Tamil Nadu, India' };
+  await saveBirthProfile(user.id,{name:'Forecast Sample',birth:fictionalBirth});
+  const previousToken = process.env.ASTROLOGY_ACCESS_TOKEN;
+  process.env.ASTROLOGY_ACCESS_TOKEN = 'forecast-fixture-token';
+  t.after(() => {
+    if (previousToken === undefined) delete process.env.ASTROLOGY_ACCESS_TOKEN;
+    else process.env.ASTROLOGY_ACCESS_TOKEN = previousToken;
+  });
+  const requests = [];
+  const callsFor = endpoint => requests.filter(({ name }) => name === endpoint).length;
+  t.mock.method(globalThis,'fetch',async (url, options) => {
+    const name = String(url).split('/v1/')[1];
+    const payload = JSON.parse(options.body);
+    requests.push({name,payload});
+    if (name === 'planets') {
+      if (Number(payload.lat) !== 0) {
+        assert.equal(Number(payload.day),18);
+        return Response.json([
+          {name:'Ascendant',sign:'Taurus'}, {name:'Moon',sign:'Taurus',nakshatra:'Rohini'},
+          {name:'Saturn',sign:'Aquarius'}, {name:'Sun',sign:'Pisces'}
+        ]);
+      }
+      assert.equal(Number(payload.hour),12);
+      return Response.json([
+        {name:'Moon',sign:'Virgo'}, {name:'Mars',sign:'Leo'}, {name:'Venus',sign:'Libra'},
+        {name:'Jupiter',sign:'Cancer'}, {name:'Saturn',sign:'Pisces'}
+      ]);
+    }
+    if (name === 'current_vdasha') return Response.json({major:{planet:'Rahu'},minor:{planet:'Sun',start:'1-1-2020',end:'1-1-2099'}});
+    if (name === 'sub_vdasha/rahu') return Response.json([{planet:'Sun',start:'1-1-2020',end:'1-1-2099'}]);
+    assert.equal(name,'numero_table');
+    assert.deepEqual({ ...payload, day:Number(payload.day), month:Number(payload.month), year:Number(payload.year) },
+      {day:18,month:3,year:1994,name:'Forecast Sample'});
+    return Response.json({ name:'Forecast Sample', radical_number:9, destiny_number:8, name_number:1,
+      friendly_num:'1, 3, 1', evil_num:'4, 8', neutral_num:'2,5,6,7' });
+  });
+  for (const [period,count] of [['daily',1],['weekly',3],['monthly',3],['yearly',5]]) {
+    const response = await call({type:'personal',period,timeZone:'Asia/Kolkata',birth});
+    assert.equal(response.status,200,response.body.error);
+    assert.equal(response.body.data.period,period);
+    assert.equal(response.body.data.checkpoints.length,count);
+    assert.equal(response.body.data.ascendant,'Taurus');
+    assert.equal(response.body.data.birthNakshatra,'Rohini');
+    assert.equal(response.body.data.antardashas[0].planet,'Sun');
+    assert.ok(response.body.data.action);
+    if (period === 'daily') assert.equal(response.body.data.checkpoints[0].placements[0].house,5);
+  }
+  assert.equal(callsFor('planets'),10);
+  assert.equal(callsFor('current_vdasha'),1);
+  assert.equal(callsFor('sub_vdasha/rahu'),1);
+  const repeated = await call({type:'personal',period:'yearly',timeZone:'Asia/Kolkata'});
+  assert.equal(repeated.body.cacheHit,true);
+  const numerology = await call({type:'numerology',birth,name:'Ignored name'});
+  assert.deepEqual(numerology.body.data,{birthNumber:9,destinyNumber:8,nameNumber:1,preferred:[1,3],neutral:[2,5,6,7],lessFavourable:[4,8]});
+  assert.equal((await call({type:'numerology'})).body.cacheHit,true);
+  assert.equal(callsFor('numero_table'),1);
 });
 
 test('each account keeps one reusable birth profile', async () => {
