@@ -332,13 +332,36 @@ export function createServer() {
     }
     if (req.method === 'GET' && pathname === '/api/auth/me') {
       const user = await userFromRequest(req);
-      return send(res, user ? 200 : 401, user ? { user } : { error:'Sign in to continue.' });
+      if (!user) return send(res, 401, { error:'Sign in to continue.' });
+      const { id, name, email = null, phone = null } = user;
+      return send(res, 200, { user:{ id, name, email, phone } });
     }
     const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast','/api/ai-chat','/api/birth-profile'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
     if (req.method === 'GET' && pathname === '/api/birth-profile') {
       return send(res,200,{profile:await loadBirthProfile(currentUser.id)});
+    }
+    if (req.method === 'GET' && pathname === '/api/birth-profile/chart') {
+      try {
+        const profile = await loadBirthProfile(currentUser.id);
+        if (!profile?.birth) return send(res, 409, { error:'Save your birth details to see your chart.' });
+        const natal = await savedNatalChart(currentUser.id, validateBirth(profile.birth));
+        const chart = chartContext(natal);
+        const moon = chart.natal_planets.find(planet => planet.planet.toLowerCase() === 'moon');
+        const sun = chart.natal_planets.find(planet => planet.planet.toLowerCase() === 'sun');
+        const summary = {
+          ascendant:chart.ascendant?.sign ?? null,
+          moonSign:moon?.sign ?? null,
+          sunSign:sun?.sign ?? null,
+          nakshatra:moon?.nakshatra ?? null,
+          pada:moon?.pada >= 1 && moon.pada <= 4 ? moon.pada : null
+        };
+        if (!Object.values(summary).some(Boolean)) return send(res, 503, { error:'Your chart details are temporarily unavailable.' });
+        return send(res, 200, { chart:summary });
+      } catch {
+        return send(res, 503, { error:'Your chart details are temporarily unavailable. Try opening your profile again shortly.' });
+      }
     }
     if (req.method === 'PUT' && pathname === '/api/birth-profile') {
       try {

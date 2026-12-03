@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
-import { analyseRahuKetu, buildRahuKetuPdf, businessFinanceReading, decisionReadings } from './rahu-ketu-report.mjs';
+import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 import { forecastTransitInput, forecastWindow } from './chart-forecast.mjs';
 
@@ -508,6 +508,45 @@ test('each account keeps one reusable birth profile', async () => {
   assert.deepEqual(await loadBirthProfile(userId),updated);
 });
 
+test('profile endpoints expose only the signed-in account and reuse the saved chart', async t => {
+  const user = await registerUser({ name:'Profile Test', email:'profile-owner@example.com', password:'a-strong-password' });
+  const {token} = await createSession(user.id);
+  const challenge = await requestOtp({ name:'Phone Profile', channel:'sms', contact:'+447700900195' }, { OTP_TEST_MODE:'true' });
+  const phoneUser = await verifyOtp({challengeId:challenge.challengeId,code:challenge.testCode}, { OTP_TEST_MODE:'true' });
+  const phoneSession = await createSession(phoneUser.id);
+  await saveBirthProfile(user.id,{name:'Saved Name',gender:'male',birth:{...birth,place:'Ramanathapuram'}});
+  const provider = t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(String(url), /astrologyapi\.com\/v1\/planets$/);
+    return new Response(JSON.stringify([
+      {name:'Ascendant',sign:'Aries'},
+      {name:'Moon',sign:'Virgo',nakshatra:'Hasta',nakshatra_pad:1},
+      {name:'Sun',sign:'Taurus'}
+    ]));
+  });
+  const server = createServer();
+  const call = (url, sessionToken) => new Promise(resolve => {
+    const headers = sessionToken ? {cookie:`astrovaish_session=${sessionToken}`} : {};
+    server.emit('request',{method:'GET',url,headers},{
+      writeHead(status, responseHeaders) { this.status=status; this.headers=responseHeaders; },
+      end(body) { resolve({status:this.status,headers:this.headers,body:JSON.parse(body)}); }
+    });
+  });
+  const emailProfile = await call('/api/auth/me',token);
+  assert.deepEqual(emailProfile.body,{user:{...user,phone:null}});
+  assert.equal(emailProfile.headers['Cache-Control'],'no-store');
+  assert.deepEqual((await call('/api/auth/me',phoneSession.token)).body.user,{
+    id:phoneUser.id,name:'Phone Profile',email:null,phone:'+447700900195'
+  });
+  assert.equal((await call('/api/birth-profile/chart')).status,401);
+  assert.equal((await call('/api/birth-profile/chart',phoneSession.token)).status,409);
+  assert.equal((await call('/api/birth-profile',phoneSession.token)).body.profile,null);
+  assert.equal((await call('/api/birth-profile',token)).body.profile.name,'Saved Name');
+  const expected={chart:{ascendant:'Aries',moonSign:'Virgo',sunSign:'Taurus',nakshatra:'Hasta',pada:1}};
+  assert.deepEqual((await call('/api/birth-profile/chart',token)).body,expected);
+  assert.deepEqual((await call('/api/birth-profile/chart',token)).body,expected);
+  assert.equal(provider.mock.callCount(),1);
+});
+
 test('OTP verification automatically creates a passwordless account', async () => {
   const challenge = await requestOtp({ name:'OTP Person', channel:'whatsapp', contact:'+919876543210' }, { OTP_TEST_MODE:'true' });
   assert.equal(challenge.channel, 'whatsapp');
@@ -571,16 +610,13 @@ test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () 
   assert.equal(analysis.ketu.house, 11);
   assert.equal(analysis.rahu.ascendantHouse, 10);
   assert.equal(analysis.ketu.ascendantHouse, 4);
-  const business = businessFinanceReading(analysis);
-  assert.match(business.business,/paid project.*\n\nTransit Rahu is in house 10 from your Ascendant.*Saturn is in house 6/);
-  assert.match(business.finance,/unpaid invoices.*\n\nTransit Ketu is in house 11 from your birth Moon.*Venus is in house 3/);
-  assert.match(business.timing,/Moon Antardasha ends on 30 January 2027/);
-  const tamil = businessFinanceReading(analysis,'ta');
-  assert.match(tamil.business,/தொழில் பாவத்தின் அதிபதி சனி 6-ஆம் பாவம்/);
-  assert.match(tamil.finance,/நிலுவைப் பில்கள்/);
-  assert.match(tamil.timing,/30 ஜனவரி 2027/);
-  const changedCycle = {...analysis,cycle:{selected:{start:'2027-02-01',end:'2028-06-23'}}};
-  assert.doesNotMatch(businessFinanceReading(changedCycle).timing,/January 2027/);
+  const [career,finance] = decisionReadings(analysis);
+  assert.match(career.answer,/visible work and greater responsibility.*\n\nTransit Rahu is in house 10 from your Ascendant.*Saturn is in house 6/);
+  assert.match(finance.answer,/payment date[\s\S]*Transit Ketu is in house 11 from your birth Moon.*Venus is in house 3/);
+  const [tamilCareer,tamilFinance] = decisionReadings(analysis,'ta');
+  assert.match(tamilCareer.answer,/தொழில் பாவத்தின் அதிபதி சனி 6-ஆம் பாவம்/);
+  assert.match(tamilFinance.answer,/கைக்கு வராத தொகையைச் செலவுக்குக் கணக்கில் கொள்ளாதீர்கள்/);
+  assert.equal(analysis.dasha[1].end,'2027-01-30T00:00:00+05:30');
   const pdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis });
   assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
   const tamilPdf = await buildRahuKetuPdf({ name:'Test Person', birth:{...birth,place:'Ramanathapuram'}, analysis, language:'ta' });
@@ -588,39 +624,41 @@ test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () 
   assert.ok(tamilPdf.length>100_000);
 });
 
-test('Rahu–Ketu answers link each decision to the same calculated phase windows in English and Tamil', () => {
-  const stages = [
-    {start:'2026-12-05',end:'2027-04-10',rahu:{nakshatra:'Dhanishta'},ketu:{nakshatra:'Ashlesha'}},
-    {start:'2027-04-10',end:'2027-08-14',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Ashlesha'}},
-    {start:'2027-08-14',end:'2027-12-18',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Pushya'}},
-    {start:'2027-12-18',end:'2028-04-21',rahu:{nakshatra:'Uttara Ashadha'},ketu:{nakshatra:'Pushya'}},
-    {start:'2028-04-21',end:'2028-06-24',rahu:{nakshatra:'Uttara Ashadha'},ketu:{nakshatra:'Punarvasu'}}
-  ];
+test('Rahu–Ketu covers different work situations without turning every answer into a dated business plan', () => {
   const analysis = analyseRahuKetu({
     natalPlanets:[{name:'Ascendant',sign:'Aries'},{name:'Moon',sign:'Virgo'},{name:'Venus',sign:'Gemini'},{name:'Sun',sign:'Taurus'},{name:'Saturn',sign:'Virgo'}],
     transitPlanets:[{name:'Rahu',sign:'Capricorn'},{name:'Ketu',sign:'Cancer'}],
-    cycle:{selected:{start:stages[0].start,end:stages.at(-1).end,stages}}
+    cycle:{selected:{start:'2026-12-05',end:'2028-06-24',stages:[
+      {start:'2026-12-05',end:'2027-04-10',rahu:{nakshatra:'Dhanishta'},ketu:{nakshatra:'Ashlesha'}},
+      {start:'2027-04-10',end:'2028-06-24',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Ashlesha'}}
+    ]}}
   });
-  const english = decisionReadings(analysis);
-  const tamil = decisionReadings(analysis,'ta');
+  const english=decisionReadings(analysis);
+  const tamil=decisionReadings(analysis,'ta');
   assert.equal(english.length,4);
-  for (const {windows} of english) {
-    assert.equal(windows.length,5);
-    assert.equal(new Set(windows.map(({action}) => action)).size,5);
-    assert.equal(windows.at(-1).date,'21 April 2028 - 24 June 2028');
+  const [employee,owner,starter]=english[0].paths;
+  assert.match(employee.title,/work for a company/);
+  assert.match(employee.text,/manager.*job change/);
+  assert.doesNotMatch(employee.text,/customer|launch|paid pilot/i);
+  assert.match(owner.title,/already run a business/);
+  assert.match(owner.text,/repeat orders.*delivery bottleneck/);
+  assert.match(starter.title,/thinking of starting a business/);
+  assert.match(starter.text,/one problem.*paying customer/);
+  assert.deepEqual(tamil[0].paths.map(path=>path.title),[
+    'நிறுவனத்தில் பணிபுரிபவர்களுக்கு','ஏற்கெனவே தொழில் நடத்துபவர்களுக்கு','புதிதாகத் தொழில் தொடங்க நினைப்பவர்களுக்கு'
+  ]);
+  for (const readings of [english,tamil]) {
+    assert.ok(readings.every(section=>!('windows' in section) && !/202[6-8]/.test(section.answer)));
+    assert.ok(readings.slice(1).every(section=>!('paths' in section)));
   }
-  assert.match(english[0].answer,/keep that income.*small scale/);
-  assert.match(english[0].windows[1].action,/existing customers/);
-  assert.match(english[1].windows[1].action,/household expenses/);
-  assert.match(english[2].answer,/If work crowds out time together.*\n\nTransit Ketu is in house 4 from your Ascendant.*Venus is in house 3/);
-  assert.match(english[3].answer,/If you have children.*\n\nTransit Rahu is in house 5 from your birth Moon.*Sun is in house 2/);
-  assert.equal(tamil[0].windows[1].date,'10 ஏப்ரல் 2027 - 14 ஆகஸ்ட் 2027');
-  assert.match(tamil[2].answer,/துணையுடன் செலவிடும் நேரம்/);
-  assert.match(tamil[3].windows[2].action,/தொடர்ந்து பயிற்சி/);
-  const calculationMissing = decisionReadings({...analysis,cycle:null,rahu:{},ketu:{},spouseLord:null,childrenLord:null});
-  assert.ok(calculationMissing.every(({windows}) => !windows.length));
-  assert.match(calculationMissing[2].answer,/limited direct partnership evidence/);
-  assert.match(calculationMissing[3].answer,/limited direct evidence about children/);
+  assert.match(english[1].answer,/earn a salary[\s\S]*run a business/);
+  assert.match(english[2].answer,/If work crowds out time together[\s\S]*Transit Ketu is in house 4 from your Ascendant.*Venus is in house 3/);
+  assert.match(english[3].answer,/If you have children[\s\S]*Transit Rahu is in house 5 from your birth Moon.*Sun is in house 2/);
+  const noCycle=decisionReadings({...analysis,cycle:null});
+  assert.deepEqual(noCycle,english);
+  const partial=decisionReadings({...analysis,rahu:{},ketu:{},spouseLord:null,childrenLord:null});
+  assert.match(partial[2].answer,/limited direct partnership evidence/);
+  assert.match(partial[3].answer,/limited direct evidence about children/);
 });
 
 test('horoscope calls use the existing access token and requested endpoint', async () => {

@@ -92,31 +92,30 @@ function birthHouseLord(natalPlanets, ascendantSign, house) {
   return lordHouse ? { planet, house:lordHouse } : null;
 }
 
-// Order the direct houses first. The two nodes have distinct readings for each topic.
-const BUSINESS_GUIDANCE = {
+const CAREER_GUIDANCE = {
   10:[
-    ['More visibility or responsibility can help you test a new offer. Start with one paid project and check what it takes to deliver.', 'புதிய பொறுப்போ அறிமுகமோ கிடைத்தால், ஒரு சேவையைச் சிறிய அளவில் சோதிக்கலாம். முதலில் ஒரு கட்டணத் திட்டத்தை முடித்து, அதை வழங்க எவ்வளவு நேரமும் செலவும் ஆகிறது என்று பாருங்கள்.'],
-    ['A role or offer that once mattered may feel less worthwhile. Review which services clients use before changing direction.', 'முன்பு முக்கியமாகத் தோன்றிய வேலையோ சேவையோ இப்போது அதே ஈர்ப்பைத் தராமல் போகலாம். திசையை மாற்றும் முன் எந்தச் சேவையை வாடிக்கையாளர்கள் பயன்படுத்துகிறார்கள் என்று பாருங்கள்.']
+    ['Growth during this transit may come through visible work and greater responsibility. Choose work whose results you can show and whose commitments you can keep.', 'இந்தக் காலத்தில் உங்கள் வேலையை அதிகமானவர்கள் கவனிப்பதாலும் புதிய பொறுப்புகள் கிடைப்பதாலும் வளர்ச்சி வரலாம். செய்து முடிக்கக்கூடிய, முடிவைத் தெளிவாகக் காட்டக்கூடிய வேலையைத் தேர்ந்தெடுங்கள்.'],
+    ['Some responsibilities or measures of success may matter less to you during this cycle. Review which work still makes good use of your skills before changing direction.', 'சில பொறுப்புகளோ வெற்றியை அளக்கும் பழைய முறைகளோ முன்பிருந்த அளவுக்கு முக்கியமாகத் தோன்றாமல் போகலாம். திசையை மாற்றும் முன் உங்கள் திறன்கள் எந்த வேலையில் நன்றாகப் பயன்படுகின்றன என்று பாருங்கள்.']
   ],
   7:[
-    ['Client and partnership opportunities deserve attention. Test one written agreement with a clear scope and payment date.', 'வாடிக்கையாளர்கள் அல்லது கூட்டாளிகள் மூலம் வாய்ப்புகள் வரலாம். பணியும் கட்டணத் தேதியும் தெளிவாக உள்ள ஒரு ஒப்பந்தத்திலிருந்து தொடங்குங்கள்.'],
-    ['Some partnerships may no longer fit. Review roles and delivery records before renewing or ending an agreement.', 'சில கூட்டாண்மைகள் இனி பொருத்தமாக இல்லாமல் போகலாம். ஒப்பந்தத்தைப் புதுப்பிக்கும் முன் பொறுப்புகளையும் செய்த வேலைகளையும் பாருங்கள்.']
+    ['Working closely with clients or colleagues could open doors. Clarify what each person will deliver before taking on more.', 'வாடிக்கையாளர்கள் அல்லது சக ஊழியர்களுடன் சேர்ந்து செய்வதால் வாய்ப்புகள் வரலாம். புதிய பொறுப்பை ஏற்கும் முன் யார் என்ன செய்வார் என்று பேசுங்கள்.'],
+    ['Review working arrangements that no longer serve you well. Clearer responsibilities may help before you decide to end an arrangement.', 'பயன் குறைந்த வேலை ஏற்பாடுகளைப் பாருங்கள். ஒன்றை முடித்துக்கொள்வதற்கு முன் பொறுப்புகளைத் தெளிவாகப் பிரித்துப் பாருங்கள்.']
   ],
   3:[
-    ['Give sales conversations and new skills more attention. Test one outreach channel and track how many enquiries turn into paid work.', 'விற்பனை உரையாடல்களுக்கும் புதிய திறன்களுக்கும் நேரம் கொடுங்கள். ஒரே தொடர்பு முறையைச் சோதித்து, எத்தனை விசாரணைகள் கட்டண வேலையாகின்றன என்று பாருங்கள்.'],
-    ['Reduce outreach that takes time without bringing useful enquiries. Keep the channel where people actually respond.', 'பயனுள்ள விசாரணை வராமல் நேரம் எடுக்கும் தொடர்பு முறையைக் குறையுங்கள். மக்கள் பதிலளிக்கும் முறையைத் தொடருங்கள்.']
+    ['One skill you can demonstrate or one conversation that makes your work visible may do more for you than taking on several new commitments at once.', 'ஒரே நேரத்தில் பல பொறுப்புகளை ஏற்காமல், உங்கள் திறனைக் காட்டும் ஒரு வேலையையோ அந்த வேலையைப் பற்றிய ஒரு உரையாடலையோ முன்னிலைப்படுத்துங்கள்.'],
+    ['Simplify time-consuming communication. Keep up with the people and tasks where your follow-through makes a difference.', 'அதிக நேரம் எடுக்கும் பேச்சையும் செய்திப் பரிமாற்றத்தையும் எளிமைப்படுத்துங்கள். நீங்கள் தொடர்ந்து கவனிப்பதால் பயன் தரும் பணிகளுக்கும் தொடர்புகளுக்கும் நேரம் கொடுங்கள்.']
   ],
   6:[
-    ['Demand may reward better service and organisation. Track which jobs take longer than expected before accepting more work.', 'சேவையையும் வேலை ஒழுங்கையும் மேம்படுத்த வாய்ப்பு இருக்கலாம். மேலும் வேலை ஏற்கும் முன் எந்தப் பணி எதிர்பார்த்ததைவிட நீள்கிறது என்று பாருங்கள்.'],
-    ['Simplify a recurring task that drains time. Check delivery quality after the change before cutting further.', 'அடிக்கடி நேரத்தை எடுத்துக்கொள்ளும் ஒரு வேலையை எளிமைப்படுத்துங்கள். மேலும் மாற்றம் செய்யும் முன் சேவையின் தரத்தைப் பாருங்கள்.']
+    ['This cycle gives weight to solving practical problems consistently. Improving a recurring part of the work can make room for greater responsibility.', 'அன்றாடச் சிக்கல்களைத் தொடர்ந்து சரிசெய்யும் திறனுக்கு இந்தக் காலத்தில் முக்கியத்துவம் இருக்கலாம். அடிக்கடி தடையாக வரும் ஒரு சிக்கலைச் சரிசெய்தால் புதிய பொறுப்புக்கு இடம் கிடைக்கலாம்.'],
+    ['Simplify work that consumes more time than it should and check whether the change preserves quality.', 'தேவைக்கு அதிகமாக நேரத்தை எடுத்துக்கொள்ளும் வேலையை எளிமைப்படுத்துங்கள். மாற்றத்துக்குப் பிறகும் தரம் குறையாமல் இருக்கிறதா என்று பாருங்கள்.']
   ],
   5:[
-    ['This reading favours experimenting with an idea. Ask a few people to try a small version and see if anyone is willing to pay for it.', 'புதிய யோசனையைச் சோதித்துப் பார்க்கலாம். சிலருக்கு ஒரு சிறிய வடிவத்தைக் காட்டி, அதற்குப் பணம் கொடுக்கத் தயாராக இருக்கிறார்களா என்று பாருங்கள்.'],
-    ['An idea or product may lose its appeal. Keep the pieces that people still use and stop spending time on the rest.', 'ஒரு யோசனையோ தயாரிப்போ முன்பிருந்த ஈர்ப்பை இழக்கலாம். மக்கள் தொடர்ந்து பயன்படுத்தும் பகுதிகளில் மட்டும் நேரத்தைச் செலவிடுங்கள்.']
+    ['The reading gives room for experimentation. Try one improvement or idea with a small, observable result before relying on it.', 'புதிய யோசனைகளைச் சோதிப்பதற்கு இந்தக் காலத்தில் இடம் இருக்கலாம். ஒரு சிறிய மாற்றத்தை முயன்று அதன் முடிவைப் பார்த்த பிறகு அதைத் தொடருங்கள்.'],
+    ['Review a work idea that has lost momentum. Keep what people still use and give yourself room to let go of the rest.', 'முன்பிருந்த வேகத்தை இழந்த ஒரு வேலை யோசனையைப் பாருங்கள். மக்கள் தொடர்ந்து பயன்படுத்தும் பகுதிகளை வைத்துக்கொண்டு மற்றவற்றை விடலாம்.']
   ],
   11:[
-    ['Referrals and networks may bring leads. Track which introductions become paying customers before paying for a larger campaign.', 'தெரிந்தவர்கள் மூலம் புதிய வாடிக்கையாளர்கள் கிடைக்கலாம். பெரிய விளம்பரச் செலவுக்கு முன் எந்த அறிமுகம் கட்டண வேலையாகிறது என்று பாருங்கள்.'],
-    ['Review which referral sources and group projects produce real work. Pause commitments whose benefit you cannot see.', 'எந்த அறிமுகங்களும் கூட்டுத் திட்டங்களும் உண்மையில் வேலை தருகின்றன என்று பாருங்கள். பயன் தெரியாத பொறுப்புகளை மீண்டும் ஏற்கும் முன் சிந்தியுங்கள்.']
+    ['Teams and professional contacts may bring opportunities. Watch which introductions lead to real work and sustained support.', 'குழுவிலோ தொழில் தொடர்புகள் மூலமோ வாய்ப்புகள் வரலாம். எந்த அறிமுகம் உண்மையான வேலைக்கும் தொடர்ந்து கிடைக்கும் ஆதரவுக்கும் வழிவகுக்கிறது என்று பாருங்கள்.'],
+    ['Review which projects and professional circles produce results. Keep the commitments that earn their place in your week.', 'எந்தத் திட்டங்களும் தொழில் தொடர்புகளும் உண்மையில் பயன் தருகின்றன என்று பாருங்கள். உங்கள் நேரத்துக்கு மதிப்பளிக்கும் பொறுப்புகளைத் தொடருங்கள்.']
   ]
 };
 const FINANCE_GUIDANCE = {
@@ -129,8 +128,8 @@ const FINANCE_GUIDANCE = {
     ['Revisit any shared arrangement you no longer understand or use. Verify balances and get agreement before changing how bills are paid.', 'புரியாமலோ பயன்படாமலோ இருக்கும் கூட்டுப் பண ஏற்பாட்டைப் பாருங்கள். செலுத்தும் முறையை மாற்றும் முன் நிலுவையையும் மற்றவரின் ஒப்புதலையும் உறுதிசெய்யுங்கள்.']
   ],
   11:[
-    ['More leads or orders can look like more income. Keep a separate record of invoices, overdue payments and money collected.', 'விசாரணைகளோ ஆர்டர்களோ அதிகரித்தாலும், பணம் கைக்கு வந்ததா என்று பாருங்கள். அனுப்பிய பில்கள், நிலுவை, வசூலான தொகை ஆகியவற்றைத் தனித்தனியாக எழுதுங்கள்.'],
-    ['Recheck which customers or projects actually bring in money. Follow up on unpaid invoices before counting them as available cash.', 'எந்த வாடிக்கையாளர்கள் அல்லது திட்டங்களிலிருந்து உண்மையில் பணம் வருகிறது என்று மீண்டும் பாருங்கள். நிலுவைப் பில்கள் வசூலாகும் வரை அந்தப் பணத்தைச் செலவுக்குக் கணக்கில் கொள்ளாதீர்கள்.']
+    ['Expected gains can look like available income. Keep a separate record of money people have promised and money you have actually received.', 'எதிர்பார்க்கும் பணம் கிடைத்துவிட்டதாகக் கணக்கிடுவது எளிது. வருவதாகச் சொன்ன தொகையையும் உண்மையில் கைக்கு வந்த தொகையையும் தனித்தனியாகப் பதிவு செய்யுங்கள்.'],
+    ['Check which sources actually bring in money. Expect delays where someone else controls the payment date, and keep unpaid amounts out of your spending plans.', 'எந்த வழியில் உண்மையில் பணம் வருகிறது என்று பாருங்கள். பணம் வரும் நாள் மற்றவர்களின் கையில் இருந்தால் தாமதத்துக்கும் இடம் வையுங்கள். கைக்கு வராத தொகையைச் செலவுக்குக் கணக்கில் கொள்ளாதீர்கள்.']
   ],
   12:[
     ['Expenses or overhead may take more attention. Review recurring charges and leave room in your plan for irregular bills.', 'மறைமுகச் செலவுகளுக்கும் வழக்கமான கட்டணங்களுக்கும் கவனம் தேவை. தொடர் செலவுகளைப் பார்த்து, அவ்வப்போது வரும் செலவுக்கும் இடம் வைத்துக்கொள்ளுங்கள்.'],
@@ -191,95 +190,41 @@ function topicReading(analysis, language) {
   };
 }
 
-export function businessFinanceReading(analysis, language='en') {
-  const tamil = language === 'ta';
-  const pick = pair => pair[tamil ? 1 : 0];
-  const reading = topicReading(analysis, language);
-  const format = ({ message, basis }) => [message, basis].filter(Boolean).join('\n\n');
-  const business = format(reading(BUSINESS_GUIDANCE,analysis.businessLord,['your career lord','தொழில் பாவத்தின் அதிபதி'],[
-    'This transit gives a limited direct business signal. Compare actual enquiries and delivery costs before expanding.',
-    'இந்தப் பெயர்ச்சியில் தொழிலுக்கான நேரடிக் குறிப்பு குறைவு. விரிவாக்கம் செய்யும் முன் வாடிக்கையாளர் விசாரணைகளையும் வேலைச் செலவையும் ஒப்பிடுங்கள்.'
-  ]));
-  const finance = format(reading(FINANCE_GUIDANCE,analysis.incomeLord,['your personal-resources lord','பணப் பாவத்தின் அதிபதி'],[
-    'This transit gives a limited direct money signal. Compare receipts, regular bills and reserves before taking on a new expense.',
-    'இந்தப் பெயர்ச்சியில் பணத்துக்கான நேரடிக் குறிப்பு குறைவு. புதிய செலவை ஏற்கும் முன் கைக்கு வரும் பணம், மாதச் செலவு, சேமிப்பு ஆகியவற்றை ஒப்பிடுங்கள்.'
-  ]));
-  const cycle = analysis.cycle?.selected;
-  const minor = analysis.dasha?.[1];
-  // Compare calendar dates so a midnight boundary in India stays on the correct date.
-  const boundary = String(minor?.end ?? '').slice(0,10);
-  const date = tamil ? taDate(boundary) : reportDate(boundary);
-  const timing = cycle?.start && cycle?.end && /^\d{4}-\d{2}-\d{2}$/.test(boundary) && cycle.start < boundary && boundary < cycle.end
-    ? tamil ? `${taPlanet(minor.name)} அந்தர்தசை ${date} அன்று முடிகிறது. அந்த நாளை ஒரு கணக்குப் பார்வைக்குப் பயன்படுத்தலாம். எத்தனை வாடிக்கையாளர்கள் பணம் கொடுத்தார்கள், எவ்வளவு வசூலானது, செலவு என்ன என்று ஒப்பிடுங்கள்.`
-      : `${minor.name} Antardasha ends on ${date}. Use this as a review point for paying customers, collections and delivery costs.`
-    : pick(['Choose a review date and compare paying customers, collections and costs.','கணக்கைப் பார்க்க ஒரு நாளைத் தேர்ந்தெடுங்கள். பணம் கொடுத்த வாடிக்கையாளர்கள், வசூல், செலவு ஆகியவற்றை ஒப்பிடுங்கள்.']);
-  return { business, finance, timing };
-}
-
-// Each stage action is a practical application of the changed star lord's theme.
-// Each row covers business, finances, spouse and children in that order.
-const DECISION_STAGE_ACTIONS = {
-  Mars: [
-    ['Give a small paid trial a deadline and estimate the work before taking on more.', 'ஒரு சிறிய கட்டண முயற்சிக்கு முடிவு தேதி வையுங்கள். மேலும் வேலை ஏற்கும் முன் அதற்கு எவ்வளவு நேரம் தேவை என்று பாருங்கள்.'],
-    ['Decide in advance how much you can spend testing a new idea. Record what you actually spend.', 'புதிய யோசனையைச் சோதிக்க எவ்வளவு செலவிடலாம் என்று முன்பே முடிவு செய்யுங்கள். உண்மையில் செலவானதைப் பதிவு செய்யுங்கள்.'],
-    ['If a disagreement heats up, give yourselves time to cool down and agree when to resume the conversation.', 'கருத்து வேறுபாடு சூடானால், சற்று இடைவெளி எடுத்துக்கொண்டு எப்போது மீண்டும் பேசலாம் என்று முடிவு செய்யுங்கள்.'],
-    ['Let your child try a hands-on activity they choose. Ask what they want to try next after the first session.', 'குழந்தை விரும்பும் ஒரு செயலைத் தானே செய்து பார்க்க விடுங்கள். முதல் முயற்சிக்குப் பிறகு அடுத்து என்ன செய்ய விருப்பம் என்று கேளுங்கள்.']
-  ],
-  Mercury: [
-    ['Put the work, price and delivery date in writing before a trial with a customer or partner.', 'வாடிக்கையாளர் அல்லது கூட்டாளியுடன் சோதனை முயற்சி தொடங்கும் முன், வேலை, கட்டணம், முடிவு தேதி ஆகியவற்றை எழுதி உறுதிசெய்யுங்கள்.'],
-    ['Confirm who owes what and when. Follow up on one overdue payment with the agreed terms in writing.', 'யார் எவ்வளவு பணம் எப்போது தர வேண்டும் என்று உறுதிசெய்யுங்கள். நிலுவையில் உள்ள ஒரு தொகைக்கான ஒப்பந்தத்தை எழுத்தில் நினைவுபடுத்துங்கள்.'],
-    ['Talk through one shared plan and check that you both understood the same thing about time, money or chores.', 'ஒரு கூட்டுத் திட்டத்தைப் பற்றிப் பேசுங்கள். நேரம், செலவு அல்லது வீட்டு வேலை பற்றி இருவருக்கும் ஒரே புரிதல் இருக்கிறதா என்று கேளுங்கள்.'],
-    ['Ask your child to explain something they learned in their own words. Help with the part they find difficult.', 'கற்றதைத் தங்கள் சொற்களில் சொல்லும்படி குழந்தையிடம் கேளுங்கள். அவர்களுக்குக் கடினமாக இருக்கும் பகுதியில் உதவுங்கள்.']
-  ],
-  Moon: [
-    ['Ask existing customers what confused them before adding features or promising a bigger launch.', 'புதிய வசதிகளைச் சேர்ப்பதற்கோ பெரிய அறிமுகத் தேதியை அறிவிப்பதற்கோ முன், இப்போதைய வாடிக்கையாளர்களுக்கு எது குழப்பமாக இருந்தது என்று கேளுங்கள்.'],
-    ['Review household expenses alongside business costs. Keep essential bills visible before agreeing to new spending.', 'தொழில் செலவுடன் வீட்டுச் செலவையும் பாருங்கள். புதிய செலவுக்கு ஒப்புக்கொள்ளும் முன் தவிர்க்க முடியாத செலவுகளைப் பட்டியலிடுங்கள்.'],
-    ['Ask which household responsibility is most tiring at present and agree how to share it this week.', 'தற்போது வீட்டில் எந்தப் பொறுப்பு அதிகச் சோர்வைத் தருகிறது என்று கேளுங்கள். இந்த வாரம் அதை எப்படிப் பகிரலாம் என்று பேசுங்கள்.'],
-    ['Ask what part of the school week feels rushed. Try changing one slot for homework, rest or travel.', 'பள்ளி நாட்களில் எந்த நேரம் அவசரமாக இருக்கிறது என்று கேளுங்கள். வீட்டுப்பாடம், ஓய்வு அல்லது பயண நேரத்தில் ஒரு மாற்றத்தை முயன்று பாருங்கள்.']
-  ],
-  Saturn: [
-    ['Fix a recurring delivery problem before accepting more work. Check whether the next job takes less time.', 'மேலும் வேலை ஏற்கும் முன், வேலையை முடிக்கத் தொடர்ந்து இடையூறு செய்யும் ஒரு சிக்கலைச் சரிசெய்யுங்கள். அடுத்த வேலை விரைவாக முடிகிறதா என்று பாருங்கள்.'],
-    ['List recurring costs and delayed payments. Start by following up the oldest amount or reviewing one regular expense.', 'தொடர்ச்சியான செலவுகளையும் தாமதமான வசூலையும் பட்டியலிடுங்கள். பழைய நிலுவை ஒன்றை நினைவுபடுத்துவதிலோ ஒரு வழக்கமான செலவைப் பார்ப்பதிலோ தொடங்குங்கள்.'],
-    ['Choose one recurring source of friction, such as chores or appointments, and try a new division of work for two weeks.', 'வீட்டு வேலை அல்லது சந்திப்புக்குச் செல்வது போன்ற அடிக்கடி உரசல் வரும் ஒரு பொறுப்பைத் தேர்ந்தெடுங்கள். இரண்டு வாரங்களுக்கு அதை வேறு விதமாகப் பகிர்ந்து பாருங்கள்.'],
-    ['If your child is struggling with a skill, try a short, regular practice with time for breaks and review their progress together.', 'ஒரு திறனைக் கற்கக் குழந்தை சிரமப்பட்டால், இடைவெளியுடன் சிறிது நேரம் தொடர்ந்து பயிற்சி செய்யுங்கள். முன்னேற்றத்தைச் சேர்ந்து பாருங்கள்.']
-  ],
-  Sun: [
-    ['Name who owns each decision on your next project. Agree on how the result will be reviewed.', 'அடுத்த திட்டத்தில் எந்த முடிவை யார் எடுப்பது என்று தெளிவுபடுத்துங்கள். முடிவை எப்படிச் சரிபார்ப்பது என்றும் ஒப்புக்கொள்ளுங்கள்.'],
-    ['Before taking on a contract or expense, write down who approves it, when payment is due, and how you can step back.', 'ஒப்பந்தமோ செலவோ ஏற்கும் முன், யார் ஒப்புதல் தருவது, பணம் எப்போது கொடுக்க வேண்டும், எப்படிப் பின்வாங்கலாம் என்று எழுதி வையுங்கள்.'],
-    ['For a decision that affects both of you, give each person time to say what matters most before choosing a plan.', 'இருவரையும் பாதிக்கும் முடிவில், திட்டத்தைத் தேர்வு செய்யும் முன் அவரவருக்கு எது முக்கியம் என்று சொல்ல நேரம் கொடுங்கள்.'],
-    ['Give your child one responsibility they agree to take on. Explain what you expect and notice their effort.', 'குழந்தை ஏற்க விரும்பும் ஒரு பொறுப்பைக் கொடுங்கள். என்ன எதிர்பார்க்கிறீர்கள் என்று விளக்கி, அவர்களின் முயற்சியைக் கவனியுங்கள்.']
-  ],
-  Jupiter: [
-    ['Review the trial with someone who understands the work. Use actual demand and costs to decide whether to repeat it.', 'அந்த வேலையை அறிந்த ஒருவருடன் சோதனை முயற்சியைப் பாருங்கள். கிடைத்த வாடிக்கையாளர்களையும் செலவையும் வைத்து அதைத் தொடரலாமா என்று முடிவு செய்யுங்கள்.'],
-    ['Look back at actual receipts and expenses. Use the totals to set a realistic target for the next quarter.', 'உண்மையில் வந்த வரவும் ஆன செலவும் எவ்வளவு என்று பாருங்கள். அதை வைத்து அடுத்த மூன்று மாதங்களுக்கு நடைமுறைக்கு ஏற்ற இலக்கை வையுங்கள்.'],
-    ['Make time to talk through one longer-term goal together. Pick a first step you can both support.', 'நீண்டகால இலக்கு ஒன்றைப் பற்றிச் சேர்ந்து பேச நேரம் வையுங்கள். இருவரும் ஆதரிக்கும் முதல் படியைத் தேர்ந்தெடுங்கள்.'],
-    ['If your child is choosing a course or activity, ask a teacher or mentor what trying it first would involve.', 'ஒரு படிப்பையோ செயலையோ குழந்தை தேர்வு செய்தால், அதை முதலில் முயன்று பார்க்க என்ன செய்ய வேண்டும் என்று ஆசிரியரிடமோ வழிகாட்டியிடமோ கேளுங்கள்.']
-  ],
-  Venus: [
-    ['Ask a repeat customer why they returned. Use their answer to refine one offer.', 'மீண்டும் வந்த வாடிக்கையாளரிடம் ஏன் திரும்பி வந்தார் என்று கேளுங்கள். அந்தப் பதிலைக் கொண்டு ஒரு சேவையை மேம்படுத்துங்கள்.'],
-    ['Agree on a limit for optional purchases or celebrations before committing to spend.', 'விருப்பச் செலவு அல்லது கொண்டாட்டத்துக்கு ஒப்புக்கொள்ளும் முன், இருவருக்கும் ஏற்ற செலவு வரம்பைப் பேசுங்கள்.'],
-    ['Plan a small activity you both enjoy and agree who will arrange it.', 'இருவருக்கும் பிடித்த எளிய செயல் ஒன்றைத் திட்டமிட்டு, அதற்கான ஏற்பாட்டை யார் செய்வது என்று பேசுங்கள்.'],
-    ['Make time for a creative activity your child enjoys and let them set the pace.', 'குழந்தைக்குப் பிடித்த படைப்பாற்றல் செயலுக்கு நேரம் வையுங்கள். அவர்களின் வேகத்திலேயே செய்ய விடுங்கள்.']
-  ],
-  Rahu: [
-    ['Verify new leads and test a small delivery before committing resources to a promising proposal.', 'நல்ல வாய்ப்பாகத் தோன்றும் திட்டத்துக்கு நேரமும் பணமும் ஒதுக்கும் முன், தகவல்களைச் சரிபார்த்து ஒரு சிறிய வேலையைச் செய்து பாருங்கள்.'],
-    ['If a tempting offer arrives, check the terms and the total cost before you pay.', 'ஈர்க்கும் சலுகை வந்தால், பணம் கொடுக்கும் முன் அதன் நிபந்தனைகளையும் மொத்தச் செலவையும் பாருங்கள்.'],
-    ['If a new commitment takes up evenings or weekends, agree together how much time it will take.', 'புதிய பொறுப்பு மாலை அல்லது வார இறுதி நேரத்தை எடுத்தால், அதற்கு எவ்வளவு நேரம் கொடுக்கலாம் என்று துணையுடன் பேசுங்கள்.'],
-    ['If a new interest absorbs your child, ask what excites them and agree on time for rest and other commitments.', 'புதிய ஆர்வத்தில் குழந்தை அதிக நேரம் செலவிட்டால், அதில் என்ன பிடித்திருக்கிறது என்று கேளுங்கள். ஓய்வுக்கும் மற்ற பொறுப்புகளுக்கும் நேரம் வையுங்கள்.']
-  ],
-  Ketu: [
-    ['Review a service that takes more time than it earns. Decide whether to simplify it or stop offering it.', 'வருவாயைக் காட்டிலும் அதிக நேரம் எடுக்கும் சேவையைப் பாருங்கள். அதை எளிமைப்படுத்தலாமா அல்லது நிறுத்தலாமா என்று முடிவு செய்யுங்கள்.'],
-    ['Review one unused subscription or ongoing payment and decide whether it still serves a purpose.', 'பயன்படுத்தாத சந்தாவையோ தொடரும் கட்டணத்தையோ பார்த்து, அது இன்னும் தேவையா என்று முடிவு செய்யுங்கள்.'],
-    ['If either of you has gone quiet about a shared issue, invite a conversation at a time that suits you both.', 'பொதுவான ஒரு விஷயத்தில் ஒருவர் பேசாமல் இருந்தால், இருவருக்கும் வசதியான நேரத்தில் பேச அழையுங்கள்.'],
-    ['Check which obligation your child would like to drop or simplify, and agree what can actually change.', 'எந்தப் பொறுப்பைக் குறைக்கவோ விடவோ குழந்தை விரும்புகிறது என்று கேளுங்கள். உண்மையில் எதை மாற்றலாம் என்று சேர்ந்து முடிவு செய்யுங்கள்.']
-  ]
-};
+const CAREER_PATHS = [
+  {
+    title:['If you work for a company','நிறுவனத்தில் பணிபுரிபவர்களுக்கு'],
+    text:[
+      'Look for growth in the work you already do. If you are offered a bigger responsibility, ask what success would look like, what authority comes with it, and when your manager will review the result. Keep examples of work that saved time, improved quality, or helped your team. If you are considering a job change, compare the actual role, pay and workload with what you have now. Use that comparison to decide whether to move.',
+      'இப்போது செய்யும் வேலையிலேயே வளர்ச்சிக்கான வாய்ப்பைப் பாருங்கள். பெரிய பொறுப்பு கிடைத்தால், என்ன முடிவை எதிர்பார்க்கிறார்கள், எந்த முடிவுகளை நீங்களே எடுக்கலாம், உங்கள் வேலையை எப்போது மதிப்பிடுவார்கள் என்று கேளுங்கள். நீங்கள் நேரத்தை மிச்சப்படுத்திய, தரத்தை மேம்படுத்திய அல்லது குழுவுக்கு உதவிய வேலைகளைக் குறித்துவையுங்கள். வேலை மாற நினைத்தால், புதிய பதவி, ஊதியம், பணிச்சுமை ஆகியவற்றை இப்போதைய வேலையுடன் ஒப்பிட்டுப் பாருங்கள்.'
+    ]
+  },
+  {
+    title:['If you already run a business','ஏற்கெனவே தொழில் நடத்துபவர்களுக்கு'],
+    text:[
+      'Start by looking at the business you have. Separate repeat orders from one-off work, and check which services still earn a margin after staff time, materials and follow-up. If feedback is good but work regularly arrives late, fix the delivery bottleneck before adding customers or staff. Expansion is worth considering when demand keeps coming back and collections can cover the extra cost.',
+      'நடந்துகொண்டிருக்கும் தொழிலின் கணக்கிலிருந்து தொடங்குங்கள். தொடர்ந்து வரும் ஆர்டர்களையும் ஒருமுறை மட்டும் கிடைக்கும் வேலைகளையும் பிரித்துப் பாருங்கள். ஊழியர் நேரம், பொருட்கள், வாடிக்கையாளருக்குப் பிறகு அளிக்கும் உதவி ஆகிய செலவுகளுக்குப் பிறகும் எந்தச் சேவையில் லாபம் மிச்சமாகிறது என்று பாருங்கள். தேவை இருந்தும் வேலை அடிக்கடி தாமதமானால், மேலும் ஆட்களைச் சேர்ப்பதற்கோ புதிய ஆர்டர்களை ஏற்பதற்கோ முன் அந்தத் தடையைச் சரிசெய்யுங்கள். மீண்டும் ஆர்டர்கள் வருவதோடு கூடுதல் செலவுக்கு வசூல் போதுமானதாக இருந்தால் விரிவாக்கத்தைப் பரிசீலிக்கலாம்.'
+    ]
+  },
+  {
+    title:['If you are thinking of starting a business','புதிதாகத் தொழில் தொடங்க நினைப்பவர்களுக்கு'],
+    text:[
+      'Choose one problem and one offer you can deliver to a paying customer. Set the scope, price and spending limit before committing. If you have a job or another steady source of income, keep it while you test demand and check any rules that apply to outside work. Consider a larger commitment when people pay, delivery costs are clear, and customers come back or refer others.',
+      'ஒரு குறிப்பிட்ட பிரச்சினையைத் தீர்க்கும் சிறிய சேவையைத் தேர்ந்தெடுங்கள். முதல் கட்டண வேலையை ஏற்கும் முன் என்ன செய்து தருவீர்கள், கட்டணம் என்ன, அதிகபட்சமாக எவ்வளவு செலவிடலாம் என்று முடிவு செய்யுங்கள். நிலையான வருமானம் இருந்தால், தேவையைச் சோதிக்கும் வரை அதைத் தொடருங்கள். நிறுவனத்தில் பணிபுரிந்தால், வெளியே வேலை செய்வதற்கான விதிகளைப் பாருங்கள். வாடிக்கையாளர்கள் பணம் கொடுக்கிறார்கள், செலவு தெளிவாக இருக்கிறது, மீண்டும் வேலை தருகிறார்கள் அல்லது பிறரை அறிமுகப்படுத்துகிறார்கள் என்று தெரிந்த பிறகு பெரிய முதலீட்டைப் பற்றிச் சிந்தியுங்கள்.'
+    ]
+  }
+];
 
 export function decisionReadings(analysis, language='en') {
   const locale = language === 'ta' ? 1 : 0;
-  const date = locale ? taDate : reportDate;
   const reading = topicReading(analysis, language);
-  const work = businessFinanceReading(analysis, language);
+  const career = reading(CAREER_GUIDANCE,analysis.businessLord,['your career lord','தொழில் பாவத்தின் அதிபதி'],[
+    'This transit gives a limited direct career signal. Use the option that fits your current work situation and judge it against what you can observe.',
+    'இந்தப் பெயர்ச்சியில் தொழில் வளர்ச்சி பற்றிய நேரடிக் குறிப்பு குறைவு. உங்கள் தற்போதைய வேலைச் சூழலுக்குப் பொருந்தும் வழியை எடுத்துக்கொண்டு, அங்கு உண்மையில் என்ன நடக்கிறது என்பதைப் பாருங்கள்.'
+  ],10);
+  const finance = reading(FINANCE_GUIDANCE,analysis.incomeLord,['your personal-resources lord','பணப் பாவத்தின் அதிபதி'],[
+    'This transit gives a limited direct money signal. Start by comparing the money you receive with regular expenses and reserves.',
+    'இந்தப் பெயர்ச்சியில் பணம் பற்றிய நேரடிக் குறிப்பு குறைவு. கைக்கு வரும் பணத்தையும் வழக்கமான செலவுகளையும் சேமிப்பையும் ஒப்பிட்டுத் தொடங்குங்கள்.'
+  ]);
   const spouse = reading(SPOUSE_GUIDANCE,analysis.spouseLord,['your partnership lord','திருமண பாவத்தின் அதிபதி'],[
     'If you are in a relationship, start with one concrete concern you can work on together. The nodes give limited direct partnership evidence for this cycle.',
     'துணை இருந்தால், இருவரும் சேர்ந்து கவனிக்கக்கூடிய ஒரு விஷயத்திலிருந்து தொடங்குங்கள். இந்தப் பெயர்ச்சியில் திருமணம் பற்றிய நேரடிக் குறிப்பு குறைவு.'
@@ -288,32 +233,42 @@ export function decisionReadings(analysis, language='en') {
     'If you have children, give them time to explain what they want from school or activities before proposing a change. The nodes give limited direct evidence about children this cycle.',
     'குழந்தைகள் இருந்தால், படிப்பிலோ மற்ற செயல்களிலோ என்ன விரும்புகிறார்கள் என்று சொல்ல நேரம் கொடுங்கள். இந்தப் பெயர்ச்சியில் குழந்தைகள் பற்றிய நேரடிக் குறிப்பு குறைவு.'
   ],5);
+
   const sections = [
-    { title:['Should I stay in my job or build a business?','வேலையைத் தொடரலாமா, தொழில் தொடங்கலாமா?'],
-      answer:[locale
-        ? 'வேலையில் இருந்தால், வருமானத்தைத் தக்கவைத்துக்கொண்டே புதிய யோசனையைச் சிறிய அளவில் சோதியுங்கள். ஏற்கெனவே தொழில் செய்தால், தொடர்ந்து பணம் கொடுக்கும் வாடிக்கையாளர்கள் இருப்பது தெரிந்த பிறகு விரிவாக்கத்தைப் பாருங்கள்.'
-        : 'If you have a job, keep that income while you test the business on a small scale. If you already run a business, look for repeat paying customers before expanding.',work.business].join('\n\n') },
-    { title:['Where could money feel tight?','பண நெருக்கடி எங்கே வரலாம்?'], answer:[work.finance,work.timing].join('\n\n') },
-    { title:['What should I pay attention to with my spouse?','துணையுடனான உறவில் எதைக் கவனிக்கலாம்?'], answer:[spouse.message,spouse.basis].filter(Boolean).join('\n\n') },
-    { title:['How can I support my children?','குழந்தைகளுக்கு எப்படி ஆதரவாக இருக்கலாம்?'], answer:[children.message,children.basis].filter(Boolean).join('\n\n') }
+    {
+      title:['What does this transit suggest for my work or business?','இந்தப் பெயர்ச்சி என் வேலைக்கும் தொழிலுக்கும் என்ன சொல்கிறது?'],
+      reading:career
+    },
+    {
+      title:['Where could money feel tight?','பண நெருக்கடி எங்கே வரலாம்?'],
+      reading:finance,
+      example:[
+        'If you earn a salary, build your regular budget around the take-home amount you actually receive. Count a bonus or reimbursement once it reaches you. If you run a business, distinguish sales, money collected, and what remains after costs. In either case, before taking on a new recurring bill, check whether you could cover it in a slower month.',
+        'சம்பளம் வாங்கினால், கழிவுகள் போகக் கைக்கு வரும் தொகையை வைத்து மாதச் செலவைத் திட்டமிடுங்கள். போனஸ் அல்லது திரும்பக் கிடைக்க வேண்டிய செலவுத் தொகை கைக்கு வந்த பிறகு கணக்கில் சேருங்கள். தொழில் நடத்தினால், விற்பனை, வசூலான தொகை, செலவுக்குப் பின் மிச்சம் ஆகியவற்றைத் தனித்தனியாகப் பாருங்கள். புதிய மாதச் செலவை ஏற்கும் முன் வரவு குறையும் மாதத்திலும் அதைச் செலுத்த முடியுமா என்று பாருங்கள்.'
+      ]
+    },
+    {
+      title:['What should I pay attention to with my spouse?','துணையுடனான உறவில் எதைக் கவனிக்கலாம்?'],
+      reading:spouse,
+      example:[
+        'If a shared concern keeps returning, try one conversation about a recent example. You could say, “This week felt rushed. Which one thing could we plan differently together?” If you agree on a change, try it for a couple of weeks and then ask whether it helped both of you. If this already works for you, protect that routine when other commitments increase.',
+        'ஒரே விஷயம் மீண்டும் மீண்டும் பேசப்படுகிறதென்றால், சமீபத்தில் நடந்த ஒரு சம்பவத்தைப் பற்றிப் பேசுங்கள். “இந்த வாரம் கொஞ்சம் அவசரமாக இருந்தது. நாம் சேர்ந்து எதை வேறு விதமாகத் திட்டமிடலாம்?” என்று கேட்கலாம். ஒரு மாற்றத்தை ஒப்புக்கொண்டால், இரண்டு வாரங்கள் முயன்று அது இருவருக்கும் உதவியதா என்று பேசுங்கள். ஏற்கெனவே நல்ல பழக்கம் இருந்தால், மற்ற பொறுப்புகள் அதிகரிக்கும்போதும் அதற்கான நேரத்தை வைத்துக்கொள்ளுங்கள்.'
+      ]
+    },
+    {
+      title:['How can I support my children?','குழந்தைகளுக்கு எப்படி ஆதரவாக இருக்கலாம்?'],
+      reading:children,
+      example:[
+        'If a child is excited about a new class or activity, start with a short trial they helped choose. Ask what they enjoyed, whether they want to continue, and how it fits with their rest and schoolwork. If the issue is a recurring struggle with a subject, ask which part feels hard and try one small change before adding a new commitment.',
+        'ஒரு புதிய வகுப்பிலோ செயலிலோ குழந்தைக்கு ஆர்வம் இருந்தால், அவர்கள் தேர்வுசெய்ய உதவிய ஒரு சிறிய முயற்சியிலிருந்து தொடங்குங்கள். எது பிடித்தது, தொடர விருப்பமா, ஓய்வுக்கும் பள்ளிப் படிப்புக்கும் நேரம் இருக்கிறதா என்று கேளுங்கள். ஒரு பாடம் தொடர்ந்து சிரமமாக இருந்தால், எந்தப் பகுதி கடினமாக இருக்கிறது என்று கேட்டு, மேலும் ஒரு வகுப்பைச் சேர்க்கும் முன் ஒரு சிறிய மாற்றத்தை முயன்று பாருங்கள்.'
+      ]
+    }
   ];
-  const stages = analysis.cycle?.selected?.stages ?? [];
-  const signals = [
-    topicSignal(analysis,BUSINESS_GUIDANCE),topicSignal(analysis,FINANCE_GUIDANCE),
-    topicSignal(analysis,SPOUSE_GUIDANCE,7),topicSignal(analysis,CHILDREN_GUIDANCE,5)
-  ];
-  return sections.map(({ title, answer }, topic) => {
-    const preferredNode = signals[topic]?.node ?? 0;
-    let previous = [];
-    const windows = stages.flatMap(({ start, end, rahu, ketu }) => {
-      const lords = [rahu, ketu].map(node => nakshatraLord(node?.nakshatra));
-      const changed = [preferredNode, 1-preferredNode].find(i => lords[i] && lords[i] !== previous[i]);
-      previous = lords;
-      if (changed === undefined || !start || !end || start >= end) return [];
-      return [{ date:`${date(start)} - ${date(end)}`, action:DECISION_STAGE_ACTIONS[lords[changed]][topic][locale] }];
-    });
-    return { title:title[locale], answer, windows };
-  });
+  return sections.map(({ title, reading: result, example }, index) => ({
+    title:title[locale],
+    answer:[result.message,example?.[locale],result.basis].filter(Boolean).join('\n\n'),
+    ...(index === 0 && { paths:CAREER_PATHS.map(({title,text})=>({title:title[locale],text:text[locale]})) })
+  }));
 }
 
 function englishContentPage(doc){
@@ -369,34 +324,15 @@ function factRow(doc,label,value){
 function writeDecisionReadings(doc,analysis,language='en'){
   const tamil=language==='ta';
   const writePage=tamil?taPage:page;
-  const newPage=tamil?taContentPage:englishContentPage;
-  const bodyFont=tamil?'Tamil':'Helvetica';
-  const dateFont=tamil?'TamilBold':'Helvetica-Bold';
   const sections=decisionReadings(analysis,language);
   const first=sections[0];
   const firstCard=measureCard(doc,`1. ${first.title}`,first.answer,language);
   writePage(doc,tamil?'உங்கள் கேள்விகளுக்கு நேரடி பதில்கள்':'Your questions, answered',
-    tamil?'கீழே உள்ள தேதிகள் எந்த விஷயத்தைக் கவனிக்கலாம் என்று காட்டுகின்றன. ஒரு நிகழ்வு நடக்கும் என்று அவை உறுதி தருவதில்லை.'
-      :'These dates suggest when to pay attention to each issue. Read them as review points for real decisions.',firstCard.height);
-  for(const [index,{title,answer,windows}] of sections.entries()){
+    tamil?'இந்த வாசிப்பு முழுப் பெயர்ச்சிக் காலத்துக்கும் பொருந்தும். வேலை மற்றும் தொழில் பகுதியில் உங்கள் தற்போதைய சூழலுக்குப் பொருந்தும் பகுதியைப் படியுங்கள்.'
+      :'Each answer covers the full transit. In the work section, read the guidance that fits your current situation.',firstCard.height);
+  for(const [index,{title,answer,paths=[]}] of sections.entries()){
     card(doc,`${index+1}. ${title}`,answer,index%2?C.pale:C.mint,null,language);
-    for(const {date,action} of windows){
-      doc.font(dateFont).fontSize(9);
-      const dateHeight=doc.heightOfString(date,{width:154});
-      doc.font(bodyFont).fontSize(tamil?9.25:9.5);
-      const height=Math.max(dateHeight,doc.heightOfString(action,{width:320,lineGap:3}))+12;
-      if(doc.y+height>735){
-        newPage(doc);
-        doc.fillColor(C.teal).font(dateFont).fontSize(10).text(`${index+1}. ${title}`,56,doc.y,{width:480});
-        doc.y+=10;
-      }
-      const y=doc.y;
-      doc.fillColor(C.teal).font(dateFont).fontSize(9).text(date,56,y,{width:154});
-      doc.fillColor(C.ink).font(bodyFont).fontSize(tamil?9.25:9.5).text(action,224,y,{width:320,lineGap:3});
-      doc.moveTo(56,y+height-6).lineTo(544,y+height-6).strokeColor(C.line).stroke();
-      doc.y=y+height+3;
-    }
-    doc.y+=10;
+    for(const path of paths)card(doc,path.title,path.text,C.white,null,language);
   }
 }
 function chart(doc,placements,subtitle,x,y){
