@@ -610,9 +610,12 @@ export function meeraConfigured(env = process.env) {
   return Boolean(env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim());
 }
 
-export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
+export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date() }, env = process.env, fetchImpl = fetch) {
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new Error('Meera is not configured yet.');
+  const cycle = chart?.rahu_ketu_cycle;
+  const cycleStatus = cycle?.meanNodeCycle && asOf < new Date(cycle.meanNodeCycle.start)
+    ? 'This sign change is still in the future at the time of the question. Use future tense for the shift and its placements.' : '';
   const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Aim for 110–170 words in short plain-text paragraphs.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
@@ -621,6 +624,7 @@ Use an Antardasha boundary as a review point, without casting it as an ideal, gu
 Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
 The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
 For a dated Rahu–Ketu question, follow the dedicated cycle section and open with what changes in everyday life. Distinguish transit placements from birth placements. For timing, explain what to watch for soon after the shift and use up to two supplied Dasha dates to describe later phases. If there is no usable Dasha schedule, suggest what to watch for over the first few weeks and how to respond as the cycle progresses. Skip generic disclaimers, missing-data commentary, and promises of specific events.
+${cycleStatus}
 
 VERIFIED CHART FACTS:
 ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}
@@ -684,7 +688,7 @@ export async function createRishiReply({ question, chart, history = [], language
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
   if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return inLanguage(secondMarriageReply(chart));
   if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion|consulting)\b/i.test(question)) return inLanguage(businessReply(question,chart,asOf));
-  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|(?:my|our) relationships?)\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
+  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|relationships? (?:themes|timing|outlook|forecast)|(?:my|our) relationships?|marriage (?:themes|timing|outlook|forecast))\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);
   const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person. ${chatLanguageInstruction(language)}
@@ -692,7 +696,7 @@ export async function createRishiReply({ question, chart, history = [], language
 ACCURACY RULES:
 - Base every conclusion on VERIFIED CHART FACTS below. You may interpret those facts using established Vedic astrology principles, but never invent a placement, degree, Dasha, transit, date, aspect, event, or certainty.
 - Each natal planet appears exactly once. Its supplied house is final. degree_in_sign is already within 0–30 degrees; never present it as an absolute zodiac degree.
-- Use the exact supplied Dasha level labels. Never merge or rename levels. For example, never call a Mahadasha/Antardasha pair a "Moon-Jupiter sub-period".
+- Use the exact supplied Dasha level labels and the dates attached to each level. Never merge or rename levels, or use the longer Antardasha dates for a shorter Pratyantardasha.
 - derived_vedic_chart contains deterministic house lords, occupants, conjunctions, and classical aspects. Treat it as verified input. An empty house is not a reason to refuse a reading: assess its sign, lord, lord placement, aspects, relevant Dasha lords, and transits.
 - House occupancy is neutral by itself. Never call a house weak, unsupported, delayed, favourable, or unfavourable merely because its occupants are "none". Never describe a house as empty when occupants are listed.
 - Do not use the words "empty", "unoccupied", or "unsupported" for a house in the final answer. When a house has no occupants, discuss its sign, lord, lord placement, and aspects without treating absence as evidence.
@@ -726,6 +730,7 @@ NON-NEGOTIABLE CHECKS:
 - Never use an unoccupied house as positive or negative evidence. Do not use the words empty, unoccupied, or unsupported for a house.
 - A planet occupies only the natal house stated in the fact sheet. Do not move it to another house.
 - Call a planet active in Dasha only if it is listed in the Dasha section.
+- Keep each Dasha date with its own level. Remove a shorter sub-period if its own dates were not supplied.
 - A dated transit snapshot proves only that date. Do not claim a planet enters, stays, moves through, or shifts across a longer period.
 - Remove claims that a date is ideal or required for a decision, and remove assumptions about someone's gender, feelings, circumstances or future decisions.
 - Do not invent a Dosha, divisional-chart result, aspect, conjunction, date, event, or guarantee.

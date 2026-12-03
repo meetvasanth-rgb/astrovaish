@@ -399,7 +399,7 @@ export function createServer() {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
             sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language, asOf:now })),
-            sharedChart.then(chart => createMeeraReply({ question, chart, language })),
+            sharedChart.then(chart => createMeeraReply({ question, chart, language, asOf:now })),
             createAstroChatReply(astroInput)
           ]);
           const answers = replies.map((result, index) => ({

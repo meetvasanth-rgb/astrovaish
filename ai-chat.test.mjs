@@ -210,6 +210,10 @@ test('love-life timing uses confirmed Dasha boundaries without prescribing dates
   assert.match(reply, /connection.*regular conversations/);
   assert.match(reply, /Moon Antardasha ends on 30 January 2027.*planning checkpoint/);
   assert.doesNotMatch(reply, /2 December|occupants|Prana Dasha|UTC|House [0-9]/i);
+  const themesQuestion = 'Based on my horoscope, what relationship themes and timing should I pay attention to over the next six months? I’m married.';
+  const themesReply = await createRishiReply({ question:themesQuestion, chart, asOf:new Date('2026-12-03T06:00:00Z') }, {},
+    () => assert.fail('Relationship-themes wording should use the same chart logic'));
+  assert.equal(themesReply, reply);
 });
 
 test('a personal marriage disclosure gets a direct reply without astrology or a model call', async () => {
