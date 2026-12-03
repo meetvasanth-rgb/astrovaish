@@ -9,6 +9,7 @@ import { clearSessionCookie, consumeUsage, createSession, deleteSession, initial
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
+import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -21,6 +22,7 @@ const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; cha
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const forecastCache = new Map();
+const savedForecastCache = new Map();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 const FORECAST_TTL = 6 * 60 * 60 * 1000;
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
@@ -214,8 +216,63 @@ export async function forecastProviderCall(endpoint, payload = {}, fetchImpl = f
   const response = await fetchImpl(`https://json.astrologyapi.com/v1/${endpoint}`, { method:'POST', headers, body, signal:AbortSignal.timeout(20000) });
   const content = await response.text();
   let data; try { data = JSON.parse(content); } catch { data = {}; }
-  if (!response.ok) throw new Error(String(data?.message || data?.error || 'The forecast provider rejected this request.').slice(0,300));
+  if (!response.ok || data?.status === false) throw new Error(String(data?.message || data?.error || 'The forecast provider rejected this request.').slice(0,300));
   return data;
+}
+
+async function cachedSavedForecast(key, run) {
+  const cached = savedForecastCache.get(key);
+  if (cached && Date.now() - cached.createdAt < FORECAST_TTL) return { data:await cached.result, cacheHit:true };
+  if (savedForecastCache.size >= 512) {
+    for (const [entryKey, entry] of savedForecastCache) {
+      if (Date.now() - entry.createdAt >= FORECAST_TTL) savedForecastCache.delete(entryKey);
+    }
+    if (savedForecastCache.size >= 512) savedForecastCache.delete(savedForecastCache.keys().next().value);
+  }
+  const entry = { createdAt:Date.now(), result:Promise.resolve().then(run) };
+  savedForecastCache.set(key, entry);
+  try {
+    return { data:await entry.result, cacheHit:false };
+  } catch (error) {
+    if (savedForecastCache.get(key) === entry) savedForecastCache.delete(key);
+    throw error;
+  }
+}
+
+async function chartForecastFor(userId, birth, window) {
+  const profileKey = `${userId}|${cacheKey(birth)}`;
+  const day = window.start.toISOString().slice(0,10);
+  const natal = async () => {
+    const known = await loadAiProfile(userId, birth);
+    if (known) return known;
+    const result = await providerCall('planets', birth);
+    if (!result.ok || !Array.isArray(result.data) || !result.data.length) throw new Error('Your birth chart is temporarily unavailable. Please try again.');
+    await saveAiProfile(userId, birth, result.data);
+    return result.data;
+  };
+  const optionalCalculation = async (key, endpoint, input) => {
+    const result = await cachedSavedForecast(key, async () => {
+      const response = await providerCall(endpoint, input);
+      if (!response.ok) throw new Error('A forecast calculation is temporarily unavailable.');
+      return response.data;
+    }).catch(() => null);
+    return result?.data ?? null;
+  };
+  const [natalResult, dasha, samples] = await Promise.all([
+    cachedSavedForecast(`natal|${profileKey}`, natal),
+    optionalCalculation(`dasha|${profileKey}|${day}`, 'current_vdasha', birth),
+    Promise.all(window.checkpoints.map(async date => {
+      const input = forecastTransitInput(date, window.timeZone);
+      const planets = await optionalCalculation(`transit|${cacheKey(input)}`, 'planets', input);
+      return { day:date, planets:Array.isArray(planets) ? planets : [] };
+    }))
+  ]);
+  const major = chartContext(natalResult.data, dasha).current_vimshottari_dasha_levels
+    .find(({ level }) => level.startsWith('Mahadasha'))?.planet.toLowerCase();
+  const needsSchedule = ['monthly','yearly'].includes(window.period);
+  const schedule = needsSchedule && ['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)
+    ? await optionalCalculation(`antardasha|${profileKey}|${major}`, `sub_vdasha/${major}`, birth) : [];
+  return buildChartForecast({ window, natal:natalResult.data, dasha, schedule, samples });
 }
 
 function safeFilename(name) {
@@ -334,14 +391,15 @@ export function createServer() {
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
         if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
         if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
-        const limit = Math.max(1, Math.min(100, Number(process.env.ASTROVAISH_AI_DAILY_LIMIT) || 20));
+        const configuredLimit = Number(process.env.ASTROVAISH_AI_DAILY_LIMIT);
+        const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : null;
         const userId = currentUser.id;
         const now = new Date();
         const nodeRequest = rahuKetuRequest(question, now);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         if (specialist === 'astro-chat') {
-          await consumeUsage(userId, 'AI astrologer questions', limit);
+          if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
           const reply = await createAstroChatReply({ ...astroInput, userId });
           await saveAiMessage(userId, 'user', question, specialist);
           await saveAiMessage(userId, 'assistant', reply, specialist);
@@ -394,7 +452,7 @@ export function createServer() {
           }
           return chart;
         };
-        await consumeUsage(userId, 'AI astrologer questions', limit);
+        if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
         if (specialist === 'compare') {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
@@ -461,11 +519,38 @@ export function createServer() {
     }
     if (req.method === 'POST' && pathname === '/api/forecast') {
       try {
-        await consumeUsage(currentUser.id,'horoscope',20);
         const payload = await readJson(req);
         const type = String(payload.type||'').toLowerCase();
+        if (type === 'personal' || type === 'numerology') {
+          const profile = await loadBirthProfile(currentUser.id);
+          if (!profile?.birth) return send(res,409,{error:'Enter and save your birth details to see this reading.',code:'birth_profile_required'});
+          const birth = validateBirth(profile.birth);
+          const userKey = `${currentUser.id}|${cacheKey(birth)}`;
+          if (type === 'numerology') {
+            const name = (profile.name || currentUser.name || '').trim();
+            if (!name) return send(res,409,{error:'Add your name to your saved birth details to see your numerology.'});
+            const { day, month, year } = birth;
+            const result = await cachedSavedForecast(`numerology|${userKey}|${name}`, async () => {
+              await consumeUsage(currentUser.id,'horoscope',20);
+              const data = await forecastProviderCall('numero_table',{day,month,year,name});
+              return numerologySummary(data);
+            });
+            return send(res,200,{type,...result});
+          }
+          const window = forecastWindow(payload.period,payload.timeZone);
+          const forecastKey = `personal|${userKey}|${window.period}|${window.start.toISOString()}|${window.timeZone}`;
+          const result = await cachedSavedForecast(forecastKey, async () => {
+            await consumeUsage(currentUser.id,'horoscope',20);
+            return chartForecastFor(currentUser.id,birth,window);
+          });
+          if (result.data.checkpoints.length < result.data.plannedCheckpoints) savedForecastCache.delete(forecastKey);
+          return send(res,200,{type,...result});
+        }
+        await consumeUsage(currentUser.id,'horoscope',20);
         if (type === 'vedic') {
-          const birth = validateBirth(payload.birth);
+          const savedBirth = payload.birth ?? (await loadBirthProfile(currentUser.id))?.birth;
+          if (!savedBirth) return send(res,409,{error:'Enter and save your birth details to see this reading.',code:'birth_profile_required'});
+          const birth = validateBirth(savedBirth);
           const key = `vedic|${cacheKey(birth)}|${new Date().toISOString().slice(0,10)}`;
           const cached = forecastCache.get(key); if (cached && Date.now()-cached.createdAt<FORECAST_TTL) return send(res,200,{type,data:cached.data,cacheHit:true});
           const data = await forecastProviderCall('daily_nakshatra_prediction',birth); forecastCache.set(key,{createdAt:Date.now(),data}); return send(res,200,{type,data,cacheHit:false});
