@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
-import { analyseRahuKetu, buildRahuKetuPdf, businessFinanceReading, tamilTransitStageNotes } from './rahu-ketu-report.mjs';
+import { analyseRahuKetu, buildRahuKetuPdf, businessFinanceReading, decisionReadings } from './rahu-ketu-report.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 import { forecastTransitInput, forecastWindow } from './chart-forecast.mjs';
 
@@ -588,19 +588,39 @@ test('Rahu Ketu analysis calculates transit houses and creates a PDF', async () 
   assert.ok(tamilPdf.length>100_000);
 });
 
-test('Tamil report timeline explains what changes between consecutive ranges', () => {
+test('Rahu–Ketu answers link each decision to the same calculated phase windows in English and Tamil', () => {
   const stages = [
-    {start:'2026-12-06',end:'2027-04-10',rahu:{nakshatra:'Dhanishta'},ketu:{nakshatra:'Ashlesha'}},
+    {start:'2026-12-05',end:'2027-04-10',rahu:{nakshatra:'Dhanishta'},ketu:{nakshatra:'Ashlesha'}},
     {start:'2027-04-10',end:'2027-08-14',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Ashlesha'}},
-    {start:'2027-08-14',end:'2027-12-18',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Pushya'}}
+    {start:'2027-08-14',end:'2027-12-18',rahu:{nakshatra:'Shravana'},ketu:{nakshatra:'Pushya'}},
+    {start:'2027-12-18',end:'2028-04-21',rahu:{nakshatra:'Uttara Ashadha'},ketu:{nakshatra:'Pushya'}},
+    {start:'2028-04-21',end:'2028-06-24',rahu:{nakshatra:'Uttara Ashadha'},ketu:{nakshatra:'Punarvasu'}}
   ];
-  const notes = tamilTransitStageNotes(stages);
-  assert.deepEqual(notes.map(note => note.start), stages.map(stage => stage.start));
-  assert.match(notes[0].text, /சிறிய முயற்சி.*குறுஞ்செய்தியில்/);
-  assert.match(notes[1].text, /வீட்டுப் பொறுப்புகளுக்கும் ஓய்வுக்கும்/);
-  assert.doesNotMatch(notes[1].text, /குறுஞ்செய்தியில்/);
-  assert.match(notes[2].text, /இடையூறு செய்யும் ஒரு சிக்கலை/);
-  assert.doesNotMatch(notes[2].text, /வீட்டுப் பொறுப்புகளுக்கும் ஓய்வுக்கும்/);
+  const analysis = analyseRahuKetu({
+    natalPlanets:[{name:'Ascendant',sign:'Aries'},{name:'Moon',sign:'Virgo'},{name:'Venus',sign:'Gemini'},{name:'Sun',sign:'Taurus'},{name:'Saturn',sign:'Virgo'}],
+    transitPlanets:[{name:'Rahu',sign:'Capricorn'},{name:'Ketu',sign:'Cancer'}],
+    cycle:{selected:{start:stages[0].start,end:stages.at(-1).end,stages}}
+  });
+  const english = decisionReadings(analysis);
+  const tamil = decisionReadings(analysis,'ta');
+  assert.equal(english.length,4);
+  for (const {windows} of english) {
+    assert.equal(windows.length,5);
+    assert.equal(new Set(windows.map(({action}) => action)).size,5);
+    assert.equal(windows.at(-1).date,'21 April 2028 - 24 June 2028');
+  }
+  assert.match(english[0].answer,/keep that income.*small scale/);
+  assert.match(english[0].windows[1].action,/existing customers/);
+  assert.match(english[1].windows[1].action,/household expenses/);
+  assert.match(english[2].answer,/If work crowds out time together.*\n\nTransit Ketu is in house 4 from your Ascendant.*Venus is in house 3/);
+  assert.match(english[3].answer,/If you have children.*\n\nTransit Rahu is in house 5 from your birth Moon.*Sun is in house 2/);
+  assert.equal(tamil[0].windows[1].date,'10 ஏப்ரல் 2027 - 14 ஆகஸ்ட் 2027');
+  assert.match(tamil[2].answer,/துணையுடன் செலவிடும் நேரம்/);
+  assert.match(tamil[3].windows[2].action,/தொடர்ந்து பயிற்சி/);
+  const calculationMissing = decisionReadings({...analysis,cycle:null,rahu:{},ketu:{},spouseLord:null,childrenLord:null});
+  assert.ok(calculationMissing.every(({windows}) => !windows.length));
+  assert.match(calculationMissing[2].answer,/limited direct partnership evidence/);
+  assert.match(calculationMissing[3].answer,/limited direct evidence about children/);
 });
 
 test('horoscope calls use the existing access token and requested endpoint', async () => {
