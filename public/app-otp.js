@@ -23,6 +23,8 @@ const kundliMessage = document.querySelector('#kundli-message');
 const rahuButton = document.querySelector('#rahu-button');
 const rahuMessage = document.querySelector('#rahu-message');
 const rahuLanguage = document.querySelector('#rahu-language');
+const rahuInterpretation = document.querySelector('#rahu-interpretation');
+const rahuClaudeNote = document.querySelector('#rahu-claude-note');
 const forecastResult = document.querySelector('#forecast-result');
 const forecastMessage = document.querySelector('#forecast-message');
 const numerologyResult = document.querySelector('#numerology-result');
@@ -519,15 +521,38 @@ kundliDownload.addEventListener('click', async () => {
   catch(error){message(kundliMessage,error.message,'error');} finally{kundliDownload.disabled=false;}
 });
 
-async function generateRahu(details) {
-  rahuButton.disabled=true; message(rahuMessage,'Calculating natal and current Rahu–Ketu positions…');
-  try { await saveActiveProfile(details); const language=rahuLanguage.value; const response=await fetch('/api/rahu-ketu-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,language})}); const suffix=language==='ta'?'rahu-ketu-tamil-report':'rahu-ketu-report'; await downloadResponse(response,`astrovaish-${String(details.name).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${suffix}.pdf`); message(rahuMessage,language==='ta'?'உங்கள் ராகு–கேது அறிக்கை பதிவிறக்கம் செய்யப்பட்டது.':'Your Rahu–Ketu report has downloaded.','success'); }
-  catch(error){message(rahuMessage,error.message,'error');} finally{rahuButton.disabled=false;}
+rahuInterpretation.addEventListener('change', () => {
+  rahuClaudeNote.hidden = rahuInterpretation.value !== 'claude';
+});
+
+async function generateRahu(details, {language,interpretation}) {
+  rahuButton.disabled=true;
+  rahuLanguage.disabled=true;
+  rahuInterpretation.disabled=true;
+  message(rahuMessage,interpretation==='claude'
+    ? 'Calculating your chart and writing the Claude interpretation…'
+    : 'Calculating natal and current Rahu–Ketu positions…');
+  try {
+    const response=await fetch('/api/rahu-ketu-report',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...details,language,interpretation})
+    });
+    const suffix=`rahu-ketu${language==='ta'?'-tamil':''}${interpretation==='claude'?'-claude':''}-report`;
+    await downloadResponse(response,`astrovaish-${String(details.name).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${suffix}.pdf`);
+    message(rahuMessage,language==='ta'?'உங்கள் ராகு–கேது அறிக்கை பதிவிறக்கம் செய்யப்பட்டது.':'Your Rahu–Ketu report has downloaded.','success');
+  } catch(error) {
+    message(rahuMessage,error.message,'error');
+  } finally {
+    rahuButton.disabled=false;
+    rahuLanguage.disabled=false;
+    rahuInterpretation.disabled=false;
+  }
 }
 
 rahuButton.addEventListener('click', async () => {
   message(rahuMessage,'Checking your birth details…');
-  try { const details=await birthPayload(); message(rahuMessage); await withVerifiedAccount(()=>generateRahu(details)); }
+  const options={language:rahuLanguage.value,interpretation:rahuInterpretation.value};
+  try { const details=await birthPayload(); message(rahuMessage); await withVerifiedAccount(()=>generateRahu(details,options)); }
   catch(error){message(rahuMessage,error.message,'error');}
 });
 

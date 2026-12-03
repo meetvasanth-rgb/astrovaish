@@ -7,7 +7,7 @@
   <meta name="description" content="Personal Kundli reports, Rahu–Ketu guidance and daily Vedic forecasts.">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
-  <script src="/app-otp.js?v=6" defer></script>
+  <script src="/app-otp.js?v=7" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -50,6 +50,8 @@
             <div id="rahu-panel" class="service-panel panel" hidden>
               <span class="section-number">CURRENT TRANSIT</span><h2>Rahu–Ketu report</h2><p>See where Rahu and Ketu are moving through your chart, with original guidance for career, money, relationships, family and wellbeing.</p><div class="service-highlight">Natal chart + current sidereal transit</div>
               <label class="report-language">Report language <select id="rahu-language"><option value="en">English</option><option value="ta">தமிழ்</option></select></label>
+              <label class="report-language">Interpretation <select id="rahu-interpretation"><option value="astrovaish">Astrovaish</option><option value="claude">Claude · chart first</option></select></label>
+              <p id="rahu-claude-note" hidden>Claude receives the calculated chart placements to write the interpretation.</p>
               <button id="rahu-button" type="button">Create Rahu–Ketu report</button><p id="rahu-message" class="form-message" role="status"></p>
             </div>
             <div id="forecast-panel" class="service-panel panel" hidden>
