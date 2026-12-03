@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
@@ -14,6 +15,7 @@ import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from 
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
+import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -375,6 +377,8 @@ function safeFilename(name) {
 }
 
 export function createServer() {
+  const tarotRequests = new Map();
+  let activeTarotReplies = 0;
   return http.createServer(async (req, res) => {
     const previewUser = process.env.PREVIEW_USER;
     const previewPassword = process.env.PREVIEW_PASSWORD;
@@ -389,6 +393,42 @@ export function createServer() {
     }
     const requestUrl = new URL(req.url, 'http://localhost');
     const pathname = requestUrl.pathname;
+    if (req.method === 'POST' && pathname === '/api/tarot-guide') {
+      if (!/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '')) {
+        return send(res, 415, { error:'Send the Tarot question as JSON.' });
+      }
+      if (!process.env.SARVAM_API_KEY?.trim()) return send(res, 503, { error:'The Tarot guide is temporarily unavailable.' });
+      let input;
+      try {
+        input = await prepareTarotQuestion(await readJson(req, 14_000));
+      } catch (error) {
+        if (error.code === 'ERR_MODULE_NOT_FOUND') return send(res, 503, { error:'The Tarot guide is temporarily unavailable.' });
+        return send(res, 400, { error:error instanceof SyntaxError ? 'Enter a valid Tarot question.' : error.message });
+      }
+
+      const forwarded = req.headers?.['x-real-ip'];
+      const address = process.env.RAILWAY_ENVIRONMENT && typeof forwarded === 'string' && isIP(forwarded)
+        ? forwarded : (req.socket?.remoteAddress || 'local');
+      const now = Date.now();
+      for (const [key, value] of tarotRequests) {
+        if (value.until <= now) tarotRequests.delete(key);
+      }
+      const client = tarotRequests.get(address);
+      if (client?.count >= 12) return send(res, 429,
+        { error:'The guide is getting too many requests. Try again shortly.' }, { 'Retry-After':String(Math.ceil((client.until - now) / 1000)) });
+      if (activeTarotReplies >= 6 || (!client && tarotRequests.size >= 1024)) return send(res, 429,
+        { error:'The guide is busy. Try again shortly.' }, { 'Retry-After':'5' });
+
+      tarotRequests.set(address, client ? { ...client, count:client.count + 1 } : { count:1, until:now + 60_000 });
+      activeTarotReplies++;
+      try {
+        return send(res, 200, { reply:await explainTarotSpread(input) });
+      } catch {
+        return send(res, 503, { error:'The Tarot guide is temporarily unavailable. Please try again.' });
+      } finally {
+        activeTarotReplies--;
+      }
+    }
     if (req.method === 'POST' && pathname === '/api/auth/register') {
       try {
         const user = await registerUser(await readJson(req));
@@ -863,7 +903,7 @@ export function createServer() {
       } catch { send(res, 404, { error: 'Not found.' }); }
       return;
     }
-    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/tarot', '/tarot.js', '/tarot.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/tarot', '/tarot.js', '/tarot.css', '/tarot-deck.js'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
     const filename = pathname === '/' ? 'index.html' : pathname === '/tarot' ? 'tarot.html' : pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));

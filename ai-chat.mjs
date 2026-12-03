@@ -748,7 +748,7 @@ function businessReply(question, chart, asOf) {
   return [lead, evidence, timing, 'Set a review before you start. If nobody will pay the proposed price or delivery costs exceed the agreed fee, revise the offer before taking on fixed costs.'].filter(Boolean).join('\n\n');
 }
 
-async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, maxTokens=900 } = {}) {
+export async function sarvamCompletion(messages, env, fetchImpl, { temperature=.18, maxTokens=900 } = {}) {
   const response = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
     method: 'POST',
     headers: { 'api-subscription-key': env.SARVAM_API_KEY, 'Content-Type': 'application/json' },
