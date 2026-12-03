@@ -636,7 +636,11 @@ test('Rahu–Ketu covers different work situations without turning every answer 
   });
   const english=decisionReadings(analysis);
   const tamil=decisionReadings(analysis,'ta');
-  assert.equal(english.length,4);
+  assert.equal(english.length,5);
+  assert.equal(english[1].title,'Financial Outlook');
+  assert.equal(tamil[1].title,'நிதிநிலை பலன்கள்');
+  assert.equal(english[2].title,'Property and Vehicle Outlook');
+  assert.match(english[2].answer,/For land or a home[\s\S]*For a car[\s\S]*your home and vehicle lord/);
   const [employee,owner,starter]=english[0].paths;
   assert.match(employee.title,/work for a company/);
   assert.match(employee.text,/manager.*job change/);
@@ -653,13 +657,13 @@ test('Rahu–Ketu covers different work situations without turning every answer 
     assert.ok(readings.slice(1).every(section=>!('paths' in section)));
   }
   assert.match(english[1].answer,/earn a salary[\s\S]*run a business/);
-  assert.match(english[2].answer,/If work crowds out time together[\s\S]*Transit Ketu is in house 4 from your Ascendant.*Venus is in house 3/);
-  assert.match(english[3].answer,/If you have children[\s\S]*Transit Rahu is in house 5 from your birth Moon.*Sun is in house 2/);
+  assert.match(english[3].answer,/If work crowds out time together[\s\S]*Transit Ketu is in house 4 from your Ascendant.*Venus is in house 3/);
+  assert.match(english[4].answer,/If you have children[\s\S]*Transit Rahu is in house 5 from your birth Moon.*Sun is in house 2/);
   const noCycle=decisionReadings({...analysis,cycle:null});
   assert.deepEqual(noCycle,english);
   const partial=decisionReadings({...analysis,rahu:{},ketu:{},spouseLord:null,childrenLord:null});
-  assert.match(partial[2].answer,/limited direct partnership evidence/);
-  assert.match(partial[3].answer,/limited direct evidence about children/);
+  assert.match(partial[3].answer,/limited direct partnership evidence/);
+  assert.match(partial[4].answer,/limited direct evidence about children/);
 });
 
 test('Claude writes the same report sections from placements without receiving birth details', async () => {
@@ -668,27 +672,31 @@ test('Claude writes the same report sections from placements without receiving b
     transitPlanets:[{name:'Rahu',sign:'Capricorn'},{name:'Ketu',sign:'Cancer'}],
     cycle:{selected:{start:'2026-12-05',end:'2028-06-24',stages:[]}}
   });
-  const prose=Object.fromEntries(['career','employee','owner','starter','finance','spouse','children'].map(key=>
-    [key,`A distinct ${key} interpretation for the full transit should give a clear and useful example.`]));
+  const prose=Object.fromEntries(['career','employee','owner','starter','finance','property','spouse','children'].map(key=>
+    [key,Object.fromEntries(['outlook','opportunity','practical'].map(part=>
+      [part,`A distinct ${key} ${part} interpretation for the full transit should give a clear and useful example.`]))]));
   const result=await writeClaudeRahuKetuReading(analysis,'en',{CLAUDE_API_KEY:'test-key'},async (url,request) => {
     assert.equal(url,'https://api.anthropic.com/v1/messages');
     const body=JSON.parse(request.body);
     const input=JSON.parse(body.messages[0].content);
     assert.equal(input.placements.transitRahu.ascendantHouse,10);
     assert.equal(input.placements.careerLord.planet,'Saturn');
+    assert.equal(input.placements.homeAndVehicleLord.planet,'Moon');
+    assert.equal(input.placements.propertyAreaActivated,true);
     assert.deepEqual(Object.keys(input.sections),Object.keys(prose));
     assert.doesNotMatch(body.messages[0].content,/2026|2028|birthDate|email|latitude|placeOfBirth/);
     return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(prose)}]});
   });
-  assert.deepEqual(result,prose);
-  const [career,finance]=decisionReadings(analysis,'en',result);
-  assert.match(career.answer,/distinct career interpretation[\s\S]*Transit Rahu is in house 10/);
-  assert.deepEqual(career.paths.map(path=>path.text),[prose.employee,prose.owner,prose.starter]);
-  assert.match(finance.answer,/distinct finance interpretation/);
+  assert.deepEqual(result,Object.fromEntries(Object.entries(prose).map(([key,parts])=>[key,Object.values(parts)])));
+  const [career,finance,property]=decisionReadings(analysis,'en',result);
+  assert.match(career.answer,/distinct career outlook interpretation[\s\S]*Transit Rahu is in house 10/);
+  assert.deepEqual(career.paths.map(path=>path.prose),[result.employee,result.owner,result.starter]);
+  assert.match(finance.answer,/finance outlook[\s\S]*finance opportunity[\s\S]*finance practical/);
+  assert.match(property.answer,/property outlook[\s\S]*your home and vehicle lord/);
   const pdf=await buildRahuKetuPdf({name:'Test Reader',birth:{...birth,place:'Chennai'},analysis,claude:result});
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
   assert.ok((pdf.toString('latin1').match(/\/Type \/Page\b/g)??[]).length >= 3);
-  const invalid={...prose,finance:'On 5 December 2026, write one prediction for this particular date as a specific fact.'};
+  const invalid={...prose,finance:{...prose.finance,practical:'On 5 December 2026, write one prediction for this particular date as a specific fact.'}};
   await assert.rejects(writeClaudeRahuKetuReading(analysis,'en',{CLAUDE_API_KEY:'test-key'},async ()=>
     Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(invalid)}]})),/could not prepare/);
 });

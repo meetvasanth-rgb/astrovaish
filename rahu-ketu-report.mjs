@@ -82,6 +82,7 @@ export function analyseRahuKetu({ natalPlanets, transitPlanets, cycle=null, dash
     natalKetu:nodePlacement(findPlanet(natalPlanets,'Ketu'),ascendantSign,moonSign),
     rahu,ketu,cycle,dasha:activeDasha(dasha,cycle?.selected?.start||new Date().toISOString()),
     businessLord:birthHouseLord(natalPlanets,ascendantSign,10), incomeLord:birthHouseLord(natalPlanets,ascendantSign,2),
+    propertyLord:birthHouseLord(natalPlanets,ascendantSign,4),
     spouseLord:birthHouseLord(natalPlanets,ascendantSign,7), childrenLord:birthHouseLord(natalPlanets,ascendantSign,5),
     templeAssessment:assessTempleChart(natalPlanets)
   };
@@ -138,6 +139,15 @@ const FINANCE_GUIDANCE = {
   12:[
     ['Expenses or overhead may take more attention. Review recurring charges and leave room in your plan for irregular bills.', 'மறைமுகச் செலவுகளுக்கும் வழக்கமான கட்டணங்களுக்கும் கவனம் தேவை. தொடர் செலவுகளைப் பார்த்து, அவ்வப்போது வரும் செலவுக்கும் இடம் வைத்துக்கொள்ளுங்கள்.'],
     ['Simplify quiet drains on your budget. Review subscriptions, unused services and small charges that repeat.', 'கணக்கில் தெரியாமல் சேரும் செலவுகளைக் குறையுங்கள். சந்தாக்கள், பயன்படுத்தாத சேவைகள், திரும்பத் திரும்ப வரும் சிறிய கட்டணங்களைப் பாருங்கள்.']
+  ]
+};
+
+const PROPERTY_GUIDANCE = {
+  4: [
+    ['Your chart brings home, land and transport decisions into focus. A real change in space or travel needs could make buying or replacing something worth exploring. Compare that need with what an upgrade would cost to maintain.',
+     'வீடு, நிலம், வாகனம் பற்றிய முடிவுகள் இந்தப் பெயர்ச்சியில் கவனம் பெறலாம். வீட்டில் இடம் போதாமலோ பயணத் தேவை மாறியிருந்தாலோ வாங்குவது அல்லது மாற்றுவது பற்றிப் பார்க்கலாம். அந்தத் தேவையையும் வாங்கிய பிறகு தொடர்ந்து ஆகும் செலவையும் ஒப்பிடுங்கள்.'],
+    ['Your chart brings home and transport arrangements into review. A purchase may become a consideration if the current home, land arrangement or vehicle no longer meets a lasting need. Clarifying what you want to keep or change may make the choice easier.',
+     'வீடு மற்றும் பயணத்துக்கான இப்போதைய ஏற்பாடுகளை மறுபரிசீலனை செய்யும் காலமாக இருக்கலாம். இருக்கும் வீடோ நில ஏற்பாடோ வாகனமோ உங்கள் நீண்டகாலத் தேவைக்குப் பொருந்தவில்லை என்றால் புதிதாக வாங்கும் எண்ணம் வரலாம். எதைத் தொடர வேண்டும், எதை மாற்ற வேண்டும் என்று தெளிவுபடுத்துவது முடிவை எளிதாக்கலாம்.']
   ]
 };
 
@@ -229,6 +239,10 @@ export function decisionReadings(analysis, language='en', claude=null) {
     'This transit gives a limited direct money signal. Start by comparing the money you receive with regular expenses and reserves.',
     'இந்தப் பெயர்ச்சியில் பணம் பற்றிய நேரடிக் குறிப்பு குறைவு. கைக்கு வரும் பணத்தையும் வழக்கமான செலவுகளையும் சேமிப்பையும் ஒப்பிட்டுத் தொடங்குங்கள்.'
   ]);
+  const property = reading(PROPERTY_GUIDANCE,analysis.propertyLord,['your home and vehicle lord','வீடு, வாகனத்துக்கான பாவத்தின் அதிபதி'],[
+    'The transit gives limited direct indications for a purchase. If you are considering one, start with what a property or vehicle would solve in everyday life.',
+    'இந்தப் பெயர்ச்சியில் சொத்து அல்லது வாகனம் வாங்குவதற்கான நேரடிக் குறிப்பு குறைவு. வாங்க நினைத்தால், அது அன்றாட வாழ்வில் எந்தத் தேவையைத் தீர்க்கும் என்று முதலில் பாருங்கள்.'
+  ],4);
   const spouse = reading(SPOUSE_GUIDANCE,analysis.spouseLord,['your partnership lord','திருமண பாவத்தின் அதிபதி'],[
     'If you are in a relationship, start with one concrete concern you can work on together. The nodes give limited direct partnership evidence for this cycle.',
     'துணை இருந்தால், இருவரும் சேர்ந்து கவனிக்கக்கூடிய ஒரு விஷயத்திலிருந்து தொடங்குங்கள். இந்தப் பெயர்ச்சியில் திருமணம் பற்றிய நேரடிக் குறிப்பு குறைவு.'
@@ -240,11 +254,11 @@ export function decisionReadings(analysis, language='en', claude=null) {
 
   const sections = [
     {
-      title:['What does this transit suggest for my work or business?','இந்தப் பெயர்ச்சி என் வேலைக்கும் தொழிலுக்கும் என்ன சொல்கிறது?'],
+      key:'career', title:['Career and Business Outlook','வேலை மற்றும் தொழில் பலன்கள்'],
       reading:career
     },
     {
-      title:['Where could money feel tight?','பண நெருக்கடி எங்கே வரலாம்?'],
+      key:'finance', title:['Financial Outlook','நிதிநிலை பலன்கள்'],
       reading:finance,
       example:[
         'If you earn a salary, build your regular budget around the take-home amount you actually receive. Count a bonus or reimbursement once it reaches you. If you run a business, distinguish sales, money collected, and what remains after costs. In either case, before taking on a new recurring bill, check whether you could cover it in a slower month.',
@@ -252,7 +266,15 @@ export function decisionReadings(analysis, language='en', claude=null) {
       ]
     },
     {
-      title:['What should I pay attention to with my spouse?','துணையுடனான உறவில் எதைக் கவனிக்கலாம்?'],
+      key:'property', title:['Property and Vehicle Outlook','சொத்து மற்றும் வாகன பலன்கள்'],
+      reading:property,
+      example:[
+        'For land or a home, think about how you would use it and what you can comfortably carry after recurring costs. For a car, compare what a replacement would solve with the total cost of keeping your current vehicle or using another form of transport. A clear need and a manageable total cost give you a stronger basis for deciding.',
+        'நிலமோ வீடோ வாங்க நினைத்தால், அதை எப்படிப் பயன்படுத்துவீர்கள், வாங்கிய பிறகு வரும் தொடர் செலவுகளைச் சமாளிக்க முடியுமா என்று பாருங்கள். கார் வாங்க நினைத்தால், இப்போதைய வாகனத்தை வைத்திருப்பதோ வேறு பயண முறையைப் பயன்படுத்துவதோ எவ்வளவு செலவாகும் என்று ஒப்பிடுங்கள். தெளிவான தேவையும் சமாளிக்கக்கூடிய மொத்தச் செலவும் முடிவெடுக்க உதவும்.'
+      ]
+    },
+    {
+      key:'spouse', title:['Marriage and Partnership Outlook','துணையுடனான உறவு பலன்கள்'],
       reading:spouse,
       example:[
         'If a shared concern keeps returning, try one conversation about a recent example. You could say, “This week felt rushed. Which one thing could we plan differently together?” If you agree on a change, try it for a couple of weeks and then ask whether it helped both of you. If this already works for you, protect that routine when other commitments increase.',
@@ -260,7 +282,7 @@ export function decisionReadings(analysis, language='en', claude=null) {
       ]
     },
     {
-      title:['How can I support my children?','குழந்தைகளுக்கு எப்படி ஆதரவாக இருக்கலாம்?'],
+      key:'children', title:['Children and Family Outlook','குழந்தைகள் மற்றும் குடும்ப பலன்கள்'],
       reading:children,
       example:[
         'If a child is excited about a new class or activity, start with a short trial they helped choose. Ask what they enjoyed, whether they want to continue, and how it fits with their rest and schoolwork. If the issue is a recurring struggle with a subject, ask which part feels hard and try one small change before adding a new commitment.',
@@ -268,15 +290,16 @@ export function decisionReadings(analysis, language='en', claude=null) {
       ]
     }
   ];
-  return sections.map(({ title, reading: result, example }, index) => {
-    const key = ['career','finance','spouse','children'][index];
-    const prose = claude ? [claude[key]] : [result.message,example?.[locale]];
+  return sections.map(({key, title, reading: result, example}) => {
+    const prose = claude ? claude[key] : [result.message,example?.[locale]];
     return {
       title:title[locale],
       answer:[...prose,result.basis].filter(Boolean).join('\n\n'),
-      ...(index === 0 && {paths:CAREER_PATHS.map(({title,text}, pathIndex)=>({
-        title:title[locale],text:claude ? claude[['employee','owner','starter'][pathIndex]] : text[locale]
-      }))})
+      ...(claude && {prose,basis:result.basis}),
+      ...(key === 'career' && {paths:CAREER_PATHS.map(({title,text},pathIndex)=>(
+        claude ? {title:title[locale],prose:claude[['employee','owner','starter'][pathIndex]]}
+          : {title:title[locale],text:text[locale]}
+      ))})
     };
   });
 }
@@ -336,14 +359,52 @@ function writeDecisionReadings(doc,analysis,language='en',claude=null){
   const writePage=tamil?taPage:page;
   const sections=decisionReadings(analysis,language,claude);
   const first=sections[0];
-  const firstCard=measureCard(doc,`1. ${first.title}`,first.answer,language);
+  const firstCard=measureCard(doc,`1. ${first.title}`,first.prose?.[0]??first.answer,language);
   writePage(doc,tamil?'உங்கள் கேள்விகளுக்கு நேரடி பதில்கள்':'Your questions, answered',
     tamil?'இந்த வாசிப்பு முழுப் பெயர்ச்சிக் காலத்துக்கும் பொருந்தும். வேலை மற்றும் தொழில் பகுதியில் உங்கள் தற்போதைய சூழலுக்குப் பொருந்தும் பகுதியைப் படியுங்கள்.'
       :'Each answer covers the full transit. In the work section, read the guidance that fits your current situation.',firstCard.height);
-  for(const [index,{title,answer,paths=[]}] of sections.entries()){
-    card(doc,`${index+1}. ${title}`,answer,index%2?C.pale:C.mint,null,language);
-    for(const path of paths)card(doc,path.title,path.text,C.white,null,language);
+  for(const [index,{title,answer,paths=[],prose,basis}] of sections.entries()){
+    const caption=`${index+1}. ${title}`;
+    const tone=index%2?C.pale:C.mint;
+    if(claude){
+      writeClaudeAnswer(doc,caption,prose,basis,tone,language);
+      for(const path of paths)writeClaudeAnswer(doc,path.title,path.prose,null,C.white,language);
+    }else{
+      card(doc,caption,answer,tone,null,language);
+      for(const path of paths)card(doc,path.title,path.text,C.white,null,language);
+    }
   }
+}
+
+function writeClaudeAnswer(doc,title,[outlook,opportunity,practical],basis,tone,language){
+  const tamil=language==='ta';
+  const bold=tamil?'TamilBold':'Helvetica-Bold';
+  const body=tamil?'Tamil':'Helvetica';
+  const newPage=tamil?taContentPage:englishContentPage;
+  const bodyOptions={width:465,lineGap:4};
+  card(doc,title,outlook,tone,null,language);
+  const paragraphs=[
+    [tamil?'எதில் வாய்ப்பு இருக்கலாம்?':'Where opportunity may appear',opportunity],
+    [tamil?'எதைக் கவனிக்கலாம்?':'What to watch and how to decide',practical],
+    [tamil?'ஜாதக அடிப்படை':'Chart basis',basis]
+  ];
+  for(const [label,text] of paragraphs){
+    if(!text)continue;
+    doc.font(bold).fontSize(10);
+    const labelHeight=doc.heightOfString(label,{width:465});
+    doc.font(body).fontSize(10);
+    const height=labelHeight+doc.heightOfString(text,bodyOptions)+16;
+    if(doc.y+height>735){
+      newPage(doc);
+      doc.fillColor(C.gold).font(bold).fontSize(9).text(title,62,doc.y,{width:465});
+      doc.y+=9;
+    }
+    doc.fillColor(C.teal).font(bold).fontSize(10).text(label,62,doc.y,{width:465});
+    doc.y+=4;
+    doc.fillColor(C.ink).font(body).fontSize(10).text(text,62,doc.y,bodyOptions);
+    doc.y+=11;
+  }
+  doc.y+=4;
 }
 function chart(doc,placements,subtitle,x,y,language='en'){
   const tamil=language==='ta';
@@ -546,7 +607,11 @@ async function buildTamilRahuKetuPdf({name,birth,analysis,claude}){
   const visitTip = visit.mapUrl ? ' தலைப்பைத் தொட்டால் அருகிலுள்ள கோயில்களை வரைபடத்தில் தேடலாம்.' : '';
   taCard(doc, visit.title, visit.reason + visitTip, C.mint, visit.mapUrl);
   taCard(doc, 'விருப்பத் தலப் பயணம்', 'ராகு தலம்: திருநாகேஸ்வரம் நாகநாதசுவாமி கோயில். கேது தலம்: கீழப்பெரும்பள்ளம் நாகநாதசுவாமி கோயில். வசதிப்பட்டால் ஒரு முறை தரிசிக்கலாம்.');
-  taCard(doc,'ராகுவுக்கான நடைமுறை','வாக்குறுதியை காப்பாற்றுங்கள், தகவலை பகிர்வதற்கு முன் சரிபாருங்கள், கட்டாய பழக்கத்தை குறையுங்கள், பெரிய முடிவுக்கு முன் இடைவெளி எடுத்துக் கொள்ளுங்கள்.',C.pale);taCard(doc,'கேதுவுக்கான நடைமுறை','தேவையற்ற பொருட்களை அகற்றுங்கள், புறக்கணிக்கப்பட்ட கடமையை முடிக்கவும், அமைதியான தியானம் அல்லது பிரார்த்தனையை தொடருங்கள்.',C.rose);taCard(doc,'தானம்','உங்கள் வசதிக்குள் மட்டுமே தானம் செய்யுங்கள். கடன் உருவாக்கும் பரிகாரம் வேண்டாம்.');
+  taCard(doc,'ராகுவுக்கான நடைமுறை','வாக்குறுதியை காப்பாற்றுங்கள், தகவலை பகிர்வதற்கு முன் சரிபாருங்கள், கட்டாய பழக்கத்தை குறையுங்கள், பெரிய முடிவுக்கு முன் இடைவெளி எடுத்துக் கொள்ளுங்கள்.',C.pale);
+  const giving='உங்கள் வசதிக்குள் மட்டுமே தானம் செய்யுங்கள். கடன் உருவாக்கும் பரிகாரம் வேண்டாம்.';
+  const ketuPractice='தேவையற்ற பொருட்களை அகற்றுங்கள், புறக்கணிக்கப்பட்ட கடமையை முடிக்கவும், அமைதியான தியானம் அல்லது பிரார்த்தனையை தொடருங்கள்.';
+  taCard(doc,claude?'கேதுவுக்கான நடைமுறையும் தானமும்':'கேதுவுக்கான நடைமுறை',claude?`${ketuPractice} ${giving}`:ketuPractice,C.rose);
+  if(!claude)taCard(doc,'தானம்',giving);
 
   if(!claude)writeChartDetails();
 
