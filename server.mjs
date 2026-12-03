@@ -404,13 +404,7 @@ export function createServer() {
         const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
-        if (specialist === 'astro-chat') {
-          const reply = await createAstroChatReply({ ...astroInput, userId });
-          await saveAiMessage(userId, 'user', question, specialist);
-          await saveAiMessage(userId, 'assistant', reply, specialist);
-          return send(res, 200, { specialist, reply });
-        }
-        const history = specialist === 'compare' || templeVisit ? [] : await loadAiHistory(userId, 10, specialist);
+        const history = specialist === 'compare' || specialist === 'astro-chat' || templeVisit ? [] : await loadAiHistory(userId, 10, specialist);
         const personalReply = meanNodeCycle || templeVisit ? null : personalRelationshipReply(question, history);
         const buildChart = async () => {
           if (personalReply) return null;
@@ -460,12 +454,19 @@ export function createServer() {
           }
           return chart;
         };
+        if (specialist === 'astro-chat') {
+          const templeChart = templeVisit ? await buildChart() : null;
+          const reply = await createAstroChatReply({ ...astroInput, userId, templeChart });
+          await saveAiMessage(userId, 'user', question, specialist);
+          await saveAiMessage(userId, 'assistant', reply, specialist);
+          return send(res, 200, { specialist, reply });
+        }
         if (specialist === 'compare') {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
             sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language, asOf:now })),
             sharedChart.then(chart => createMeeraReply({ question, chart, language, asOf:now })),
-            createAstroChatReply(astroInput)
+            templeVisit ? sharedChart.then(templeChart => createAstroChatReply({ ...astroInput, templeChart })) : createAstroChatReply(astroInput)
           ]);
           const answers = replies.map((result, index) => ({
             specialist:astrologers[index],

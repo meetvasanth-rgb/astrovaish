@@ -299,6 +299,7 @@ test('temple comparisons let each astrologer read the chart independently', asyn
   let natalCalls = 0;
   let meeraCalls = 0;
   let astroCalls = 0;
+  let astroTempleReply = { deity:'murugan', weekday:'tuesday', evidence:['natal_ketu = Natal Ketu · Capricorn · house 10'] };
   t.mock.method(globalThis,'fetch',async (url, options) => {
     if (url.endsWith('/current_vdasha')) return Response.json({ minor:{planet:'Moon',start:'30-9-2025',end:'30-1-2027'} });
     if (url === 'https://api.anthropic.com/v1/messages') {
@@ -315,10 +316,11 @@ test('temple comparisons let each astrologer read the chart independently', asyn
       const payload = JSON.parse(options.body);
       assert.equal(payload.sid,'');
       assert.equal(payload.language,'ta');
-      assert.match(payload.q,/make your own assessment/i);
+      assert.match(payload.q,/independently choose/i);
+      assert.match(payload.q,/natal_ketu = Natal Ketu · Capricorn · house 10/);
       assert.doesNotMatch(payload.q,/Gauri|Parvati/);
       assert.ok(payload.q.endsWith(question));
-      return Response.json({success:true,session_id:'separate-temple-session',response:'செவ்வாய் தொடர்பாக முருகன் கோயிலைப் பரிந்துரைக்கிறேன்.'});
+      return Response.json({success:true,session_id:'separate-temple-session',response:JSON.stringify(astroTempleReply)});
     }
     assert.match(url,/\/planets$/);
     natalCalls++;
@@ -349,12 +351,21 @@ test('temple comparisons let each astrologer read the chart independently', asyn
   assert.match(reply,/அதிபதியான சந்திரன்/);
   assert.match(reply,/வசதியான நாளிலும் செல்லலாம்/);
   assert.match(answers[1].reply,/சந்திர அந்தரதசை/);
-  assert.match(answers[2].reply,/முருகன் கோயில/);
+  assert.match(answers[2].reply,/முருகன் சன்னதி/);
+  assert.match(answers[2].reply,/கேது · மகரம் · 10-ஆம் வீடு/);
   assert.equal(new Set(answers.map(answer => answer.reply)).size,3);
   for (const {specialist,reply:expected} of answers) assert.deepEqual((await ask(specialist)).data,{specialist,reply:expected});
   assert.equal(natalCalls,1);
   assert.equal(meeraCalls,2);
   assert.equal(astroCalls,2);
+  astroTempleReply = { ...astroTempleReply, sign:'Leo' };
+  const inconsistent = await ask('compare');
+  assert.ok(inconsistent.data.answers[0].reply && inconsistent.data.answers[1].reply);
+  assert.match(inconsistent.data.answers[2].error,/சரிபார்க்க முடியவில்லை/);
+  assert.equal(inconsistent.data.answers[2].reply,undefined);
+  astroTempleReply = { deity:'murugan',weekday:'tuesday',evidence:['natal_ketu = Natal Ketu · Leo · house 10'] };
+  const invented = await ask('compare');
+  assert.match(invented.data.answers[2].error,/சரிபார்க்க முடியவில்லை/);
 });
 
 test('all forecast periods and numerology use the saved account profile and reuse calculations', async t => {

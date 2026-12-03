@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { assessTempleChart, weeklyTempleVisit } from './temple-guidance.mjs';
+import { astroTempleEvidence, astroTemplePrompt, renderAstroTempleReply } from './astro-temple-evidence.mjs';
 
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
@@ -454,7 +455,7 @@ async function saveAstroChatSession(userId, profileHash, id) {
   memoryAstroChatSessions.set(userId, { profileHash, id, expiresAt:Date.now() + 28 * 86_400_000 });
 }
 
-export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
+export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, templeChart, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
   const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
   if (!token) throw new Error('Astro Chat is not configured yet.');
   const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
@@ -462,10 +463,12 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   if (!['female', 'male'].includes(gender)) throw new Error('Select a gender in the birth details to use Astro Chat.');
 
   const templeQuestion = isTempleVisitQuestion(question);
+  const templeFacts = templeQuestion ? astroTempleEvidence(templeChart) : null;
+  if (templeFacts && !templeFacts.size) throw new Error('Astro Chat could not check the birth chart for this temple reading.');
   const useSession = userId && !templeQuestion;
   const profileHash = createHash('sha256').update(JSON.stringify([profileKey(userId, birth).birthHash, birth.place, gender])).digest('hex');
   const sessionId = useSession ? await astroChatSession(userId, profileHash) : '';
-  const guidance = templeQuestion ? `${INDEPENDENT_TEMPLE_READING}\n${chatLanguageInstruction(language)}` : meanNodeGuidance(meanNodeCycle);
+  const guidance = templeFacts ? astroTemplePrompt(templeFacts,language) : meanNodeGuidance(meanNodeCycle);
   const { day, month, year, hour, min, lat, lon, tzone } = birth;
   const input = {
     language, name:'Astrovaish reader', day, month, year, hour, min,
@@ -485,8 +488,22 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   if (response.status === 401 || response.status === 403) throw new Error('Astro Chat credentials need checking.');
   if (response.status === 429) throw new Error('Astro Chat is busy. Please try again shortly.');
   const data = await response.json().catch(() => ({}));
-  const reply = typeof data.response === 'string' ? cleanReply(data.response.replaceAll(token, '[redacted]')).slice(0, 5000) : '';
-  if (!response.ok || data.success !== true || !reply) throw new Error('Astro Chat could not prepare an answer. Please try again.');
+  const rawReply = typeof data.response === 'string' ? data.response.replaceAll(token, '[redacted]').slice(0, 5000) : '';
+  if (!response.ok || data.success !== true || !rawReply.trim()) throw new Error('Astro Chat could not prepare an answer. Please try again.');
+  if (templeFacts) {
+    const checked = renderAstroTempleReply(rawReply,templeFacts,language);
+    if (!checked) {
+      const errors = {
+        en:'Astro Chat returned a temple recommendation that Astrovaish could not verify against your chart. Please try again.',
+        ta:'ஆஸ்ட்ரோ சாட்டின் பரிந்துரையை உங்கள் ஜாதகத்துடன் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+        hi:'एस्ट्रो चैट के सुझाव को आपकी कुंडली से सत्यापित नहीं किया जा सका। कृपया फिर से कोशिश करें।'
+      };
+      throw new Error(errors[language]);
+    }
+    return checked;
+  }
+  const reply = cleanReply(rawReply);
+  if (!reply) throw new Error('Astro Chat could not prepare an answer. Please try again.');
   const nextSession = typeof data.session_id === 'string' ? data.session_id.trim() : '';
   if (useSession && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
     await saveAstroChatSession(userId, profileHash, nextSession);
