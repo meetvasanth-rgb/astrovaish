@@ -286,6 +286,47 @@ test('forecast windows use the viewing time zone, including daylight saving and 
   assert.throws(()=>forecastWindow('monthly','not-a-zone',now),/time zone/i);
 });
 
+test('all astrologers share one temple assessment without calling chat providers', async t => {
+  const user = await registerUser({ name:'Temple Test', email:'temple-compare@example.com', password:'a-strong-password' });
+  const session = await createSession(user.id);
+  let calls = 0;
+  t.mock.method(globalThis,'fetch',async url => {
+    assert.match(url,/\/planets$/);
+    calls++;
+    return Response.json([
+      {name:'Sun',sign:'Taurus',fullDegree:56.33}, {name:'Moon',sign:'Virgo',fullDegree:162.71},
+      {name:'Mars',sign:'Taurus',fullDegree:40.47}, {name:'Mercury',sign:'Gemini',fullDegree:71.54},
+      {name:'Jupiter',sign:'Virgo',fullDegree:157.15}, {name:'Venus',sign:'Gemini',fullDegree:73.33},
+      {name:'Saturn',sign:'Virgo',fullDegree:159.43}, {name:'Rahu',sign:'Cancer',fullDegree:100.4},
+      {name:'Ketu',sign:'Capricorn',fullDegree:280.4}
+    ]);
+  });
+  const server = createServer();
+  const ask = specialist => new Promise(resolve => {
+    const question = 'Which temple should I visit every week based on my horoscope, and why?';
+    const req = Readable.from([Buffer.from(JSON.stringify({ birth, question, specialist, language:'ta' }))]);
+    Object.assign(req,{ method:'POST', url:'/api/ai-chat', headers:{ cookie:`astrovaish_session=${session.token}` } });
+    server.emit('request',req,{
+      writeHead(status) { this.status = status; },
+      end(data) { resolve({status:this.status,data:JSON.parse(data)}); }
+    });
+  });
+  const comparison = await ask('compare');
+  assert.equal(comparison.status,200);
+  assert.equal(comparison.data.sharedTempleGuidance,true);
+  const { answers } = comparison.data;
+  assert.deepEqual(answers.map(answer => answer.specialist),['rishi-dev','meera','astro-chat']);
+  const reply = answers[0].reply;
+  assert.match(reply,/கௌரி.*வெள்ளிக்கிழமை/);
+  assert.match(reply,/அதிபதியான சந்திரன்/);
+  assert.match(reply,/வசதியான நாளிலும் செல்லலாம்/);
+  for (const answer of answers) {
+    assert.equal(answer.reply,reply);
+    assert.deepEqual((await ask(answer.specialist)).data,{specialist:answer.specialist,reply});
+  }
+  assert.equal(calls,1);
+});
+
 test('all forecast periods and numerology use the saved account profile and reuse calculations', async t => {
   const user = await registerUser({ name:'Forecast Tester', email:'saved-forecast@example.com', password:'a-strong-password' });
   const session = await createSession(user.id);
