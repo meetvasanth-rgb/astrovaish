@@ -7,7 +7,7 @@
   <meta name="description" content="Draw one or three tarot cards for reflection. No sign-in or birth details needed.">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/tarot.css">
-  <script type="module" src="/tarot.js"></script>
+  <script type="module" src="/tarot.js?v=2"></script>
 </head>
 <body class="tarot-page">
   <div class="shell">
@@ -49,6 +49,20 @@
       <section id="tarot-reading" aria-labelledby="tarot-result-title" hidden>
         <h2 id="tarot-result-title" tabindex="-1" data-copy="result">Your reading</h2>
         <div id="tarot-cards" class="tarot-cards"></div>
+        <section class="tarot-guide" aria-labelledby="tarot-guide-title">
+          <h3 id="tarot-guide-title" data-copy="guideTitle">Tarot guide</h3>
+          <p data-copy="guideIntro">See how the cards connect, then ask what they mean for your question.</p>
+          <button id="tarot-explain" type="button" data-copy="explain">Ask about my spread</button>
+          <div id="tarot-chat" class="tarot-chat" role="log" aria-live="polite"></div>
+          <form id="tarot-follow-up" hidden>
+            <label><span data-copy="followUp">Follow-up question</span>
+              <textarea name="question" rows="2" maxlength="600" required placeholder="What do the cards suggest I reflect on?"></textarea>
+            </label>
+            <button type="submit" data-copy="ask">Ask</button>
+          </form>
+          <p class="tarot-guide-status" id="tarot-guide-status" role="status"></p>
+          <p class="tarot-footnote" data-copy="guidePrivacy">Sarvam AI receives your cards and chat to write the reply.</p>
+        </section>
       </section>
       <noscript><p>Enable JavaScript to draw tarot cards.</p></noscript>
     </main>
