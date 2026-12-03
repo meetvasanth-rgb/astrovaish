@@ -31,4 +31,9 @@
 .ai-chat-form textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b77a1e16; }
 .ai-disclaimer { font-size: .72rem !important; color: var(--soft); margin-top: 16px; }
 
+.forecast-actions button[aria-pressed="true"] { background: var(--ink); }
+#forecast-panel details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
+#forecast-panel summary { cursor: pointer; font-weight: 600; }
+#forecast-panel details label { margin-top: 12px; }
+
 @media (max-width: 700px) { .service-tabs { grid-template-columns: repeat(2, 1fr); } }

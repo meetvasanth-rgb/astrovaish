@@ -15,6 +15,11 @@ const rahuMessage = document.querySelector('#rahu-message');
 const rahuLanguage = document.querySelector('#rahu-language');
 const forecastResult = document.querySelector('#forecast-result');
 const forecastMessage = document.querySelector('#forecast-message');
+const numerologyResult = document.querySelector('#numerology-result');
+const numerologyMessage = document.querySelector('#numerology-message');
+const classicForecastResult = document.querySelector('#classic-forecast-result');
+const classicForecastMessage = document.querySelector('#classic-forecast-message');
+const forecastButtons = document.querySelectorAll('[data-forecast]');
 const aiChatLog = document.querySelector('#ai-chat-log');
 const aiChatForm = document.querySelector('#ai-chat-form');
 const aiQuestion = document.querySelector('#ai-question');
@@ -63,7 +68,11 @@ function message(element, text = '', type = '') {
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  if (!response.ok) {
+    const error = new Error(data.error || 'Something went wrong. Please try again.');
+    error.code = data.code;
+    throw error;
+  }
   return data;
 }
 
@@ -103,6 +112,12 @@ function showSignedOut() {
   welcomeName.textContent = 'Enter your birth details';
   accountNote.textContent = 'No account is needed until you generate a report.';
   logoutButton.hidden = true;
+  for (const result of [forecastResult, numerologyResult, classicForecastResult]) {
+    result.hidden = true;
+    result.replaceChildren();
+  }
+  for (const status of [forecastMessage, numerologyMessage, classicForecastMessage]) message(status);
+  for (const button of forecastButtons) if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed','false');
   renderAiHistory([]);
 }
 
@@ -401,16 +416,109 @@ function addForecastValue(parent,label,value) {
   const heading=document.createElement('h4'); heading.textContent=label; const text=document.createElement('p'); text.textContent=String(value); parent.append(heading,text);
 }
 
-async function generateForecast(type, details) {
-  document.querySelectorAll('[data-forecast]').forEach(item=>item.disabled=true); forecastResult.hidden=true; forecastResult.replaceChildren(); message(forecastMessage,'Preparing your forecast…');
-  try { await saveActiveProfile(details); const payload={type,sign:document.querySelector('#forecast-sign').value}; if(type==='vedic') payload.birth=details.birth; const result=await requestJson('/api/forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const title=document.createElement('h3'); title.textContent=type==='vedic'?'Vedic Nakshatra forecast':`${type[0].toUpperCase()+type.slice(1)} ${payload.sign} horoscope`; forecastResult.append(title); Object.entries(result.data||{}).forEach(([key,value])=>addForecastValue(forecastResult,key.replaceAll('_',' '),value)); forecastResult.hidden=false; message(forecastMessage,result.cacheHit?'Loaded from today’s saved forecast.':'Your forecast is ready.','success'); }
-  catch(error){message(forecastMessage,error.message,'error');} finally{document.querySelectorAll('[data-forecast]').forEach(item=>item.disabled=false);}
+function forecastText(parent, tag, value) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  parent.append(element);
+  return element;
 }
 
-document.querySelectorAll('[data-forecast]').forEach(button => button.addEventListener('click',async()=>{
-  const type=button.dataset.forecast; message(forecastMessage,'Checking your birth details…');
-  try { const details=await birthPayload(); message(forecastMessage); await withVerifiedAccount(()=>generateForecast(type,details)); }
-  catch(error){message(forecastMessage,error.message,'error');}
-}));
+function renderChartForecast(parent, data) {
+  const date = value => new Date(`${value}T00:00:00Z`).toLocaleDateString('en-IN', {
+    dateStyle:'long', timeZone:'UTC'
+  });
+  const periodLabel = { daily:'Daily', weekly:'Weekly', monthly:'Monthly', yearly:'Yearly' }[data.period];
+  forecastText(parent,'h3',`${periodLabel} birth-chart forecast`);
+  forecastText(parent,'p',data.start === data.end ? date(data.start) : `${date(data.start)} – ${date(data.end)}`);
+  const chart = [`${data.ascendant} ascendant`, data.moonSign ? `${data.moonSign} Moon` : '', data.birthNakshatra].filter(Boolean);
+  forecastText(parent,'p',chart.join(' · '));
+  forecastText(parent,'h4','What to focus on');
+  forecastText(parent,'p',data.attention);
+  if (data.natalContext) forecastText(parent,'p',data.natalContext);
+  forecastText(parent,'h4','One practical step');
+  forecastText(parent,'p',data.action);
+  if (data.antardashas.length) {
+    forecastText(parent,'h4','Dasha periods');
+    const timing = document.createElement('ul');
+    for (const period of data.antardashas) {
+      forecastText(timing,'li',`${period.planet} Antardasha · ${date(period.start)} to ${date(period.end)}${period.theme ? ` · ${period.theme}` : ''}`);
+    }
+    parent.append(timing);
+  }
+  if (data.checkpoints.length) {
+    forecastText(parent,'h4','Transit checkpoints');
+    const checkpoints = document.createElement('ul');
+    for (const entry of data.checkpoints) {
+      const positions = entry.placements.map(item => `${item.planet} in ${item.sign}, house ${item.house} (${item.theme})`);
+      forecastText(checkpoints,'li',`${date(entry.date)} · ${positions.join(' · ')}`);
+    }
+    parent.append(checkpoints);
+    forecastText(parent,'p',`These positions are sampled at noon on the dates shown (${data.timeZone}).`);
+  }
+  if (data.checkpoints.length < data.plannedCheckpoints) {
+    forecastText(parent,'p',`Transit data available for ${data.checkpoints.length} of ${data.plannedCheckpoints} checkpoints.`);
+  }
+}
+
+function renderNumerology(parent, data) {
+  forecastText(parent,'h3','Your numerology');
+  const overview = [[data.birthNumber,'Birth'],[data.destinyNumber,'Destiny'],[data.nameNumber,'Name']];
+  forecastText(parent,'p',overview.filter(([value])=>value !== null).map(([value,label])=>`${label} ${value}`).join(' · '));
+  for (const [label, numbers] of [
+    ['Preferred numbers',data.preferred], ['Numbers to avoid in this reading',data.lessFavourable], ['Neutral numbers',data.neutral]
+  ]) {
+    forecastText(parent,'h4',label);
+    forecastText(parent,'p',numbers.length ? numbers.join(', ') : 'None listed');
+  }
+  forecastText(parent,'p','These are AstrologyAPI’s traditional numerology associations. Use them as personal preferences.');
+}
+
+async function generateForecast(button) {
+  const user = currentUser;
+  const { forecast:type, period } = button.dataset;
+  const isPersonal = type === 'personal';
+  const isNumerology = type === 'numerology';
+  const target = isPersonal ? forecastResult : isNumerology ? numerologyResult : classicForecastResult;
+  const status = isPersonal ? forecastMessage : isNumerology ? numerologyMessage : classicForecastMessage;
+  const sign = document.querySelector('#forecast-sign').value;
+  const payload = { type, ...(isPersonal ? { period,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone } : isNumerology ? {} : { sign }) };
+  const request = () => requestJson('/api/forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  forecastButtons.forEach(item=>{item.disabled=true;});
+  target.hidden = true;
+  target.replaceChildren();
+  message(status,isNumerology ? 'Preparing your numerology…' : 'Preparing your forecast…');
+  try {
+    let result;
+    try {
+      result = await request();
+    } catch (error) {
+      if (currentUser !== user || error.code !== 'birth_profile_required') throw error;
+      const details = await birthPayload();
+      if (currentUser !== user) return;
+      await saveActiveProfile(details);
+      if (currentUser !== user) return;
+      result = await request();
+    }
+    if (currentUser !== user) return;
+    if (isPersonal) {
+      renderChartForecast(target,result.data);
+      document.querySelectorAll('[data-period]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+    } else if (isNumerology) {
+      renderNumerology(target,result.data);
+      button.setAttribute('aria-pressed','true');
+    } else {
+      forecastText(target,'h3',type === 'vedic' ? 'Vedic Nakshatra forecast' : `${type[0].toUpperCase()+type.slice(1)} ${sign} horoscope`);
+      Object.entries(result.data||{}).forEach(([key,value])=>addForecastValue(target,key.replaceAll('_',' '),value));
+    }
+    target.hidden = false;
+    message(status,isNumerology ? 'Your numerology is ready.' : 'Your forecast is ready.','success');
+  } catch (error) {
+    if (currentUser === user) message(status,error.message,'error');
+  } finally {
+    forecastButtons.forEach(item=>{item.disabled=false;});
+  }
+}
+
+forecastButtons.forEach(button=>button.addEventListener('click',()=>withVerifiedAccount(()=>generateForecast(button))));
 
 requestJson('/api/auth/me').then(result=>showUser(result.user)).catch(showSignedOut);
