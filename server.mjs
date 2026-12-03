@@ -9,7 +9,8 @@ import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
-import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
+import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
+import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 
@@ -168,6 +169,10 @@ function cacheKey(birth) {
   return ['day', 'month', 'year', 'hour', 'min', 'lat', 'lon', 'tzone'].map(key => birth[key]).join('|');
 }
 
+function providerBirthFields(birth) {
+  return Object.fromEntries(['day','month','year','hour','min','lat','lon','tzone'].map(name=>[name,birth[name]]));
+}
+
 function cachedChart(birth) {
   const key = cacheKey(birth);
   const entry = chartCache.get(key);
@@ -183,7 +188,7 @@ export async function providerCall(endpoint, birth, fetchImpl = fetch) {
   const user = process.env.ASTROLOGY_USER_ID;
   const key = process.env.ASTROLOGY_API_KEY;
   const headers = { 'Accept-Language': 'en' };
-  const providerBirth = Object.fromEntries(['day', 'month', 'year', 'hour', 'min', 'lat', 'lon', 'tzone'].map(name => [name, birth[name]]));
+  const providerBirth = providerBirthFields(birth);
   let body;
   if (token) {
     headers['x-astrologyapi-key'] = token;
@@ -251,6 +256,53 @@ async function savedNatalChart(userId, birth) {
     return calculated.data;
   });
   return result.data;
+}
+
+async function rahuKetuCalculations(userId,birth,now) {
+  const profileKey=`${userId}|${cacheKey(birth)}`;
+  let primaryUnavailable;
+  if (process.env.ASTROVAISH_RAHU_KETU_PROVIDER === 'prokerala' && prokeralaConfigured()) {
+    try {
+      const params=prokeralaBirthParams(birth);
+      const {data:natalPlanets}=await cachedSavedForecast(`rahu-primary-natal|${profileKey}`,async ()=>
+        prokeralaPlanetRows(await prokeralaGet('astrology/planet-position',params)));
+      const [cycle,{data:dasha}]=await Promise.all([
+        prokeralaNodeCycle({birth,referenceDate:now}),
+        cachedSavedForecast(`rahu-primary-dasha|${profileKey}`,()=>prokeralaGet('astrology/dasha-periods',params))
+      ]);
+      return {natalPlanets,cycle,dasha};
+    } catch(error) {
+      if (!(error instanceof TransitProviderUnavailable)) throw error;
+      primaryUnavailable=error;
+    }
+  }
+  const hasBackup=process.env.ASTROLOGY_ACCESS_TOKEN || (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY);
+  if (!hasBackup) throw primaryUnavailable??new Error('Transit calculations are temporarily unavailable.');
+  try {
+    const publishedCycle=verifiedMeanNodeCycle({referenceDate:now});
+    const cyclePhase=publishedCycle ? (now.getTime()<Date.parse(publishedCycle.start) ? 'upcoming' : 'current') : 'calculated';
+    const [natal,{data:cycle}]=await Promise.all([
+      savedNatalChart(userId,birth),
+      cachedSavedForecast(`rahu-astrologyapi-cycle|${now.toISOString().slice(0,10)}|${birth.tzone}|${cyclePhase}`,()=>
+        fallbackRahuKetuCycle(birth,now,async input=>{
+          const result=await providerCall('planets',input);
+          if(!result.ok)throw new Error('Transit calculations are temporarily unavailable.');
+          return result.data;
+        }))
+    ]);
+    const natalPlanets=fallbackNatalRows(natal);
+    const start=cycle.selected.start;
+    const dasha=await cachedSavedForecast(`rahu-astrologyapi-dasha|${profileKey}|${start}`,async ()=>{
+      const dasha_date=start.split('-').reverse().join('-');
+      const response=await forecastProviderCall('current_vdasha_date',{...providerBirthFields(birth),dasha_date});
+      const value=dashaForRahuKetuStart(response,start);
+      if (!value) throw new Error('Dasha details are temporarily unavailable.');
+      return value;
+    }).then(result=>result.data).catch(()=>null);
+    return {natalPlanets,cycle,dasha};
+  } catch {
+    throw primaryUnavailable??new TransitProviderUnavailable(60);
+  }
 }
 
 async function chartForecastFor(userId, birth, window) {
@@ -566,13 +618,7 @@ export function createServer() {
         if (!['astrovaish','claude'].includes(interpretation)) return send(res,400,{error:'Choose a report interpretation.'});
         if (interpretation === 'claude' && !meeraConfigured()) return send(res,503,{error:'Claude reports are temporarily unavailable.'});
         const now = new Date();
-        if (!prokeralaConfigured()) throw new Error('Transit calculations are temporarily unavailable.');
-        const [natal, cycle, dasha] = await Promise.all([
-          prokeralaGet('astrology/planet-position',prokeralaBirthParams(birth)),
-          prokeralaNodeCycle({birth,referenceDate:now}),
-          prokeralaGet('astrology/dasha-periods',prokeralaBirthParams(birth))
-        ]);
-        const natalPlanets=prokeralaPlanetRows(natal);
+        const {natalPlanets,cycle,dasha}=await rahuKetuCalculations(currentUser.id,birth,now);
         const transitPlanets=[cycle.selected.rahu,cycle.selected.ketu];
         const source='Verified Vedic calculations';
         const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, cycle, dasha, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
@@ -591,7 +637,12 @@ export function createServer() {
         const pdf = await buildRahuKetuPdf({name,birth,analysis,language,claude});
         const suffix=`rahu-ketu${language==='ta'?'-tamil':''}${claude?'-claude':''}-report`;
         res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-${suffix}.pdf"`,'Cache-Control':'no-store'}); res.end(pdf); return;
-      } catch (error) { return send(res,400,{error:error instanceof SyntaxError?'Invalid Rahu–Ketu request.':error.message}); }
+      } catch (error) {
+        if(error instanceof TransitProviderUnavailable) return send(res,503,
+          {error:'Transit calculations are temporarily unavailable. Please try again later.'},
+          {'Retry-After':String(error.retryAfter)});
+        return send(res,400,{error:error instanceof SyntaxError?'Invalid Rahu–Ketu request.':error.message});
+      }
     }
     if (req.method === 'POST' && pathname === '/api/forecast') {
       try {

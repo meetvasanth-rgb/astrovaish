@@ -1,5 +1,32 @@
 let tokenCache = null;
+let tokenRequest = null;
 const nodeCycleCache = new Map();
+const cooldowns = new Map();
+
+export class TransitProviderUnavailable extends Error {
+  constructor(retryAfter) {
+    super('Transit calculations are temporarily unavailable.');
+    this.retryAfter = retryAfter;
+  }
+}
+
+function checkCooldown(clientId) {
+  const until = cooldowns.get(clientId);
+  if (until > Date.now()) throw new TransitProviderUnavailable(Math.ceil((until-Date.now())/1000));
+  cooldowns.delete(clientId);
+}
+
+function handleUnavailable(response, data, clientId) {
+  const descriptions = (Array.isArray(data?.errors)?data.errors:[data])
+    .flatMap(value=>[value?.detail,value?.message,value?.error]).filter(value=>typeof value==='string');
+  const exhausted = response.status===403 && descriptions.some(text=>/insufficient (?:credit|balance)|not have sufficient credit/i.test(text));
+  if (response.status!==429 && !exhausted) return;
+  const header = response.headers?.get('retry-after');
+  const provided = /^\d+$/.test(header??'') ? Number(header) : (Date.parse(header)-Date.now())/1000;
+  const seconds = provided>0 ? Math.ceil(provided) : exhausted?300:60;
+  cooldowns.set(clientId,Date.now()+seconds*1000);
+  throw new TransitProviderUnavailable(seconds);
+}
 
 function credentials(env) {
   const clientId = String(env.PROKERALA_CLIENT_ID || '').trim();
@@ -14,7 +41,16 @@ export function prokeralaConfigured(env = process.env) {
 
 export async function prokeralaAccessToken(env = process.env, fetchImpl = fetch, now = Date.now()) {
   const { clientId, clientSecret } = credentials(env);
+  checkCooldown(clientId);
   if (tokenCache && tokenCache.clientId === clientId && tokenCache.expiresAt - 60_000 > now) return tokenCache.token;
+  if (tokenRequest?.clientId === clientId) return tokenRequest.promise;
+  const promise = requestProkeralaToken(clientId,clientSecret,fetchImpl,now);
+  tokenRequest = {clientId,promise};
+  try { return await promise; }
+  finally { if(tokenRequest?.promise===promise) tokenRequest=null; }
+}
+
+async function requestProkeralaToken(clientId,clientSecret,fetchImpl,now) {
   const body = new URLSearchParams({ grant_type:'client_credentials', client_id:clientId, client_secret:clientSecret });
   const response = await fetchImpl('https://api.prokerala.com/token', {
     method:'POST',
@@ -23,6 +59,7 @@ export async function prokeralaAccessToken(env = process.env, fetchImpl = fetch,
     signal:AbortSignal.timeout(15_000)
   });
   const data = await response.json().catch(() => ({}));
+  handleUnavailable(response,data,clientId);
   const token = typeof data?.access_token === 'string' ? data.access_token.trim() : '';
   if (!response.ok || !token) throw new Error('Transit calculation authentication failed.');
   const expiresIn = Math.max(60, Math.min(3600, Number(data.expires_in) || 3600));
@@ -87,7 +124,9 @@ export function prokeralaPlanetRows(response) {
 }
 
 export async function prokeralaGet(pathname, params, env = process.env, fetchImpl = fetch) {
+  const {clientId} = credentials(env);
   const token = await prokeralaAccessToken(env, fetchImpl);
+  checkCooldown(clientId);
   const url = new URL(`https://api.prokerala.com/v2/${String(pathname).replace(/^\/+/, '')}`);
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
@@ -97,6 +136,7 @@ export async function prokeralaGet(pathname, params, env = process.env, fetchImp
     signal:AbortSignal.timeout(20_000)
   });
   const data = await response.json().catch(() => ({}));
+  handleUnavailable(response,data,clientId);
   if (!response.ok) throw new Error(String(data?.message || data?.error || `Transit calculation request failed (${response.status}).`).slice(0, 300));
   return data;
 }
@@ -123,19 +163,27 @@ function planetAtLongitude(name,longitude) {
 export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), upcomingDays=14, env=process.env, fetchImpl=fetch }) {
   const sharedKey=`${dayKey(referenceDate)}|${Number(birth.tzone)||0}|${upcomingDays}`;
   const shared=nodeCycleCache.get(sharedKey);
-  if(shared&&shared.expiresAt>Date.now())return shared.value;
-  let apiCalls=0;
+  if(shared&&shared.expiresAt>Date.now())return shared.promise;
   const positionsAt=async date=>{
     const key=dayKey(date);
     const response=await prokeralaGet('astrology/planet-position',{
       ...prokeralaBirthParams(atLocalNoon(`${key}T00:00:00Z`,birth)), planets:'101,102'
     },env,fetchImpl);
-    apiCalls+=1;
     const rows=prokeralaPlanetRows(response);
     const value={ date:key, rahu:rows.find(row=>row.name.toLowerCase()==='rahu'), ketu:rows.find(row=>row.name.toLowerCase()==='ketu') };
     if(!value.rahu||!value.ketu)throw new Error('The calculation service did not return both Rahu and Ketu positions.');
     return value;
   };
+  const promise=calculateNodeCycle({referenceDate,upcomingDays,positionsAt});
+  nodeCycleCache.set(sharedKey,{promise,expiresAt:Date.now()+24*60*60*1000});
+  try{return await promise;}
+  catch(error){
+    if(nodeCycleCache.get(sharedKey)?.promise===promise) nodeCycleCache.delete(sharedKey);
+    throw error;
+  }
+}
+
+export async function calculateNodeCycle({referenceDate,upcomingDays=14,positionsAt}) {
   const reference=new Date(referenceDate);
   const current=await positionsAt(reference),anchor=await positionsAt(addDays(reference,30));
   const dailyMotion=shortestLongitudeChange(current.rahu.fullDegree,anchor.rahu.fullDegree)/30;
@@ -167,13 +215,14 @@ export async function prokeralaNodeCycle({ birth, referenceDate=new Date(), upco
     referenceDate:dayKey(reference),useUpcoming,
     current:{start:dayKey(currentStart),end:dayKey(currentEnd),rahu:current.rahu,ketu:current.ketu},
     selected:{start:dayKey(selectedStart),end:dayKey(selectedEnd),rahu:selectedProbe.rahu,ketu:selectedProbe.ketu,stages},
-    apiCalls
+    apiCalls:2
   };
-  nodeCycleCache.set(sharedKey,{value:result,expiresAt:Date.now()+24*60*60*1000});
   return result;
 }
 
 export function resetProkeralaTokenForTests() {
   tokenCache = null;
+  tokenRequest = null;
+  cooldowns.clear();
   nodeCycleCache.clear();
 }

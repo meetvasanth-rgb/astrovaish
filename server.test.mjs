@@ -5,6 +5,8 @@ import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, 
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
+import { dashaForRahuKetuStart, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
+import { resetProkeralaTokenForTests } from './prokerala.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 import { forecastTransitInput, forecastWindow } from './chart-forecast.mjs';
 
@@ -142,6 +144,78 @@ test('Rahu–Ketu requests reach transit calculation after the old daily limit',
   } finally {
     if (clientId !== undefined) process.env.PROKERALA_CLIENT_ID = clientId;
   }
+});
+
+test('Rahu–Ketu downloads default to AstrologyAPI and reuse its results if the optional provider runs out of credits', async t => {
+  const user=await registerUser({name:'Fallback Reader',email:'transit-backup@example.com',password:'a-strong-password'});
+  const session=await createSession(user.id);
+  const envNames=['PROKERALA_CLIENT_ID','PROKERALA_CLIENT_SECRET','ASTROLOGY_ACCESS_TOKEN','ASTROVAISH_RAHU_KETU_PROVIDER'];
+  const previous=Object.fromEntries(envNames.map(key=>[key,process.env[key]]));
+  Object.assign(process.env,{PROKERALA_CLIENT_ID:'backup-test',PROKERALA_CLIENT_SECRET:'test',ASTROLOGY_ACCESS_TOKEN:'test'});
+  delete process.env.ASTROVAISH_RAHU_KETU_PROVIDER;
+  resetProkeralaTokenForTests();
+  t.after(()=>{
+    resetProkeralaTokenForTests();
+    for (const [key,value] of Object.entries(previous)) {
+      if(value===undefined)delete process.env[key];
+      else process.env[key]=value;
+    }
+  });
+  const triggerDate=new Date('2026-12-03T12:00:00+05:30');
+  t.mock.timers.enable({apis:['Date'],now:triggerDate});
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async (input,options)=>{
+    const url=new URL(input);
+    calls.push(url.pathname);
+    if(url.pathname==='/token')return Response.json({access_token:'test-token'});
+    if(url.hostname==='api.prokerala.com')return Response.json(
+      {errors:[{detail:'Your account does not have sufficient credit balance to execute this request.'}]},{status:403});
+    if(url.pathname==='/v1/planets')return Response.json([
+      {name:'Ascendant',sign:'Aries',fullDegree:25},
+      {name:'Moon',sign:'Virgo',fullDegree:163}
+    ]);
+    assert.equal(url.pathname,'/v1/current_vdasha_date');
+    const payload=JSON.parse(options.body);
+    assert.equal(payload.dasha_date,'05-12-2026');
+    assert.equal(Object.hasOwn(payload,'place'),false);
+    return Response.json({major:{planet:'Jupiter',start:'31-5-2014  8:7',end:'31-5-2030  8:7'}});
+  });
+  const server=createServer();
+  const download=language=>new Promise(resolve=>{
+    const request=Readable.from([JSON.stringify({name:'Test Reader',birth,language})]);
+    Object.assign(request,{method:'POST',url:'/api/rahu-ketu-report',headers:{cookie:`astrovaish_session=${session.token}`}});
+    server.emit('request',request,{
+      writeHead(status){this.status=status;},
+      end(body){resolve({status:this.status,body});}
+    });
+  });
+  for(const language of ['en','ta']){
+    const result=await download(language);
+    assert.equal(result.status,200);
+    assert.equal(result.body.subarray(0,5).toString(),'%PDF-');
+  }
+  assert.deepEqual(calls,['/v1/planets','/v1/current_vdasha_date']);
+  process.env.ASTROVAISH_RAHU_KETU_PROVIDER='prokerala';
+  const recovered=await download('en');
+  assert.equal(recovered.status,200);
+  assert.equal(recovered.body.subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual(calls,['/v1/planets','/v1/current_vdasha_date','/token','/v2/astrology/planet-position']);
+});
+
+test('backup uses known mean-node dates and keeps only Dasha periods active at the start', async () => {
+  const cycle=await fallbackRahuKetuCycle(birth,new Date('2026-12-03T00:00:00Z'),()=>assert.fail('Expected the known cycle'));
+  assert.equal(cycle.selected.start,'2026-12-05');
+  assert.equal(cycle.selected.end,'2028-06-23');
+  assert.equal(cycle.apiCalls,0);
+  const raw={
+    major:{planet:'Jupiter',start:'31-5-2014  8:7',end:'31-5-2030  8:7'},
+    minor:{planet:'Moon',start:'30-9-2025  10:0',end:'30-1-2027  10:0'},
+    sub_minor:{planet:'Venus',start:'3-1-2027  10:0',end:'5-1-2027  10:0'}
+  };
+  const [major]=dashaForRahuKetuStart(raw,cycle.selected.start).data.dasha_periods;
+  assert.equal(major.name,'Jupiter');
+  assert.equal(major.antardasha[0].name,'Moon');
+  assert.equal(major.antardasha[0].pratyantardasha,undefined);
 });
 
 test('comparison returns all three answers without mixing chats or provider sessions', async t => {
