@@ -45,7 +45,8 @@ test('written-out annual horizons request midpoint and endpoint checkpoints', ()
 test('both astrologers use the dedicated December Rahu–Ketu calculation', async () => {
   const now = new Date('2026-12-02T10:00:00Z');
   const question = 'How is my Rahu Ketu peyarchi on Dec 6 2026?';
-  for (const query of [question,'How is my Rahu Ketu peyarchi in December 2026?']) {
+  for (const query of [question,'How is my Rahu Ketu peyarchi in December 2026?',
+    '6 டிசம்பர் 2026 அன்று ராகு கேது பெயர்ச்சி எப்படி இருக்கும்?', '6 दिसंबर 2026 का राहु केतु गोचर मेरे लिए कैसा होगा?']) {
     const window = rahuKetuRequest(query, now);
     assert.equal(window.referenceDate.toISOString(), '2026-12-01T12:00:00.000Z');
     assert.equal(window.upcomingDays, 31);

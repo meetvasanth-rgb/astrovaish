@@ -147,17 +147,30 @@ test('comparison returns all three answers without mixing chats or provider sess
   const session = await createSession(user.id);
   const previousKey = process.env.CLAUDE_API_KEY;
   const previousToken = process.env.ASTROLOGY_ACCESS_TOKEN;
+  const previousSarvam = process.env.SARVAM_API_KEY;
   process.env.CLAUDE_API_KEY = 'test-only';
   process.env.ASTROLOGY_ACCESS_TOKEN = 'test-wallet-token';
+  process.env.SARVAM_API_KEY = 'test-sarvam-key';
   const endpoints = [];
   const astroRequests = [];
+  const translatedLanguages = [];
   let astroBusy = false;
+  let responseLanguage = 'en';
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     endpoints.push(url);
     if (url.endsWith('/planets')) return new Response(JSON.stringify([
       { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }, { name:'Moon', sign:'Virgo' }
     ]));
-    if (url.endsWith('/current_vdasha')) return new Response('{}');
+    if (url.endsWith('/current_vdasha')) return new Response(JSON.stringify({ major:{ planet:'Jupiter', start:'31-5-2014', end:'31-5-2030' } }));
+    if (url.endsWith('/sub_vdasha/jupiter')) return new Response(JSON.stringify([
+      { planet:'Mars', start:'30-1-2027', end:'2-1-2028' }
+    ]));
+    if (url === 'https://api.sarvam.ai/translate') {
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.source_language_code, 'en-IN');
+      translatedLanguages.push(payload.target_language_code);
+      return new Response(JSON.stringify({ translated_text:payload.target_language_code === 'hi-IN' ? 'योजना बनाएँ।' : 'திட்டம் வகுக்கவும்.' }));
+    }
     if (url === 'https://json-chat.astrologyapi.com/api/chat') {
       assert.equal(options.headers['x-astrologyapi-key'], 'test-wallet-token');
       astroRequests.push(JSON.parse(options.body));
@@ -171,10 +184,14 @@ test('comparison returns all three answers without mixing chats or provider sess
     if (comparedQuestion.includes('peyarchi')) {
       assert.match(payload.system, /5 December 2026.*23 June 2028.*IST/);
       assert.match(payload.system, /Capricorn, House 5 from birth Moon and House 10 from Ascendant/);
+      assert.match(payload.system, /Mars Antardasha: 30-1-2027 to 2-1-2028/);
+      assert.match(payload.system, /Lead with the personal impact/);
     } else {
       assert.deepEqual(payload.messages, [{ role:'user', content:'How is my love life?' }]);
     }
-    return new Response(JSON.stringify({ content:[{ type:'text', text:'Make time to talk.' }] }));
+    assert.match(payload.system, new RegExp(`entire reply in ${{en:'English',ta:'Tamil',hi:'Hindi'}[responseLanguage]}`));
+    const reply = { en:'Make time to talk.', ta:'பேச நேரம் ஒதுக்குங்கள்.', hi:'बात करने के लिए समय निकालें।' }[responseLanguage];
+    return new Response(JSON.stringify({ content:[{ type:'text', text:reply }] }));
   });
   try {
     const server = createServer();
@@ -228,11 +245,25 @@ test('comparison returns all three answers without mixing chats or provider sess
     assert.equal(astroRequests[5].sid, '');
     assert.ok(partial.data.answers[0].reply && partial.data.answers[1].reply);
     assert.match(partial.data.answers[2].error, /Astro Chat is busy/);
+    astroBusy = false;
+    for (const [language, script] of [['hi', /\p{Script=Devanagari}/u], ['ta', /\p{Script=Tamil}/u]]) {
+      responseLanguage = language;
+      const localized = await request('POST', '/api/ai-chat', { ...inputs, question:peyarchiQuestion, specialist:'compare', language });
+      assert.equal(localized.status, 200);
+      assert.equal(astroRequests.at(-1).language, language);
+      assert.equal(astroRequests.at(-1).sid, '');
+      for (const { reply } of localized.data.answers) assert.match(reply, script);
+    }
+    assert.deepEqual(translatedLanguages.sort(), ['hi-IN','hi-IN','ta-IN']);
+    const invalidLanguage = await request('POST', '/api/ai-chat', { ...inputs, specialist:'compare', language:'invalid' });
+    assert.equal(invalidLanguage.status, 400);
   } finally {
     if (previousKey === undefined) delete process.env.CLAUDE_API_KEY;
     else process.env.CLAUDE_API_KEY = previousKey;
     if (previousToken === undefined) delete process.env.ASTROLOGY_ACCESS_TOKEN;
     else process.env.ASTROLOGY_ACCESS_TOKEN = previousToken;
+    if (previousSarvam === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = previousSarvam;
   }
 });
 
