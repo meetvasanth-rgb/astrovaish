@@ -305,7 +305,7 @@ aiSpecialist.addEventListener('change', () => {
     'rishi-dev':'Ask one focused question about your birth chart or current Dasha.',
     meera:'Meera uses Claude. Your question, Meera chat history, and relevant chart details are sent to Anthropic.',
     'astro-chat':'AstrologyAPI receives your birth details and question to calculate your chart and answer follow-ups.',
-    compare:'Compare replies from the same birth details. For temple visits, all three use Astrovaish’s shared chart assessment. Other comparisons use the AI providers and AstrologyAPI. Comparisons are left out of your chat history.'
+    compare:'Each astrologer gives an independent reading from the same birth details. Your question is processed by Astrovaish’s AI providers and AstrologyAPI. Comparisons are left out of your chat history.'
   }[specialist];
   aiChatLog.replaceChildren();
   message(aiMessage);
@@ -337,9 +337,7 @@ async function askAstrologer(details, question, specialist, language) {
         answers.append(aiBubble('assistant', answer.reply || answer.error, answer.specialist));
       }
       aiChatLog.append(answers);
-      const status = result.sharedTempleGuidance ? 'All three use the same chart-based temple recommendation.'
-        : result.answers.every(answer => answer.reply) ? 'All answers ready.' : 'One or more answers are unavailable.';
-      message(aiMessage,status);
+      message(aiMessage,result.answers.every(answer => answer.reply) ? 'All answers ready.' : 'One or more answers are unavailable.');
     } else {
       aiChatLog.append(aiBubble('assistant', result.reply, specialist));
       message(aiMessage, 'Answer ready.', 'success');

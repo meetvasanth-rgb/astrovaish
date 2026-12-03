@@ -286,14 +286,44 @@ test('forecast windows use the viewing time zone, including daylight saving and 
   assert.throws(()=>forecastWindow('monthly','not-a-zone',now),/time zone/i);
 });
 
-test('all astrologers share one temple assessment without calling chat providers', async t => {
+test('temple comparisons let each astrologer read the chart independently', async t => {
   const user = await registerUser({ name:'Temple Test', email:'temple-compare@example.com', password:'a-strong-password' });
   const session = await createSession(user.id);
-  let calls = 0;
-  t.mock.method(globalThis,'fetch',async url => {
+  const question = 'Which temple should I visit every week based on my horoscope, and why?';
+  const config = { CLAUDE_API_KEY:'temple-test-key', ASTROLOGY_ACCESS_TOKEN:'temple-test-token' };
+  for (const [key,value] of Object.entries(config)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  let natalCalls = 0;
+  let meeraCalls = 0;
+  let astroCalls = 0;
+  t.mock.method(globalThis,'fetch',async (url, options) => {
+    if (url.endsWith('/current_vdasha')) return Response.json({ minor:{planet:'Moon',start:'30-9-2025',end:'30-1-2027'} });
+    if (url === 'https://api.anthropic.com/v1/messages') {
+      meeraCalls++;
+      const payload = JSON.parse(options.body);
+      assert.match(payload.system,/make your own assessment/i);
+      assert.match(payload.system,/Moon; 30-9-2025 to 30-1-2027/);
+      assert.doesNotMatch(payload.system,/Temple suggestion:|Gauri|Parvati/);
+      assert.deepEqual(payload.messages,[{role:'user',content:question}]);
+      return Response.json({content:[{type:'text',text:'சந்திர அந்தரதசையை அடிப்படையாகக் கொண்டு அம்மன் கோயிலைப் பரிந்துரைக்கிறேன்.'}]});
+    }
+    if (url === 'https://json-chat.astrologyapi.com/api/chat') {
+      astroCalls++;
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.sid,'');
+      assert.equal(payload.language,'ta');
+      assert.match(payload.q,/make your own assessment/i);
+      assert.doesNotMatch(payload.q,/Gauri|Parvati/);
+      assert.ok(payload.q.endsWith(question));
+      return Response.json({success:true,session_id:'separate-temple-session',response:'செவ்வாய் தொடர்பாக முருகன் கோயிலைப் பரிந்துரைக்கிறேன்.'});
+    }
     assert.match(url,/\/planets$/);
-    calls++;
+    natalCalls++;
     return Response.json([
+      {name:'Ascendant',sign:'Aries'},
       {name:'Sun',sign:'Taurus',fullDegree:56.33}, {name:'Moon',sign:'Virgo',fullDegree:162.71},
       {name:'Mars',sign:'Taurus',fullDegree:40.47}, {name:'Mercury',sign:'Gemini',fullDegree:71.54},
       {name:'Jupiter',sign:'Virgo',fullDegree:157.15}, {name:'Venus',sign:'Gemini',fullDegree:73.33},
@@ -303,8 +333,7 @@ test('all astrologers share one temple assessment without calling chat providers
   });
   const server = createServer();
   const ask = specialist => new Promise(resolve => {
-    const question = 'Which temple should I visit every week based on my horoscope, and why?';
-    const req = Readable.from([Buffer.from(JSON.stringify({ birth, question, specialist, language:'ta' }))]);
+    const req = Readable.from([Buffer.from(JSON.stringify({ birth:{...birth,place:'Chennai, Tamil Nadu, India'},gender:'male',question,specialist,language:'ta' }))]);
     Object.assign(req,{ method:'POST', url:'/api/ai-chat', headers:{ cookie:`astrovaish_session=${session.token}` } });
     server.emit('request',req,{
       writeHead(status) { this.status = status; },
@@ -313,18 +342,19 @@ test('all astrologers share one temple assessment without calling chat providers
   });
   const comparison = await ask('compare');
   assert.equal(comparison.status,200);
-  assert.equal(comparison.data.sharedTempleGuidance,true);
   const { answers } = comparison.data;
   assert.deepEqual(answers.map(answer => answer.specialist),['rishi-dev','meera','astro-chat']);
   const reply = answers[0].reply;
   assert.match(reply,/கௌரி.*வெள்ளிக்கிழமை/);
   assert.match(reply,/அதிபதியான சந்திரன்/);
   assert.match(reply,/வசதியான நாளிலும் செல்லலாம்/);
-  for (const answer of answers) {
-    assert.equal(answer.reply,reply);
-    assert.deepEqual((await ask(answer.specialist)).data,{specialist:answer.specialist,reply});
-  }
-  assert.equal(calls,1);
+  assert.match(answers[1].reply,/சந்திர அந்தரதசை/);
+  assert.match(answers[2].reply,/முருகன் கோயில/);
+  assert.equal(new Set(answers.map(answer => answer.reply)).size,3);
+  for (const {specialist,reply:expected} of answers) assert.deepEqual((await ask(specialist)).data,{specialist,reply:expected});
+  assert.equal(natalCalls,1);
+  assert.equal(meeraCalls,2);
+  assert.equal(astroCalls,2);
 });
 
 test('all forecast periods and numerology use the saved account profile and reuse calculations', async t => {

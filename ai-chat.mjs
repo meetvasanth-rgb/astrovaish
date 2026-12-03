@@ -269,7 +269,9 @@ export function isTempleVisitQuestion(question) {
     || (/\b(?:weekly|each week|every week)\b|வாரம்|साप्ताहिक|हर सप्ताह/i.test(question) && /\bworship\b|வழிபாடு|पूजा/i.test(question));
 }
 
-export function templeChatReply(assessment, language, env = process.env, fetchImpl = fetch) {
+const INDEPENDENT_TEMPLE_READING = `For a temple-visit question, make your own assessment from the birth chart available to you. Give one optional devotional suggestion and explain the chart placement or Dasha and the interpretive method behind it. Use only placements and periods you can verify. A planet ruling the ascendant or occupying a house does not by itself establish strength. Explain the weekday separately as a customary or convenient choice. If the available chart does not support one deity, say so. Suggest a temple type without naming a location the user has not given. Use familiar deity and planet names for the reply language.`;
+
+function templeChatReply(assessment, language, env, fetchImpl) {
   const tamil = language === 'ta';
   const visit = weeklyTempleVisit(assessment, tamil ? 'ta' : 'en');
   const nextStep = tamil
@@ -459,14 +461,17 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   if (places.length < 2) throw new Error('Choose a place of birth that includes the country to use Astro Chat.');
   if (!['female', 'male'].includes(gender)) throw new Error('Select a gender in the birth details to use Astro Chat.');
 
+  const templeQuestion = isTempleVisitQuestion(question);
+  const useSession = userId && !templeQuestion;
   const profileHash = createHash('sha256').update(JSON.stringify([profileKey(userId, birth).birthHash, birth.place, gender])).digest('hex');
-  const sessionId = userId ? await astroChatSession(userId, profileHash) : '';
+  const sessionId = useSession ? await astroChatSession(userId, profileHash) : '';
+  const guidance = templeQuestion ? `${INDEPENDENT_TEMPLE_READING}\n${chatLanguageInstruction(language)}` : meanNodeGuidance(meanNodeCycle);
   const { day, month, year, hour, min, lat, lon, tzone } = birth;
   const input = {
     language, name:'Astrovaish reader', day, month, year, hour, min,
     place:places[0], lat:String(lat), lon:String(lon), tzone:String(tzone), gender,
     country:places.at(-1).toUpperCase(), ap:'KUNDLI', sid:sessionId, ep:'STANDARD', ac:'VEDIC',
-    q:meanNodeCycle ? `${meanNodeGuidance(meanNodeCycle)}\n\nUser question: ${question}` : question
+    q:guidance ? `${guidance}\n\nUser question: ${question}` : question
   };
   let response;
   try {
@@ -483,7 +488,7 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   const reply = typeof data.response === 'string' ? cleanReply(data.response.replaceAll(token, '[redacted]')).slice(0, 5000) : '';
   if (!response.ok || data.success !== true || !reply) throw new Error('Astro Chat could not prepare an answer. Please try again.');
   const nextSession = typeof data.session_id === 'string' ? data.session_id.trim() : '';
-  if (userId && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
+  if (useSession && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
     await saveAstroChatSession(userId, profileHash, nextSession);
   }
   return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), meanNodeCycle, language);
@@ -635,14 +640,13 @@ When a user shares something personal, acknowledge what they said first and offe
 For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
 Use an Antardasha boundary as a review point, without casting it as an ideal, guaranteed or required date to launch a business or make a relationship decision. Give concrete decision criteria when asked. For relationship forecasts, do not turn individual Venus snapshots into dates for a conversation, commitment or new relationship.
-Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
+${isTempleVisitQuestion(question) ? INDEPENDENT_TEMPLE_READING : 'Give devotional suggestions only when the user asks about worship.'}
 The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
 For a dated Rahu–Ketu question, follow the dedicated cycle section and open with what changes in everyday life. Distinguish transit placements from birth placements. For timing, explain what to watch for soon after the shift and use up to two supplied Dasha dates to describe later phases. If there is no usable Dasha schedule, suggest what to watch for over the first few weeks and how to respond as the cycle progresses. Skip generic disclaimers, missing-data commentary, and promises of specific events.
 ${cycleStatus}
 
 VERIFIED CHART FACTS:
-${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}
-${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, language).title}` : ''}`;
+${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}`;
   const messages = history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.content === 'string')
     .map(({ role, content }) => ({ role, content }));
   messages.push({ role:'user', content:question });

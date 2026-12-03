@@ -7,10 +7,9 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, templeChatReply, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
-import { assessTempleChart } from './temple-guidance.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -396,23 +395,13 @@ export function createServer() {
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
         if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
         const templeVisit = isTempleVisitQuestion(question);
-        if (specialist === 'meera' && !templeVisit && !meeraConfigured()) throw new Error('Meera is not configured yet.');
+        if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
         const configuredLimit = Number(process.env.ASTROVAISH_AI_DAILY_LIMIT);
         const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : null;
         const userId = currentUser.id;
         if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
-        if (templeVisit) {
-          const reply = await templeChatReply(assessTempleChart(await savedNatalChart(userId, birth)), language);
-          if (specialist === 'compare') {
-            const answers = astrologers.map(name => ({ specialist:name, reply }));
-            return send(res, 200, { specialist, answers, sharedTempleGuidance:true });
-          }
-          await saveAiMessage(userId, 'user', question, specialist);
-          await saveAiMessage(userId, 'assistant', reply, specialist);
-          return send(res, 200, { specialist, reply });
-        }
         const now = new Date();
-        const nodeRequest = rahuKetuRequest(question, now);
+        const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         if (specialist === 'astro-chat') {
@@ -421,27 +410,30 @@ export function createServer() {
           await saveAiMessage(userId, 'assistant', reply, specialist);
           return send(res, 200, { specialist, reply });
         }
-        const history = specialist === 'compare' ? [] : await loadAiHistory(userId, 10, specialist);
-        const personalReply = meanNodeCycle ? null : personalRelationshipReply(question, history);
+        const history = specialist === 'compare' || templeVisit ? [] : await loadAiHistory(userId, 10, specialist);
+        const personalReply = meanNodeCycle || templeVisit ? null : personalRelationshipReply(question, history);
         const buildChart = async () => {
           if (personalReply) return null;
           const needsNodeCalculation = nodeRequest && !meanNodeCycle;
           if (needsNodeCalculation && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
-          const savedNatal = await loadAiProfile(currentUser.id, birth);
-          const transitDates = nodeRequest ? [] : forecastTransitDates(question, now);
+          const savedNatal = templeVisit ? null : await loadAiProfile(userId, birth);
+          const transitDates = nodeRequest || templeVisit ? [] : forecastTransitDates(question, now);
+          const requiresDasha = !nodeRequest && !templeVisit;
+          const canUseDasha = meanNodeCycle || (templeVisit && specialist !== 'rishi-dev');
+          const dashaRequest = requiresDasha ? providerCall('current_vdasha', birth)
+            : canUseDasha ? providerCall('current_vdasha', birth).catch(() => null) : null;
           const [planets, dasha, transitResults, nodeCycle] = await Promise.all([
-            savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
-            nodeRequest
-              ? meanNodeCycle ? providerCall('current_vdasha', birth).catch(() => null) : null
-              : providerCall('current_vdasha', birth),
+            templeVisit ? savedNatalChart(userId, birth).then(data => ({ ok:true, data }))
+              : savedNatal ? { ok:true, data:savedNatal } : providerCall('planets', birth),
+            dashaRequest,
             Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
             needsNodeCalculation ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
           ]);
           if (!planets.ok) throw new Error(planets.error);
-          if (!nodeRequest && !dasha.ok) throw new Error(dasha.error);
+          if (requiresDasha && !dasha.ok) throw new Error(dasha.error);
           const failedTransit = transitResults.find(result => !result.ok);
           if (failedTransit) throw new Error(failedTransit.error);
-          if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
+          if (!savedNatal && !templeVisit) await saveAiProfile(userId, birth, planets.data);
           const chart = chartContext(planets.data, dasha?.ok ? dasha.data : null, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
           if (meanNodeCycle || nodeCycle) {
             const { rahu, ketu } = analyseRahuKetu({
