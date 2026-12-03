@@ -646,9 +646,9 @@ test('Rahu–Ketu covers different work situations without turning every answer 
   assert.match(employee.text,/manager.*job change/);
   assert.doesNotMatch(employee.text,/customer|launch|paid pilot/i);
   assert.match(owner.title,/already run a business/);
-  assert.match(owner.text,/repeat orders.*delivery bottleneck/);
+  assert.match(owner.text,/delivery problem.*paying customers/);
   assert.match(starter.title,/thinking of starting a business/);
-  assert.match(starter.text,/one problem.*paying customer/);
+  assert.match(starter.text,/need repeatedly.*pay for and request again/);
   assert.deepEqual(tamil[0].paths.map(path=>path.title),[
     'நிறுவனத்தில் பணிபுரிபவர்களுக்கு','ஏற்கெனவே தொழில் நடத்துபவர்களுக்கு','புதிதாகத் தொழில் தொடங்க நினைப்பவர்களுக்கு'
   ]);
@@ -683,6 +683,8 @@ test('Claude writes the same report sections from placements without receiving b
     assert.equal(input.placements.careerLord.planet,'Saturn');
     assert.equal(input.placements.homeAndVehicleLord.planet,'Moon');
     assert.equal(input.placements.propertyAreaActivated,true);
+    assert.match(input.topicFocus.career.facts,/Rahu is in house 10/);
+    assert.match(input.topicFocus.career.natalLens,/running reliably/);
     assert.deepEqual(Object.keys(input.sections),Object.keys(prose));
     assert.doesNotMatch(body.messages[0].content,/2026|2028|birthDate|email|latitude|placeOfBirth/);
     return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(prose)}]});
@@ -699,6 +701,29 @@ test('Claude writes the same report sections from placements without receiving b
   const invalid={...prose,finance:{...prose.finance,practical:'On 5 December 2026, write one prediction for this particular date as a specific fact.'}};
   await assert.rejects(writeClaudeRahuKetuReading(analysis,'en',{CLAUDE_API_KEY:'test-key'},async ()=>
     Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(invalid)}]})),/could not prepare/);
+});
+
+test('the same transit produces different topic evidence for different natal charts', () => {
+  const transitPlanets=[{name:'Rahu',sign:'Capricorn'},{name:'Ketu',sign:'Cancer'}];
+  const chartA=analyseRahuKetu({transitPlanets,natalPlanets:[
+    {name:'Ascendant',sign:'Aries'},{name:'Moon',sign:'Virgo'},
+    {name:'Sun',sign:'Taurus'},{name:'Saturn',sign:'Virgo'},{name:'Venus',sign:'Gemini'}
+  ]});
+  const chartB=analyseRahuKetu({transitPlanets,natalPlanets:[
+    {name:'Ascendant',sign:'Scorpio'},{name:'Moon',sign:'Capricorn'},
+    {name:'Sun',sign:'Gemini'},{name:'Saturn',sign:'Scorpio'},{name:'Venus',sign:'Gemini'},{name:'Jupiter',sign:'Aries'}
+  ]});
+  const [a,b]=[chartA,chartB].map(chart=>Object.fromEntries(decisionReadings(chart).map(({chartFocus})=>[chartFocus.key,chartFocus])));
+  assert.match(a.career.facts,/Rahu is in house 10.*Saturn is in house 6/);
+  assert.match(b.career.facts,/Rahu is in house 3.*Sun is in house 8/);
+  assert.match(a.career.natalLens,/running reliably/);
+  assert.match(b.career.natalLens,/investigating difficult problems/);
+  assert.match(a.property.transitDirection,/brings home and transport arrangements into review/);
+  assert.match(b.property.transitDirection,/limited direct indications/);
+  assert.match(a.spouse.natalLens,/everyday conversations/);
+  assert.match(b.spouse.natalLens,/shared obligations, privacy and trust/);
+  assert.match(decisionReadings(chartA)[0].paths[0].text,/operational problem you can measure/);
+  assert.match(decisionReadings(chartB)[0].paths[0].text,/difficult handover/);
 });
 
 test('horoscope calls use the existing access token and requested endpoint', async () => {

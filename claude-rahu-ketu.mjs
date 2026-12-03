@@ -1,3 +1,5 @@
+import { decisionReadings } from './rahu-ketu-report.mjs';
+
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const sections = {
   career:'Explain the overall work theme and the chart reasoning in plain language. Leave decisions for each work situation to the next three sections.',
@@ -27,13 +29,18 @@ function reportFacts(analysis) {
   };
 }
 
+function topicFocus(analysis) {
+  return Object.fromEntries(decisionReadings(analysis).map(({chartFocus:{key,...focus}}) => [key,focus]));
+}
+
 export async function writeClaudeRahuKetuReading(analysis, language, env=process.env, fetchImpl=fetch) {
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new Error('Claude reports are temporarily unavailable.');
   const model = env.CLAUDE_MODEL?.trim() || DEFAULT_MODEL;
   const tamil = language === 'ta';
   const system = `Write original, personal Vedic astrology interpretations in ${tamil?'natural, everyday Tamil written in Tamil script':'plain English'}.
-Use only the supplied placements. Explain everyday implications of the chart without repeating exact signs, house numbers, star names or Dasha figures. The report template supplies the chart facts alongside your interpretation. A missing placement is not evidence. Use conditional language and do not assume a job, business, spouse or children. Give direct, differentiated guidance and concrete examples. Describe the full transit as one period. Do not include numerals, dates, phases, headings, lists, chart tables, remedies, guarantees, or medical or investment advice.
+Use the supplied topicFocus as the editorial plan. For each topic, connect the transit direction and the natal lens where present to a concrete consequence in the opening paragraph. The employee, owner and starter sections share the career lens but must apply it to three different work situations. The chart facts and natal lens are already printed before the interpretation, so extend them with examples instead of paraphrasing them.
+Choose each opportunity and practical next step from the specific placements for this topic. For example, work involving reliable daily operations calls for a different example from work involving investigations, transitions or independent initiative. When there is no direct transit indication, explain the natal tendency as background and keep the outlook modest. Skip generic themes such as "be patient", "you will get recognition", or "communicate more" unless you can tie them to a specific task, decision or situation in that chart. Do not invent a placement or use one topic's evidence to justify another. Do not restate exact signs, house numbers, star names or Dasha figures. Use conditional language and do not assume a job, business, spouse or children. Describe the full transit as one period. Do not include numerals, dates, phases, headings, lists, chart tables, remedies, guarantees, or medical or investment advice.
 Return one JSON object with exactly the requested section keys. Each section is an object with exactly three plain-text string values in this order:
 "outlook": Explain the overall direction and why this chart suggests it, with everyday consequences.
 "opportunity": Develop a credible positive possibility and a distinct real-life example.
@@ -46,7 +53,7 @@ Use complete paragraphs and vary the examples across sections. Aim for 45–65 w
       body:JSON.stringify({
         model, max_tokens:11500, system,
         ...(model === DEFAULT_MODEL && {thinking:{type:'between_tools'}}),
-        messages:[{role:'user',content:JSON.stringify({placements:reportFacts(analysis),sections})}]
+        messages:[{role:'user',content:JSON.stringify({placements:reportFacts(analysis),topicFocus:topicFocus(analysis),sections})}]
       }),
       signal:AbortSignal.timeout(95_000)
     });

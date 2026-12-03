@@ -204,6 +204,40 @@ function topicReading(analysis, language) {
   };
 }
 
+// These are interpretations of a topic lord's natal house, not generic goals for the topic.
+const TOPIC_LENSES = {
+  career:{
+    6:['The career placement puts weight on keeping work running reliably and fixing problems the team faces repeatedly.',
+       'தொழில் பலனில், வேலை தடையின்றி நடைபெறச் செய்வதும் குழு அடிக்கடி சந்திக்கும் சிக்கலைத் தீர்ப்பதும் முக்கியம்.'],
+    8:['The career placement puts weight on investigating difficult problems, handling a handover or doing work where important progress is made behind the scenes.',
+       'தொழில் பலனில், சிக்கலின் காரணத்தைக் கண்டுபிடிப்பது, ஒருவர் விட்டுச் சென்ற பொறுப்பை ஏற்றுச் சீரமைப்பது அல்லது பின்னணியில் முக்கிய வேலை செய்வது முன்னிலைக்கு வருகிறது.']
+  },
+  finance:{
+    3:['The resources placement highlights income tied to communication or individual effort. Focus on what a conversation, referral or written follow-up actually brings in.',
+       'பண விஷயத்தில், பேச்சு, தொடர்பு, சொந்த முயற்சி மூலம் கிடைக்கும் வரவுக்கு முக்கியத்துவம் உள்ளது. ஒரு அறிமுகமோ தொடர்ந்து நினைவூட்டுவதோ உண்மையில் வரவு தருகிறதா என்று பாருங்கள்.'],
+    6:['The resources placement points to ordinary work income, regular commitments and outgoings. The main distinction is between steady earnings and the bills or obligations that repeatedly absorb them.',
+       'பண விஷயத்தில், வழக்கமான வேலை வருமானமும் அடிக்கடி வரும் செலவுகளும் முக்கியம். தொடர்ந்து கைக்கு வரும் தொகைக்கும் அதிலிருந்து மாதந்தோறும் செலுத்த வேண்டிய தொகைக்கும் என்ன இடைவெளி என்று பாருங்கள்.']
+  },
+  property:{
+    1:['The home and vehicle placement makes how a place or vehicle fits your own daily needs a useful test. This natal factor alone sets no purchase timing.',
+       'வீடு அல்லது வாகனம் உங்கள் அன்றாடத் தேவைக்கு எவ்வளவு பொருந்துகிறது என்பது இந்த ஜாதகத்தில் முக்கியம். பிறப்பு ஜாதகத்தின் இந்த ஒரு அம்சத்தை வைத்து வாங்கும் காலத்தைச் சொல்ல முடியாது.'],
+    6:['The home and vehicle placement makes recurring upkeep, repairs and travel to work more relevant to a possible purchase.',
+       'வீடு அல்லது வாகனம் வாங்கும் எண்ணம் இருந்தால், தொடர்ந்து வரும் பராமரிப்பு, பழுது மற்றும் வேலைக்குச் செல்லும் பயணம் ஆகியவை இந்த ஜாதகத்தில் முக்கியமானவை.']
+  },
+  spouse:{
+    3:['The partnership placement highlights everyday conversations and coordination. A specific request about time or responsibilities is more relevant here than a broad judgment of the relationship.',
+       'துணையுடனான உறவில் அன்றாடப் பேச்சுக்கும் ஒருங்கிணைப்புக்கும் முக்கியத்துவம் உள்ளது. உறவைப் பற்றிப் பொதுவாக முடிவு செய்வதைவிட, நேரம் அல்லது பொறுப்பைப் பற்றி ஒரு குறிப்பிட்ட வேண்டுகோளைச் சொல்வது இங்கு பொருத்தம்.'],
+    8:['The partnership placement brings shared obligations, privacy and trust into the reading. If a sensitive subject arises, mutual agreement on what to share and when matters.',
+       'துணையுடனான உறவில் கூட்டுப் பொறுப்பு, தனியுரிமை, நம்பிக்கை ஆகியவை முக்கியம். பேசத் தயக்கம் உள்ள விஷயம் வந்தால், எதை எப்போது பகிர்வது என்று இருவரும் ஒப்புக்கொள்ளலாம்.']
+  },
+  children:{
+    2:['The children and learning placement emphasizes how family members talk about effort, choices and spending on activities.',
+       'குழந்தைகளின் முயற்சி, விருப்பம், வகுப்புக்கான செலவு ஆகியவற்றைப் பற்றி வீட்டில் எப்படிப் பேசுகிறீர்கள் என்பது இந்த ஜாதகத்தில் முக்கியம்.'],
+    6:['The children and learning placement points to regular support with routines and manageable practice. Treat this as a natal theme when the transit has no direct children indication.',
+       'குழந்தைகளின் அன்றாட ஒழுங்குக்கும் சமாளிக்கக்கூடிய பயிற்சிக்கும் தொடர்ந்து உதவுவது இந்த ஜாதகத்தில் முக்கியம். பெயர்ச்சியில் நேரடிக் குறிப்பு இல்லாவிட்டால், இதைப் பிறப்பு ஜாதகத்தின் ஒரு வழிகாட்டலாக மட்டும் எடுத்துக்கொள்ளலாம்.']
+  }
+};
+
 const CAREER_PATHS = [
   {
     title:['If you work for a company','நிறுவனத்தில் பணிபுரிபவர்களுக்கு'],
@@ -227,6 +261,25 @@ const CAREER_PATHS = [
     ]
   }
 ];
+
+const CAREER_ROLE_LENSES = {
+  6:[
+    ['Choose an operational problem you can measure, such as repeat errors or slow handovers. Show your manager what changed after you fixed it. For a job change, ask which recurring problem the new role lets you own and how its results will be measured.',
+     'அடிக்கடி நடக்கும் தவறுகள் அல்லது பணி ஒப்படைப்பில் வரும் தாமதம் போன்ற, அளவிடக்கூடிய ஒரு சிக்கலைத் தேர்ந்தெடுங்கள். சரிசெய்த பிறகு என்ன மாறியது என்று மேலாளரிடம் காட்டுங்கள். வேலை மாற நினைத்தால், புதிய பதவியில் தொடர்ந்து வரும் எந்தச் சிக்கலை நீங்கள் கவனிப்பீர்கள், அதன் முடிவை எப்படி அளவிடுவார்கள் என்று கேளுங்கள்.'],
+    ['Check whether the same delivery problem returns on busy weeks. Improve one process that already supports paying customers before widening the offer.',
+     'வேலை அதிகமான வாரங்களில் ஒரே விநியோகச் சிக்கல் திரும்ப வருகிறதா என்று பாருங்கள். புதிய சேவைகளைச் சேர்க்கும் முன் இப்போதைய வாடிக்கையாளர்களுக்குப் பயன்படும் ஒரு நடைமுறையை மேம்படுத்துங்கள்.'],
+    ['Test a service people need repeatedly. A trial that they pay for and request again gives clearer evidence than one unusual job that goes well.',
+     'மக்களுக்கு அடிக்கடி தேவைப்படும் ஒரு சேவையைச் சோதியுங்கள். ஒரே ஒரு வேலை நன்றாக முடிவதைவிட, அதற்குப் பணம் கொடுத்தவர்கள் மீண்டும் அதே சேவையைக் கேட்பது பயனுள்ள ஆதாரம்.']
+  ],
+  8:[
+    ['Choose a difficult handover or an issue whose cause is still unclear. Document what you uncovered and the risk you reduced. If you are considering an internal move, ask whether the role gives you enough access and authority to solve difficult issues fully.',
+     'கடினமான பணி ஒப்படைப்பையோ காரணம் தெரியாத ஒரு சிக்கலையோ எடுத்துக்கொள்ளுங்கள். என்ன கண்டுபிடித்தீர்கள், எந்த ஆபத்தைக் குறைத்தீர்கள் என்று எழுதிவையுங்கள். நிறுவனத்துக்குள் வேறு பதவியைப் பார்க்கிறீர்கள் என்றால், சிக்கலை முழுமையாகத் தீர்க்கப் போதிய தகவலும் அதிகாரமும் கிடைக்குமா என்று கேளுங்கள்.'],
+    ['Identify where the business depends on one person, supplier or client. Fix one such dependency before taking on a larger commitment.',
+     'தொழில் ஒரே நபர், விநியோகஸ்தர் அல்லது வாடிக்கையாளரை எங்கே அதிகம் சார்ந்திருக்கிறது என்று கண்டறியுங்கள். பெரிய பொறுப்பை ஏற்கும் முன் அந்தச் சார்புகளில் ஒன்றைக் குறையுங்கள்.'],
+    ['Test a narrow offer that diagnoses or fixes a problem others have left unresolved. Agree what you will investigate and what you can deliver before promising the full solution.',
+     'மற்றவர்கள் தீர்க்காமல் விட்ட ஒரு சிக்கலின் காரணத்தைக் கண்டுபிடிக்கவோ சரிசெய்யவோ உதவும் சிறிய சேவையைச் சோதியுங்கள். முழுத் தீர்வை உறுதியளிக்கும் முன் எதை ஆய்வு செய்வீர்கள், என்ன செய்து தருவீர்கள் என்று பேசுங்கள்.']
+  ]
+};
 
 export function decisionReadings(analysis, language='en', claude=null) {
   const locale = language === 'ta' ? 1 : 0;
@@ -255,11 +308,11 @@ export function decisionReadings(analysis, language='en', claude=null) {
   const sections = [
     {
       key:'career', title:['Career and Business Outlook','வேலை மற்றும் தொழில் பலன்கள்'],
-      reading:career
+      reading:career, lord:analysis.businessLord
     },
     {
       key:'finance', title:['Financial Outlook','நிதிநிலை பலன்கள்'],
-      reading:finance,
+      reading:finance, lord:analysis.incomeLord,
       example:[
         'If you earn a salary, build your regular budget around the take-home amount you actually receive. Count a bonus or reimbursement once it reaches you. If you run a business, distinguish sales, money collected, and what remains after costs. In either case, before taking on a new recurring bill, check whether you could cover it in a slower month.',
         'சம்பளம் வாங்கினால், கழிவுகள் போகக் கைக்கு வரும் தொகையை வைத்து மாதச் செலவைத் திட்டமிடுங்கள். போனஸ் அல்லது திரும்பக் கிடைக்க வேண்டிய செலவுத் தொகை கைக்கு வந்த பிறகு கணக்கில் சேருங்கள். தொழில் நடத்தினால், விற்பனை, வசூலான தொகை, செலவுக்குப் பின் மிச்சம் ஆகியவற்றைத் தனித்தனியாகப் பாருங்கள். புதிய மாதச் செலவை ஏற்கும் முன் வரவு குறையும் மாதத்திலும் அதைச் செலுத்த முடியுமா என்று பாருங்கள்.'
@@ -267,7 +320,7 @@ export function decisionReadings(analysis, language='en', claude=null) {
     },
     {
       key:'property', title:['Property and Vehicle Outlook','சொத்து மற்றும் வாகன பலன்கள்'],
-      reading:property,
+      reading:property, lord:analysis.propertyLord,
       example:[
         'For land or a home, think about how you would use it and what you can comfortably carry after recurring costs. For a car, compare what a replacement would solve with the total cost of keeping your current vehicle or using another form of transport. A clear need and a manageable total cost give you a stronger basis for deciding.',
         'நிலமோ வீடோ வாங்க நினைத்தால், அதை எப்படிப் பயன்படுத்துவீர்கள், வாங்கிய பிறகு வரும் தொடர் செலவுகளைச் சமாளிக்க முடியுமா என்று பாருங்கள். கார் வாங்க நினைத்தால், இப்போதைய வாகனத்தை வைத்திருப்பதோ வேறு பயண முறையைப் பயன்படுத்துவதோ எவ்வளவு செலவாகும் என்று ஒப்பிடுங்கள். தெளிவான தேவையும் சமாளிக்கக்கூடிய மொத்தச் செலவும் முடிவெடுக்க உதவும்.'
@@ -275,7 +328,7 @@ export function decisionReadings(analysis, language='en', claude=null) {
     },
     {
       key:'spouse', title:['Marriage and Partnership Outlook','துணையுடனான உறவு பலன்கள்'],
-      reading:spouse,
+      reading:spouse, lord:analysis.spouseLord,
       example:[
         'If a shared concern keeps returning, try one conversation about a recent example. You could say, “This week felt rushed. Which one thing could we plan differently together?” If you agree on a change, try it for a couple of weeks and then ask whether it helped both of you. If this already works for you, protect that routine when other commitments increase.',
         'ஒரே விஷயம் மீண்டும் மீண்டும் பேசப்படுகிறதென்றால், சமீபத்தில் நடந்த ஒரு சம்பவத்தைப் பற்றிப் பேசுங்கள். “இந்த வாரம் கொஞ்சம் அவசரமாக இருந்தது. நாம் சேர்ந்து எதை வேறு விதமாகத் திட்டமிடலாம்?” என்று கேட்கலாம். ஒரு மாற்றத்தை ஒப்புக்கொண்டால், இரண்டு வாரங்கள் முயன்று அது இருவருக்கும் உதவியதா என்று பேசுங்கள். ஏற்கெனவே நல்ல பழக்கம் இருந்தால், மற்ற பொறுப்புகள் அதிகரிக்கும்போதும் அதற்கான நேரத்தை வைத்துக்கொள்ளுங்கள்.'
@@ -283,22 +336,25 @@ export function decisionReadings(analysis, language='en', claude=null) {
     },
     {
       key:'children', title:['Children and Family Outlook','குழந்தைகள் மற்றும் குடும்ப பலன்கள்'],
-      reading:children,
+      reading:children, lord:analysis.childrenLord,
       example:[
         'If a child is excited about a new class or activity, start with a short trial they helped choose. Ask what they enjoyed, whether they want to continue, and how it fits with their rest and schoolwork. If the issue is a recurring struggle with a subject, ask which part feels hard and try one small change before adding a new commitment.',
         'ஒரு புதிய வகுப்பிலோ செயலிலோ குழந்தைக்கு ஆர்வம் இருந்தால், அவர்கள் தேர்வுசெய்ய உதவிய ஒரு சிறிய முயற்சியிலிருந்து தொடங்குங்கள். எது பிடித்தது, தொடர விருப்பமா, ஓய்வுக்கும் பள்ளிப் படிப்புக்கும் நேரம் இருக்கிறதா என்று கேளுங்கள். ஒரு பாடம் தொடர்ந்து சிரமமாக இருந்தால், எந்தப் பகுதி கடினமாக இருக்கிறது என்று கேட்டு, மேலும் ஒரு வகுப்பைச் சேர்க்கும் முன் ஒரு சிறிய மாற்றத்தை முயன்று பாருங்கள்.'
       ]
     }
   ];
-  return sections.map(({key, title, reading: result, example}) => {
-    const prose = claude ? claude[key] : [result.message,example?.[locale]];
+  return sections.map(({key, title, reading: result, example,lord}) => {
+    const natalLens = TOPIC_LENSES[key]?.[lord?.house]?.[locale];
+    const grounding = [result.basis,natalLens].filter(Boolean).join(' ');
+    const prose = claude ? claude[key] : [result.message,natalLens && ['spouse','children'].includes(key)?null:example?.[locale]];
     return {
       title:title[locale],
-      answer:[...prose,result.basis].filter(Boolean).join('\n\n'),
-      ...(claude && {prose,basis:result.basis}),
+      answer:[...prose,result.basis,...(claude?[]:[natalLens])].filter(Boolean).join('\n\n'),
+      chartFocus:{key,facts:result.basis,transitDirection:result.message,natalLens},
+      ...(claude && {prose,basis:grounding}),
       ...(key === 'career' && {paths:CAREER_PATHS.map(({title,text},pathIndex)=>(
         claude ? {title:title[locale],prose:claude[['employee','owner','starter'][pathIndex]]}
-          : {title:title[locale],text:text[locale]}
+          : {title:title[locale],text:CAREER_ROLE_LENSES[analysis.businessLord?.house]?.[pathIndex]?.[locale]??text[locale]}
       ))})
     };
   });
@@ -359,7 +415,7 @@ function writeDecisionReadings(doc,analysis,language='en',claude=null){
   const writePage=tamil?taPage:page;
   const sections=decisionReadings(analysis,language,claude);
   const first=sections[0];
-  const firstCard=measureCard(doc,`1. ${first.title}`,first.prose?.[0]??first.answer,language);
+  const firstCard=measureCard(doc,`1. ${first.title}`,claude?[first.basis,first.prose[0]].filter(Boolean).join('\n\n'):first.answer,language);
   writePage(doc,tamil?'உங்கள் கேள்விகளுக்கு நேரடி பதில்கள்':'Your questions, answered',
     tamil?'இந்த வாசிப்பு முழுப் பெயர்ச்சிக் காலத்துக்கும் பொருந்தும். வேலை மற்றும் தொழில் பகுதியில் உங்கள் தற்போதைய சூழலுக்குப் பொருந்தும் பகுதியைப் படியுங்கள்.'
       :'Each answer covers the full transit. In the work section, read the guidance that fits your current situation.',firstCard.height);
@@ -382,11 +438,10 @@ function writeClaudeAnswer(doc,title,[outlook,opportunity,practical],basis,tone,
   const body=tamil?'Tamil':'Helvetica';
   const newPage=tamil?taContentPage:englishContentPage;
   const bodyOptions={width:465,lineGap:4};
-  card(doc,title,outlook,tone,null,language);
+  card(doc,title,[basis,outlook].filter(Boolean).join('\n\n'),tone,null,language);
   const paragraphs=[
     [tamil?'எதில் வாய்ப்பு இருக்கலாம்?':'Where opportunity may appear',opportunity],
-    [tamil?'எதைக் கவனிக்கலாம்?':'What to watch and how to decide',practical],
-    [tamil?'ஜாதக அடிப்படை':'Chart basis',basis]
+    [tamil?'எதைக் கவனிக்கலாம்?':'What to watch and how to decide',practical]
   ];
   for(const [label,text] of paragraphs){
     if(!text)continue;
