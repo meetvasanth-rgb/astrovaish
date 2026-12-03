@@ -863,8 +863,8 @@ export function createServer() {
       } catch { send(res, 404, { error: 'Not found.' }); }
       return;
     }
-    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
-    const filename = pathname === '/' ? 'index.html' : pathname.slice(1);
+    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/tarot', '/tarot.js', '/tarot.css'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
+    const filename = pathname === '/' ? 'index.html' : pathname === '/tarot' ? 'tarot.html' : pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
       res.writeHead(200, { 'Content-Type': assetTypes[path.extname(filename)], 'Cache-Control': 'no-store' });
