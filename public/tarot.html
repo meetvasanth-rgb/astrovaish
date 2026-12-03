@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tarot Reading · Astrovaish</title>
+  <meta name="description" content="Draw one or three tarot cards for reflection. No sign-in or birth details needed.">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/tarot.css">
+  <script type="module" src="/tarot.js"></script>
+</head>
+<body class="tarot-page">
+  <div class="shell">
+    <header class="topbar">
+      <a href="/" class="brand"><span class="mark" aria-hidden="true">✦</span> ASTROVAISH</a>
+      <a href="/" class="tarot-back" data-copy="back">Back to astrology</a>
+    </header>
+    <main class="tarot-main">
+      <section class="tarot-intro" aria-labelledby="tarot-title">
+        <div>
+          <h1 id="tarot-title" data-copy="title">Tarot reading</h1>
+          <p data-copy="intro">Bring a question to mind, choose a spread, and draw your cards.</p>
+          <form id="tarot-form">
+            <div class="tarot-fields">
+              <label><span data-copy="spread">Spread</span>
+                <select name="spread">
+                  <option value="1" data-copy="one">One card · A point of focus</option>
+                  <option value="3" data-copy="three">Three cards · Situation, reflection, next step</option>
+                </select>
+              </label>
+              <label><span data-copy="language">Language</span>
+                <select name="language">
+                  <option value="en" lang="en">English</option>
+                  <option value="ta" lang="ta">தமிழ்</option>
+                  <option value="hi" lang="hi">हिन्दी</option>
+                </select>
+              </label>
+            </div>
+            <button class="tarot-draw" type="submit" data-copy="draw">Draw cards</button>
+          </form>
+          <p class="tarot-footnote" data-copy="note">For personal reflection. No sign-in or birth details needed.</p>
+        </div>
+        <div class="tarot-deck" aria-hidden="true">
+          <div class="tarot-back-card tarot-back-left">☽</div>
+          <div class="tarot-back-card tarot-back-right">☉</div>
+          <div class="tarot-back-card tarot-back-middle">✦</div>
+        </div>
+      </section>
+      <section id="tarot-reading" aria-labelledby="tarot-result-title" hidden>
+        <h2 id="tarot-result-title" tabindex="-1" data-copy="result">Your reading</h2>
+        <div id="tarot-cards" class="tarot-cards"></div>
+      </section>
+      <noscript><p>Enable JavaScript to draw tarot cards.</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

@@ -27,7 +27,9 @@
 #profile-edit { margin-top: 20px; }
 #save-birth-profile { margin-top: 12px; }
 
-.service-tabs { grid-template-columns: repeat(4, 1fr); }
+.service-tabs { grid-template-columns: repeat(5, 1fr); }
+.service-link { display: flex; align-items: center; justify-content: center; min-height: 49px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: #58686d; background: #eee9df; text-decoration: none; font-weight: 700; }
+.service-link:hover { background: var(--teal); color: #fff; }
 .ai-panel { min-height: 560px; }
 .ai-chat-log { display: flex; flex-direction: column; gap: 12px; min-height: 190px; max-height: 330px; overflow: auto; padding: 16px; margin: 20px 0; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
 .ai-bubble { max-width: 88%; padding: 12px 14px; border-radius: 12px; background: var(--teal-soft); color: #33464b; }
