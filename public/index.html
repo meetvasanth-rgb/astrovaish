@@ -7,7 +7,7 @@
   <meta name="description" content="Personal Kundli reports, Rahu–Ketu guidance and daily Vedic forecasts.">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
-  <script src="/app-otp.js?v=7" defer></script>
+  <script src="/app-otp.js?v=8" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -100,6 +100,24 @@
                 <div class="ai-bubble assistant"><strong>Rishi Dev</strong><p>Complete your birth details, then ask what you would like to understand.</p></div>
               </div>
               <form id="ai-chat-form" class="ai-chat-form">
+                <label>Read from
+                  <select id="ai-chart-source" name="chart-source">
+                    <option value="own">My birth chart</option>
+                    <option value="child">My child’s birth chart</option>
+                  </select>
+                </label>
+                <fieldset id="ai-child-fields" hidden disabled>
+                  <legend>Child’s birth details</legend>
+                  <div class="field-grid">
+                    <label>Child’s birth date <input name="child-date" type="date" required></label>
+                    <label>Child’s birth time <input name="child-time" type="time" required></label>
+                    <label class="wide">Child’s birthplace <input name="child-place" type="text" placeholder="Type a town or city and choose a match" maxlength="160" autocomplete="off" list="ai-child-places" required><datalist id="ai-child-places"></datalist></label>
+                    <label id="ai-child-gender-label" hidden>Gender for Astro Chat
+                      <select name="child-gender" disabled><option value="">Select</option><option value="male">Male</option><option value="female">Female</option></select>
+                    </label>
+                  </div>
+                  <p class="hint">These details are used for the reading and stay separate from your saved birth profile.</p>
+                </fieldset>
                 <label for="ai-question">Your question</label>
                 <textarea id="ai-question" name="question" rows="3" maxlength="600" placeholder="For example: What does my current Dasha suggest I should focus on?" required></textarea>
                 <button id="ai-send" type="submit">Ask Rishi Dev</button>

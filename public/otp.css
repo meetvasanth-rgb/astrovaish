@@ -38,6 +38,10 @@
 .ai-comparison-answers { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: start; }
 .ai-comparison-answers .ai-bubble { max-width: none; overflow-wrap: anywhere; }
 .ai-chat-form { display: grid; gap: 10px; }
+.ai-chat-form fieldset { min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.ai-chat-form legend { padding: 0 5px; color: var(--ink); font-size: .82rem; font-weight: 700; }
+.ai-chat-form fieldset .hint { margin: 12px 0 0; }
+.ai-chat-form [hidden] { display: none; }
 .ai-chat-form textarea { width: 100%; min-height: 92px; resize: vertical; background: #fff; border: 1px solid #d8d5cc; border-radius: 8px; padding: 12px; color: var(--ink); font: inherit; }
 .ai-chat-form textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b77a1e16; }
 .ai-disclaimer { font-size: .72rem !important; color: var(--soft); margin-top: 16px; }

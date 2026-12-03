@@ -34,6 +34,15 @@ const classicForecastMessage = document.querySelector('#classic-forecast-message
 const forecastButtons = document.querySelectorAll('[data-forecast]');
 const aiChatLog = document.querySelector('#ai-chat-log');
 const aiChatForm = document.querySelector('#ai-chat-form');
+const aiChartSource = document.querySelector('#ai-chart-source');
+const aiChildFields = document.querySelector('#ai-child-fields');
+const aiChildPlace = aiChatForm.elements['child-place'];
+const aiChildGender = aiChatForm.elements['child-gender'];
+const aiChildGenderLabel = document.querySelector('#ai-child-gender-label');
+const aiChildPlaces = document.querySelector('#ai-child-places');
+let aiChildPlaceRequest;
+let aiChildPlaceTimer;
+let aiChildMatches = [];
 const aiQuestion = document.querySelector('#ai-question');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
@@ -208,6 +217,12 @@ function showSignedOut() {
   clearProfileDetails();
   if (hadAccount) {
     birthForm.reset();
+    aiChatForm.reset();
+    updateAiChartSource();
+    aiChildPlaceRequest?.abort();
+    clearTimeout(aiChildPlaceTimer);
+    aiChildMatches = [];
+    aiChildPlaces.replaceChildren();
     lastGeocode = null;
     resolvedLocation.textContent = 'Start typing and choose a place suggestion for the best accuracy.';
   }
@@ -422,7 +437,49 @@ async function loadAiHistory() {
   }
 }
 
+function updateAiChartSource() {
+  const child = aiChartSource.value === 'child';
+  const needsGender = ['astro-chat', 'compare'].includes(aiSpecialist.value);
+  aiChildFields.hidden = !child;
+  aiChildFields.disabled = !child;
+  aiChildGenderLabel.hidden = !needsGender;
+  aiChildGender.disabled = !needsGender;
+  aiChildGender.required = needsGender;
+}
+
+aiChartSource.addEventListener('change', updateAiChartSource);
+aiChildPlace.addEventListener('input', () => {
+  clearTimeout(aiChildPlaceTimer);
+  aiChildPlaceRequest?.abort();
+  const query = aiChildPlace.value.trim();
+  if (aiChildMatches.some(place => place.place === query)) return;
+  aiChildMatches = [];
+  aiChildPlaces.replaceChildren();
+  if (query.length < 2) return;
+  aiChildPlaceTimer = setTimeout(async () => {
+    aiChildPlaceRequest = new AbortController();
+    try {
+      const result = await requestJson(`/api/places?query=${encodeURIComponent(query)}`, { signal:aiChildPlaceRequest.signal });
+      if (aiChildPlace.value.trim() !== query) return;
+      aiChildMatches = result.places.filter(place => place.timeZone);
+      aiChildPlaces.replaceChildren(...aiChildMatches.map(place => new Option(place.place, place.place)));
+    } catch (error) {
+      if (error.name !== 'AbortError') message(aiMessage, error.message, 'error');
+    }
+  }, 350);
+});
+
+function childBirthPayload() {
+  const values = new FormData(aiChatForm);
+  const match = aiChildMatches.find(place => place.place === String(values.get('child-place')).trim());
+  if (!match) throw new Error('Choose the child’s birthplace from the suggestions.');
+  const [year, month, day] = values.get('child-date').split('-').map(Number);
+  const [hour, min] = values.get('child-time').split(':').map(Number);
+  return { gender:values.get('child-gender'), childBirth:{ ...match, year, month, day, hour, min } };
+}
+
 aiSpecialist.addEventListener('change', () => {
+  updateAiChartSource();
   const specialist = aiSpecialist.value;
   aiSend.textContent = specialist === 'compare' ? 'Compare answers' : `Ask ${astrologerNames[specialist]}`;
   aiModeNote.textContent = {
@@ -443,17 +500,25 @@ async function askAstrologer(details, question, specialist, language) {
   aiSend.disabled = true;
   aiSpecialist.disabled = true;
   aiLanguage.disabled = true;
+  aiChartSource.disabled = true;
   if (comparing) aiChatLog.replaceChildren();
   aiChatLog.append(aiBubble('user', question));
   aiChatLog.scrollTop = aiChatLog.scrollHeight;
   message(aiMessage, comparing ? 'Preparing three answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
   try {
-    if (!comparing) await saveActiveProfile(details);
+    if (!comparing && !details.childBirth) await saveActiveProfile(details);
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ birth:details.birth, gender:details.gender, question, specialist, language })
+      body:JSON.stringify({ birth:details.birth, childBirth:details.childBirth, gender:details.gender, question, specialist, language })
     });
     if (currentUser !== user) return;
+    if (result.needsChildChart) {
+      aiChartSource.value = 'child';
+      updateAiChartSource();
+      message(aiMessage, result.reply);
+      aiChatForm.elements['child-date'].focus();
+      return;
+    }
     if (comparing) {
       const answers = document.createElement('div');
       answers.className = 'ai-comparison-answers';
@@ -473,6 +538,7 @@ async function askAstrologer(details, question, specialist, language) {
     aiSend.disabled = false;
     aiSpecialist.disabled = false;
     aiLanguage.disabled = false;
+    aiChartSource.disabled = false;
     aiChatLog.scrollTop = comparing ? 0 : aiChatLog.scrollHeight;
   }
 }
@@ -485,13 +551,14 @@ aiChatForm.addEventListener('submit', async event => {
   aiSend.disabled = true;
   aiSpecialist.disabled = true;
   aiLanguage.disabled = true;
+  aiChartSource.disabled = true;
   message(aiMessage, 'Checking your birth details…');
   try {
-    const details = await birthPayload();
+    const details = aiChartSource.value === 'child' ? childBirthPayload() : await birthPayload();
     message(aiMessage);
     await withVerifiedAccount(() => askAstrologer(details, question, specialist, language));
   } catch (error) { message(aiMessage, error.message, 'error'); }
-  finally { aiSend.disabled = false; aiSpecialist.disabled = false; aiLanguage.disabled = false; }
+  finally { aiSend.disabled = false; aiSpecialist.disabled = false; aiLanguage.disabled = false; aiChartSource.disabled = false; }
 });
 
 async function generateKundli(details) {
