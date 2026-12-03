@@ -7,7 +7,7 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -329,6 +329,7 @@ export function createServer() {
         const payload = await readJson(req, 24_000);
         const birth = validateBirth(payload.birth);
         const question = cleanAiQuestion(payload.question);
+        const language = chatLanguage(payload.language, question);
         const specialist = payload.specialist ?? 'rishi-dev';
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
         if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
@@ -338,7 +339,7 @@ export function createServer() {
         const now = new Date();
         const nodeRequest = rahuKetuRequest(question, now);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
-        const astroInput = { question, birth, gender:payload.gender, meanNodeCycle };
+        const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         if (specialist === 'astro-chat') {
           await consumeUsage(userId, 'AI astrologer questions', limit);
           const reply = await createAstroChatReply({ ...astroInput, userId });
@@ -356,16 +357,18 @@ export function createServer() {
           const transitDates = nodeRequest ? [] : forecastTransitDates(question, now);
           const [planets, dasha, transitResults, nodeCycle] = await Promise.all([
             savedNatal ? Promise.resolve({ ok:true, data:savedNatal }) : providerCall('planets', birth),
-            nodeRequest ? Promise.resolve({ ok:true, data:null }) : providerCall('current_vdasha', birth),
+            nodeRequest
+              ? meanNodeCycle && specialist !== 'rishi-dev' ? providerCall('current_vdasha', birth).catch(() => null) : null
+              : providerCall('current_vdasha', birth),
             Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
             needsNodeCalculation ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
           ]);
           if (!planets.ok) throw new Error(planets.error);
-          if (!dasha.ok) throw new Error(dasha.error);
+          if (!nodeRequest && !dasha.ok) throw new Error(dasha.error);
           const failedTransit = transitResults.find(result => !result.ok);
           if (failedTransit) throw new Error(failedTransit.error);
           if (!savedNatal) await saveAiProfile(currentUser.id, birth, planets.data);
-          const chart = chartContext(planets.data, dasha.data, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
+          const chart = chartContext(planets.data, dasha?.ok ? dasha.data : null, transitResults.map(result => result.data), transitDates.map(date => date.toISOString()));
           if (meanNodeCycle || nodeCycle) {
             const { rahu, ketu } = analyseRahuKetu({
               natalPlanets:planets.data,
@@ -377,11 +380,16 @@ export function createServer() {
               start:nodeCycle.selected.start, end:nodeCycle.selected.end, rahu, ketu,
               ...(nodeCycle.useUpcoming ? { previousRahuSign:nodeCycle.current.rahu.sign, previousKetuSign:nodeCycle.current.ketu.sign } : {})
             };
-          } else if (transitDates.length > 1) {
+          }
+          if (meanNodeCycle || transitDates.length > 1) {
             const major = chart.current_vimshottari_dasha_levels.find(period => period.level.startsWith('Mahadasha'))?.planet?.toLowerCase();
             if (['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)) {
               const schedule = await providerCall(`sub_vdasha/${major}`, birth).catch(() => null);
-              if (schedule?.ok) chart.forecast_antardashas = forecastAntardashas(schedule.data, now, transitDates.at(-1));
+              if (schedule?.ok) {
+                const from = meanNodeCycle ? new Date(meanNodeCycle.start) : now;
+                const to = meanNodeCycle ? new Date(meanNodeCycle.end) : transitDates.at(-1);
+                chart.forecast_antardashas = forecastAntardashas(schedule.data, from, to);
+              }
             }
           }
           return chart;
@@ -390,8 +398,8 @@ export function createServer() {
         if (specialist === 'compare') {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
-            sharedChart.then(chart => personalReply || createRishiReply({ question, chart })),
-            sharedChart.then(chart => createMeeraReply({ question, chart })),
+            sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language })),
+            sharedChart.then(chart => createMeeraReply({ question, chart, language })),
             createAstroChatReply(astroInput)
           ]);
           const answers = replies.map((result, index) => ({
@@ -403,9 +411,8 @@ export function createServer() {
         const chart = await buildChart();
         const freshReading = chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
         const replyHistory = freshReading ? [] : history;
-        const reply = specialist === 'rishi-dev'
-          ? personalReply || await createRishiReply({ question, chart, history:replyHistory })
-          : await createMeeraReply({ question, chart, history:replyHistory });
+        const replyInput = { question, chart, history:replyHistory, language };
+        const reply = specialist === 'rishi-dev' ? await createRishiReply(replyInput) : await createMeeraReply(replyInput);
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
         return send(res, 200, { specialist, reply });

@@ -21,6 +21,15 @@ const aiQuestion = document.querySelector('#ai-question');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
 const aiSpecialist = document.querySelector('#ai-specialist');
+const aiLanguage = document.querySelector('#ai-language');
+const aiLanguageKey = 'astrovaish.reply-language';
+try {
+  const savedLanguage = localStorage.getItem(aiLanguageKey);
+  if (Array.from(aiLanguage.options).some(option => option.value === savedLanguage)) aiLanguage.value = savedLanguage;
+} catch { /* The selector still works when browser storage is disabled. */ }
+aiLanguage.addEventListener('change', () => {
+  try { localStorage.setItem(aiLanguageKey, aiLanguage.value); } catch { /* Optional browser preference. */ }
+});
 const aiModeNote = document.querySelector('#ai-mode-note');
 const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Astro Chat' };
 let aiHistoryRevision = 0;
@@ -288,12 +297,13 @@ aiSpecialist.addEventListener('change', () => {
   loadAiHistory();
 });
 
-async function askAstrologer(details, question, specialist) {
+async function askAstrologer(details, question, specialist, language) {
   const user = currentUser;
   const comparing = specialist === 'compare';
   ++aiHistoryRevision;
   aiSend.disabled = true;
   aiSpecialist.disabled = true;
+  aiLanguage.disabled = true;
   if (comparing) aiChatLog.replaceChildren();
   aiChatLog.append(aiBubble('user', question));
   aiChatLog.scrollTop = aiChatLog.scrollHeight;
@@ -302,7 +312,7 @@ async function askAstrologer(details, question, specialist) {
     if (!comparing) await saveActiveProfile(details);
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ birth:details.birth, gender:details.gender, question, specialist })
+      body:JSON.stringify({ birth:details.birth, gender:details.gender, question, specialist, language })
     });
     if (currentUser !== user) return;
     if (comparing) {
@@ -323,6 +333,7 @@ async function askAstrologer(details, question, specialist) {
   } finally {
     aiSend.disabled = false;
     aiSpecialist.disabled = false;
+    aiLanguage.disabled = false;
     aiChatLog.scrollTop = comparing ? 0 : aiChatLog.scrollHeight;
   }
 }
@@ -331,15 +342,17 @@ aiChatForm.addEventListener('submit', async event => {
   event.preventDefault();
   const question = aiQuestion.value.trim();
   const specialist = aiSpecialist.value;
+  const language = aiLanguage.value;
   aiSend.disabled = true;
   aiSpecialist.disabled = true;
+  aiLanguage.disabled = true;
   message(aiMessage, 'Checking your birth details…');
   try {
     const details = await birthPayload();
     message(aiMessage);
-    await withVerifiedAccount(() => askAstrologer(details, question, specialist));
+    await withVerifiedAccount(() => askAstrologer(details, question, specialist, language));
   } catch (error) { message(aiMessage, error.message, 'error'); }
-  finally { aiSend.disabled = false; aiSpecialist.disabled = false; }
+  finally { aiSend.disabled = false; aiSpecialist.disabled = false; aiLanguage.disabled = false; }
 });
 
 async function generateKundli(details) {

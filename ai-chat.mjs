@@ -8,6 +8,47 @@ const memoryAstroChatSessions = new Map();
 let pool = null;
 const SPECIALISTS = { 'rishi-dev':'rishi-dev-v3', meera:'meera-v1', 'astro-chat':'astro-chat-v1' };
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const CHAT_LANGUAGES = {
+  en:{ name:'English', locale:'en-IN', script:/\p{Script=Latin}/u },
+  ta:{ name:'Tamil', locale:'ta-IN', script:/\p{Script=Tamil}/u },
+  hi:{ name:'Hindi', locale:'hi-IN', script:/\p{Script=Devanagari}/u }
+};
+
+export function chatLanguage(choice, question) {
+  if (choice != null && choice !== 'auto') {
+    if (typeof choice !== 'string' || !Object.hasOwn(CHAT_LANGUAGES, choice)) throw new Error('Choose English, Tamil, Hindi or Automatic.');
+    return choice;
+  }
+  return Object.keys(CHAT_LANGUAGES).find(code => code !== 'en' && CHAT_LANGUAGES[code].script.test(question)) || 'en';
+}
+
+function chatLanguageInstruction(language) {
+  return `Write the entire reply in ${CHAT_LANGUAGES[language].name}, using its usual script. This language choice takes priority over the question and earlier messages.`;
+}
+
+export async function ensureChatLanguage(reply, language, env = process.env, fetchImpl = fetch) {
+  const target = CHAT_LANGUAGES[language];
+  const counts = Object.values(CHAT_LANGUAGES).map(({ script }) => [...reply].filter(letter => script.test(letter)).length);
+  const targetCount = [...reply].filter(letter => target.script.test(letter)).length;
+  if (targetCount >= Math.max(...counts)) return reply;
+  const source = Object.values(CHAT_LANGUAGES)[counts.indexOf(Math.max(...counts))];
+  const key = env.SARVAM_API_KEY?.trim();
+  if (!key) throw new Error(`A ${target.name} reply is temporarily unavailable.`);
+  const chunks = reply.match(/[\s\S]{1,1700}(?:\s|$)|[\s\S]{1,1700}/g) || [];
+  const translated = await Promise.all(chunks.map(async input => {
+    const response = await fetchImpl('https://api.sarvam.ai/translate', {
+      method:'POST', headers:{ 'api-subscription-key':key, 'Content-Type':'application/json' },
+      body:JSON.stringify({ input, source_language_code:source.locale, target_language_code:target.locale, model:'sarvam-translate:v1' }),
+      signal:AbortSignal.timeout(15_000)
+    }).catch(() => null);
+    const data = await response?.json().catch(() => null);
+    if (!response?.ok || typeof data?.translated_text !== 'string' || !target.script.test(data.translated_text)) {
+      throw new Error(`A ${target.name} reply is temporarily unavailable. Please try again.`);
+    }
+    return data.translated_text.trim();
+  }));
+  return translated.join('\n');
+}
 const SIGN_LORDS = {
   Aries:'Mars', Taurus:'Venus', Gemini:'Mercury', Cancer:'Moon', Leo:'Sun', Virgo:'Mercury',
   Libra:'Venus', Scorpio:'Mars', Sagittarius:'Jupiter', Capricorn:'Saturn', Aquarius:'Saturn', Pisces:'Jupiter'
@@ -143,7 +184,7 @@ export function needsCurrentTransits(question) {
 
 const NUMBER_WORDS = ['a','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
 const MONTH_WORDS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
-const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி/i;
+const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி|गोचर|राशि\s*परिवर्तन/i;
 
 export function forecastHorizonMonths(question) {
   const text = String(question || '');
@@ -176,8 +217,9 @@ export function forecastTransitDates(question, now) {
 }
 
 export function rahuKetuRequest(question, now) {
-  if (!PEYARCHI.test(question) || !/\b(?:rahu|k[eh]th?u|ketu)\b|ராகு|கேது/i.test(question)) return null;
-  const dated = question.match(/\b([a-z]{3,9})\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?,?)?\s+(20\d{2})\b/i);
+  if (!PEYARCHI.test(question) || !/\b(?:rahu|k[eh]th?u|ketu)\b|ராகு|கேது|राहु|केतु/i.test(question)) return null;
+  const dateWords = question.replace(/டிசம்பர்|दिसंबर|दिसम्बर/g, 'December');
+  const dated = dateWords.match(/\b([a-z]{3,9})\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?,?)?\s+(20\d{2})\b/i);
   const monthName = dated?.[1].toLowerCase();
   const month = MONTH_WORDS.findIndex(name => name === monthName || name.slice(0,3) === monthName);
   if (month < 0) return { referenceDate:now };
@@ -208,14 +250,17 @@ function meanNodeDates(cycle, language = 'en-IN') {
 
 function meanNodeGuidance(cycle) {
   if (!cycle) return '';
-  return `Use this verified Drik Panchang sidereal mean-node cycle for this question: Rahu in ${cycle.rahuSign} and Ketu in ${cycle.ketuSign}, ${meanNodeDates(cycle)}. Before the shift, Rahu was in ${cycle.previousRahuSign} and Ketu was in ${cycle.previousKetuSign}. By 6 December 2026 IST the shift had already occurred. Use these timings over any different nodal dates or placements in your chart data. Astrovaish displays this date range separately. Explain the personal impact and the houses from the ascendant and Moon when available. Omit other Rahu–Ketu sign-change dates or claims that the timing cannot be verified.`;
+  return `Use Astrovaish's verified Drik Panchang sidereal mean-node cycle: Rahu in ${cycle.rahuSign} and Ketu in ${cycle.ketuSign}, ${meanNodeDates(cycle)}. Before the shift, Rahu was in ${cycle.previousRahuSign} and Ketu was in ${cycle.previousKetuSign}. The shift had already occurred by 6 December 2026 IST. Use these timings over other nodal dates or signs. Astrovaish displays the dates separately. Lead with the personal impact. Explain the houses from the ascendant and Moon, and give one concrete step. Avoid boilerplate about missing data or generic disclaimers. Use available Dasha dates for timing without inventing dates.`;
 }
 
-function withMeanNodeDates(reply, cycle, question) {
+function withMeanNodeDates(reply, cycle, language) {
   if (!cycle) return reply;
-  const tamil = /\p{Script=Tamil}/u.test(question);
-  const label = tamil ? 'ராகு மகரத்தில், கேது கடகத்தில் (சராசரி கணு)' : `Rahu in ${cycle.rahuSign}, Ketu in ${cycle.ketuSign} (mean node)`;
-  return `${label}\n${meanNodeDates(cycle, tamil ? 'ta-IN' : 'en-IN')} · Drik Panchang\n\n${reply}`;
+  const label = {
+    en:`Rahu in ${cycle.rahuSign}, Ketu in ${cycle.ketuSign} (mean node)`,
+    ta:'ராகு மகரத்தில், கேது கடகத்தில் (சராசரி கணு)',
+    hi:'राहु मकर में, केतु कर्क में (मध्यम गणना)'
+  }[language];
+  return `${label}\n${meanNodeDates(cycle, CHAT_LANGUAGES[language].locale)} · Drik Panchang\n\n${reply}`;
 }
 
 export function dashaDate(value) {
@@ -392,7 +437,7 @@ async function saveAstroChatSession(userId, profileHash, id) {
   memoryAstroChatSessions.set(userId, { profileHash, id, expiresAt:Date.now() + 28 * 86_400_000 });
 }
 
-export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle }, env = process.env, fetchImpl = fetch) {
+export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
   const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
   if (!token) throw new Error('Astro Chat is not configured yet.');
   const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
@@ -403,7 +448,7 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   const sessionId = userId ? await astroChatSession(userId, profileHash) : '';
   const { day, month, year, hour, min, lat, lon, tzone } = birth;
   const input = {
-    language:/\p{Script=Tamil}/u.test(question) ? 'ta' : 'en', name:'Astrovaish reader', day, month, year, hour, min,
+    language, name:'Astrovaish reader', day, month, year, hour, min,
     place:places[0], lat:String(lat), lon:String(lon), tzone:String(tzone), gender,
     country:places.at(-1).toUpperCase(), ap:'KUNDLI', sid:sessionId, ep:'STANDARD', ac:'VEDIC',
     q:meanNodeCycle ? `${meanNodeGuidance(meanNodeCycle)}\n\nUser question: ${question}` : question
@@ -426,7 +471,7 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   if (userId && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
     await saveAstroChatSession(userId, profileHash, nextSession);
   }
-  return withMeanNodeDates(reply, meanNodeCycle, question);
+  return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), meanNodeCycle, language);
 }
 
 function currentDoshaReply(chart) {
@@ -577,21 +622,20 @@ export function meeraConfigured(env = process.env) {
   return Boolean(env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim());
 }
 
-export async function createMeeraReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
+export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new Error('Meera is not configured yet.');
-  const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. Answer in the language of the current question. Aim for 110–170 words in short plain-text paragraphs.
+  const system = `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Aim for 110–170 words in short plain-text paragraphs.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 For a personal follow-up, start from the specific detail the user just clarified. Give one practical takeaway in one or two short paragraphs. Ask at most one question, only if its answer would change your guidance. Never ask for something the user has just answered. If they ask whether a marriage will last, explain what their specific situation tells you and what still depends on both partners’ choices.
-Honor the latest explicit language request in this conversation, including when the user writes their next question in another language.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
 Only if asked about worship, use the chart-based temple suggestion supplied below. Keep it optional.
 The current question controls the topic. Bring up earlier projects or previous answers only if the user explicitly refers to them or asks a true follow-up. Never retract a prior transit reading just because the current question has a different set of snapshots.
-For a dated Rahu–Ketu question, follow the dedicated cycle section. Explain the signs and the everyday meaning of the houses in plain language. Distinguish transit placements from birth placements. When the cycle is marked approximate, describe its dates as estimates. For a longer forecast, use the supplied Antardasha dates to describe meaningful phases, and use any dated transit examples only as checkpoints. If the timing evidence covers only part of the requested window, say so without inventing the rest.
+For a dated Rahu–Ketu question, follow the dedicated cycle section and open with what changes in everyday life. Distinguish transit placements from birth placements. For timing, explain what to watch for soon after the shift and use up to two supplied Dasha dates to describe later phases. If there is no usable Dasha schedule, suggest what to watch for over the first few weeks and how to respond as the cycle progresses. Skip generic disclaimers, missing-data commentary, and promises of specific events.
 
 VERIFIED CHART FACTS:
 ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}
-${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, /\p{Script=Tamil}/u.test(question) ? 'ta' : 'en').title}` : ''}`;
+${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, language).title}` : ''}`;
   const messages = history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.content === 'string')
     .map(({ role, content }) => ({ role, content }));
   messages.push({ role:'user', content:question });
@@ -610,18 +654,19 @@ ${chart ? `Temple suggestion: ${weeklyTempleVisit(chart.temple_assessment, /\p{S
   const reply = cleanReply((Array.isArray(data.content) ? data.content : []).filter(block => block.type === 'text')
     .map(block => block.text).join('\n\n'));
   if (!reply) throw new Error('Meera could not prepare an answer. Please try again.');
-  return withMeanNodeDates(reply, chart?.rahu_ketu_cycle?.meanNodeCycle, question);
+  return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
 }
 
-export async function createRishiReply({ question, chart, history = [] }, env = process.env, fetchImpl = fetch) {
+export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
+  const inLanguage = reply => ensureChatLanguage(reply, language, env, fetchImpl);
   const personalReply = personalRelationshipReply(question, history);
-  if (personalReply) return personalReply;
+  if (personalReply && !chart?.rahu_ketu_cycle) return inLanguage(personalReply);
   if (chart?.rahu_ketu_cycle) {
     const { start, rahu, ketu, meanNodeCycle } = chart.rahu_ketu_cycle;
-    if (meanNodeCycle && /\p{Script=Tamil}/u.test(question)) {
+    if (meanNodeCycle && language === 'ta') {
       return withMeanNodeDates(
         `லக்னத்திலிருந்து ராகு ${rahu.ascendantHouse ?? '—'} ஆம் வீட்டிலும், கேது ${ketu.ascendantHouse ?? '—'} ஆம் வீட்டிலும் உள்ளனர். பிறப்பு ராசியிலிருந்து அவை முறையே ${rahu.moonHouse ?? '—'} மற்றும் ${ketu.moonHouse ?? '—'} ஆம் வீடுகள். புதிய முடிவுகளைச் சிறிய அளவில் சோதித்து, அதன் விளைவுகளைப் பார்த்துப் பிறகு அடுத்த கட்டத்திற்குச் செல்லுங்கள்.`,
-        meanNodeCycle, question
+        meanNodeCycle, language
       );
     }
     const explanation = rahu.moonHouse === 5 && ketu.moonHouse === 11
@@ -630,26 +675,26 @@ export async function createRishiReply({ question, chart, history = [] }, env = 
     if (meanNodeCycle) {
       const ascendant = rahu.ascendantHouse && ketu.ascendantHouse
         ? `From your ascendant, Rahu is in house ${rahu.ascendantHouse} and Ketu is in house ${ketu.ascendantHouse}. Pay attention to ${NODE_THEMES[rahu.ascendantHouse]} and make time for ${NODE_THEMES[ketu.ascendantHouse]}.\n\n` : '';
-      return withMeanNodeDates(`${ascendant}${explanation}`, meanNodeCycle, question);
+      return withMeanNodeDates(await inLanguage(`${ascendant}${explanation}`), meanNodeCycle, language);
     }
     const date = new Date(start).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-    return `Around ${date}, our sidereal calculation places Rahu in ${rahu.sign} and Ketu in ${ketu.sign}. That date is an estimate.\n\n${explanation}`;
+    return inLanguage(`Around ${date}, our sidereal calculation places Rahu in ${rahu.sign} and Ketu in ${ketu.sign}. That date is an estimate.\n\n${explanation}`);
   }
-  if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்|இஷ்ட தெய்வம்/i.test(question)) {
-    const tamil = /\p{Script=Tamil}/u.test(question);
+  if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்|இஷ்ட தெய்வம்|मंदिर|मन्दिर|दर्शन|पूजा|इष्ट देव/i.test(question)) {
+    const tamil = language === 'ta';
     const visit = weeklyTempleVisit(chart?.temple_assessment, tamil ? 'ta' : 'en');
     const nextStep = tamil
       ? 'உங்கள் வீட்டுக்கு அருகில் உள்ள ஒரு கோயிலைத் தேர்ந்தெடுத்து, திறந்திருக்கும் நேரத்தைச் சரிபார்த்து, வாரம் ஒருமுறை எளிய தரிசனம் செய்யுங்கள்.'
       : 'Pick one temple close to home, check its opening hours, and make a simple darshan once a week.';
-    return `${visit.title}\n\n${visit.reason}${visit.mapUrl ? ` ${nextStep}` : ''}`;
+    return inLanguage(`${visit.title}\n\n${visit.reason}${visit.mapUrl ? ` ${nextStep}` : ''}`);
   }
-  if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return currentDoshaReply(chart);
-  if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return secondMarriageReply(chart);
-  if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion)\b/i.test(question)) return businessReply(question,chart);
-  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|(?:my|our) relationships?)\b/i.test(question)) return relationshipReply(chart);
+  if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
+  if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return inLanguage(secondMarriageReply(chart));
+  if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion)\b/i.test(question)) return inLanguage(businessReply(question,chart));
+  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|(?:my|our) relationships?)\b/i.test(question)) return inLanguage(relationshipReply(chart));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);
-  const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person.
+  const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person. ${chatLanguageInstruction(language)}
 
 ACCURACY RULES:
 - Base every conclusion on VERIFIED CHART FACTS below. You may interpret those facts using established Vedic astrology principles, but never invent a placement, degree, Dasha, transit, date, aspect, event, or certainty.
@@ -680,7 +725,7 @@ ${facts}`;
     { role: 'user', content: question }
   ];
   const draft = await sarvamCompletion(messages, env, fetchImpl);
-  const audit = `You are the final factual editor for a Vedic astrology answer. Rewrite the draft so every factual statement is supported by the fact sheet. Preserve a useful direct conclusion and practical guidance, but remove every unsupported claim.
+  const audit = `You are the final factual editor for a Vedic astrology answer. Rewrite the draft so every factual statement is supported by the fact sheet. Preserve a useful direct conclusion and practical guidance, but remove every unsupported claim. ${chatLanguageInstruction(language)}
 
 NON-NEGOTIABLE CHECKS:
 - Never use an unoccupied house as positive or negative evidence. Do not use the words empty, unoccupied, or unsupported for a house.
@@ -700,5 +745,5 @@ ${facts}
 
 DRAFT TO CORRECT:
 ${draft}`;
-  return sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 });
+  return inLanguage(await sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 }));
 }
