@@ -65,13 +65,17 @@ export function weeklyTempleVisit(assessment, language = 'en') {
   const { atmakaraka, karakamsha, twelfth, planets, viaLord } = assessment;
   const [deity, deityTamil, day, dayTamil] = assessment.devotion;
   const query = day === 'Monday' && planets.includes('Jupiter') ? 'Shiva Parvati temple near me' : `${deity} temple near me`;
-  const englishBasis = viaLord ? `its ruling planet, ${planets[0]}, gives a tentative suggestion` : `${planets.join(' and ')} placed there point to this tradition of worship`;
-  const tamilBasis = viaLord ? `அதன் அதிபதி ${TAMIL_PLANETS[planets[0]]} அடிப்படையில் இது ஒரு விருப்பப் பரிந்துரை` : `அங்கு உள்ள ${planets.map(name => TAMIL_PLANETS[name]).join(', ')} அடிப்படையில் இவ்வழிபாடு பரிந்துரைக்கப்படுகிறது`;
+  const englishBasis = viaLord
+    ? `There are no planets in that Navamsa sign, so this reading uses its ruling planet, ${planets[0]}. The traditional association suggests ${deity} as an option.`
+    : `In this method, ${planets.join(' and ')} in that part of the Navamsa chart point to ${deity}.`;
+  const tamilBasis = viaLord
+    ? `நவாம்சத்தில் அந்த ராசியில் கிரகம் இல்லாததால், அதன் அதிபதியான ${TAMIL_PLANETS[planets[0]]} அடிப்படையில் ${deityTamil} வழிபாடு பரிந்துரைக்கப்படுகிறது.`
+    : `நவாம்சத்தில் அந்த ராசியில் உள்ள ${planets.map(name => TAMIL_PLANETS[name]).join(', ')} அடிப்படையில் ${deityTamil} வழிபாடு பரிந்துரைக்கப்படுகிறது.`;
   return {
     title: tamil ? `அருகிலுள்ள ${deityTamil} கோயில் · ஒவ்வொரு ${dayTamil}` : `Every ${day}: a nearby ${deity} temple`,
     reason: tamil
-      ? `ஜைமினி முறையில் உங்கள் ஆத்மகாரகன் ${TAMIL_PLANETS[atmakaraka]}. அதன் நவாம்ச ராசி ${TAMIL_SIGNS[karakamsha]}, அதிலிருந்து 12-ஆம் ராசி ${TAMIL_SIGNS[twelfth]}. ${tamilBasis}. வாரத்தின் நாள் உங்கள் வசதிக்கான பரிந்துரை.`
-      : `In the Jaimini approach, your Atmakaraka is ${atmakaraka}. Its Navamsa sign is ${SIGNS[karakamsha]}, and the 12th sign from it is ${SIGNS[twelfth]}. Here, ${englishBasis}. The weekday is a suggested routine.`,
+      ? `ஜைமினி முறையில் உங்கள் ஆத்மகாரகன் ${TAMIL_PLANETS[atmakaraka]}. அதன் நவாம்ச ராசி ${TAMIL_SIGNS[karakamsha]}, அதிலிருந்து 12-ஆம் ராசி ${TAMIL_SIGNS[twelfth]}. ${tamilBasis}\n\n${dayTamil} வாரந்தோறும் தரிசனம் செய்ய ஒரு பரிந்துரை. உங்களுக்கு வசதியான நாளிலும் செல்லலாம்.`
+      : `In the Jaimini approach, your Atmakaraka is ${atmakaraka}. Its Navamsa sign is ${SIGNS[karakamsha]}, and the 12th sign from it is ${SIGNS[twelfth]}. ${englishBasis}\n\n${day} is a suggested day for a weekly routine. You can go on any day that suits you.`,
     mapUrl: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query)
   };
 }

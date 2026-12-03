@@ -264,6 +264,20 @@ function withMeanNodeDates(reply, cycle, language) {
   return `${label}\n${meanNodeDates(cycle, CHAT_LANGUAGES[language].locale)} · Drik Panchang\n\n${reply}`;
 }
 
+export function isTempleVisitQuestion(question) {
+  return /\b(?:temples?|kovils?|koils?|mandirs?|darshan|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|இஷ்ட தெய்வம்|मंदिर|मन्दिर|दर्शन|इष्ट देव/i.test(question)
+    || (/\b(?:weekly|each week|every week)\b|வாரம்|साप्ताहिक|हर सप्ताह/i.test(question) && /\bworship\b|வழிபாடு|पूजा/i.test(question));
+}
+
+export function templeChatReply(assessment, language, env = process.env, fetchImpl = fetch) {
+  const tamil = language === 'ta';
+  const visit = weeklyTempleVisit(assessment, tamil ? 'ta' : 'en');
+  const nextStep = tamil
+    ? 'வீட்டுக்கு அருகிலுள்ள கோயிலைத் தேர்ந்தெடுத்து, தரிசன நேரத்தைப் பார்த்துச் செல்லலாம்.'
+    : 'Choose a temple near home and check its opening hours before visiting.';
+  return ensureChatLanguage([visit.title, visit.reason, visit.mapUrl ? nextStep : ''].filter(Boolean).join('\n\n'), language, env, fetchImpl);
+}
+
 export function dashaDate(value) {
   const match = String(value ?? '').match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s|$)/);
   if (match) return Date.parse(`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}T00:00:00Z`);
@@ -677,13 +691,8 @@ export async function createRishiReply({ question, chart, history = [], language
     const date = new Date(start).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
     return inLanguage(`Around ${date}, our sidereal calculation places Rahu in ${rahu.sign} and Ketu in ${ketu.sign}. That date is an estimate.\n\n${explanation}`);
   }
-  if (/\b(?:temples?|kovils?|koils?|mandirs?|darshan|worship|remed(?:y|ies)|pariharams?|parigarams?|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|வழிபாடு|பரிகாரம்|இஷ்ட தெய்வம்|मंदिर|मन्दिर|दर्शन|पूजा|इष्ट देव/i.test(question)) {
-    const tamil = language === 'ta';
-    const visit = weeklyTempleVisit(chart?.temple_assessment, tamil ? 'ta' : 'en');
-    const nextStep = tamil
-      ? 'உங்கள் வீட்டுக்கு அருகில் உள்ள ஒரு கோயிலைத் தேர்ந்தெடுத்து, திறந்திருக்கும் நேரத்தைச் சரிபார்த்து, வாரம் ஒருமுறை எளிய தரிசனம் செய்யுங்கள்.'
-      : 'Pick one temple close to home, check its opening hours, and make a simple darshan once a week.';
-    return inLanguage(`${visit.title}\n\n${visit.reason}${visit.mapUrl ? ` ${nextStep}` : ''}`);
+  if (isTempleVisitQuestion(question) || /\b(?:worship|remed(?:y|ies)|pariharams?|parigarams?)\b|வழிபாடு|பரிகாரம்|पूजा/i.test(question)) {
+    return templeChatReply(chart?.temple_assessment, language, env, fetchImpl);
   }
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
   if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return inLanguage(secondMarriageReply(chart));

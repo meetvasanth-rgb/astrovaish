@@ -7,9 +7,10 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, templeChatReply, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows } from './prokerala.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
+import { assessTempleChart } from './temple-guidance.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -239,17 +240,21 @@ async function cachedSavedForecast(key, run) {
   }
 }
 
+async function savedNatalChart(userId, birth) {
+  const result = await cachedSavedForecast(`natal|${userId}|${cacheKey(birth)}`, async () => {
+    const known = await loadAiProfile(userId, birth);
+    if (known) return known;
+    const calculated = await providerCall('planets', birth);
+    if (!calculated.ok || !Array.isArray(calculated.data) || !calculated.data.length) throw new Error('Your birth chart is temporarily unavailable. Please try again.');
+    await saveAiProfile(userId, birth, calculated.data);
+    return calculated.data;
+  });
+  return result.data;
+}
+
 async function chartForecastFor(userId, birth, window) {
   const profileKey = `${userId}|${cacheKey(birth)}`;
   const day = window.start.toISOString().slice(0,10);
-  const natal = async () => {
-    const known = await loadAiProfile(userId, birth);
-    if (known) return known;
-    const result = await providerCall('planets', birth);
-    if (!result.ok || !Array.isArray(result.data) || !result.data.length) throw new Error('Your birth chart is temporarily unavailable. Please try again.');
-    await saveAiProfile(userId, birth, result.data);
-    return result.data;
-  };
   const optionalCalculation = async (key, endpoint, input) => {
     const result = await cachedSavedForecast(key, async () => {
       const response = await providerCall(endpoint, input);
@@ -258,8 +263,8 @@ async function chartForecastFor(userId, birth, window) {
     }).catch(() => null);
     return result?.data ?? null;
   };
-  const [natalResult, dasha, samples] = await Promise.all([
-    cachedSavedForecast(`natal|${profileKey}`, natal),
+  const [natal, dasha, samples] = await Promise.all([
+    savedNatalChart(userId, birth),
     optionalCalculation(`dasha|${profileKey}|${day}`, 'current_vdasha', birth),
     Promise.all(window.checkpoints.map(async date => {
       const input = forecastTransitInput(date, window.timeZone);
@@ -267,12 +272,12 @@ async function chartForecastFor(userId, birth, window) {
       return { day:date, planets:Array.isArray(planets) ? planets : [] };
     }))
   ]);
-  const major = chartContext(natalResult.data, dasha).current_vimshottari_dasha_levels
+  const major = chartContext(natal, dasha).current_vimshottari_dasha_levels
     .find(({ level }) => level.startsWith('Mahadasha'))?.planet.toLowerCase();
   const needsSchedule = ['monthly','yearly'].includes(window.period);
   const schedule = needsSchedule && ['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)
     ? await optionalCalculation(`antardasha|${profileKey}|${major}`, `sub_vdasha/${major}`, birth) : [];
-  return buildChartForecast({ window, natal:natalResult.data, dasha, schedule, samples });
+  return buildChartForecast({ window, natal, dasha, schedule, samples });
 }
 
 function safeFilename(name) {
@@ -390,16 +395,27 @@ export function createServer() {
         const specialist = payload.specialist ?? 'rishi-dev';
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
         if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
-        if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
+        const templeVisit = isTempleVisitQuestion(question);
+        if (specialist === 'meera' && !templeVisit && !meeraConfigured()) throw new Error('Meera is not configured yet.');
         const configuredLimit = Number(process.env.ASTROVAISH_AI_DAILY_LIMIT);
         const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : null;
         const userId = currentUser.id;
+        if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
+        if (templeVisit) {
+          const reply = await templeChatReply(assessTempleChart(await savedNatalChart(userId, birth)), language);
+          if (specialist === 'compare') {
+            const answers = astrologers.map(name => ({ specialist:name, reply }));
+            return send(res, 200, { specialist, answers, sharedTempleGuidance:true });
+          }
+          await saveAiMessage(userId, 'user', question, specialist);
+          await saveAiMessage(userId, 'assistant', reply, specialist);
+          return send(res, 200, { specialist, reply });
+        }
         const now = new Date();
         const nodeRequest = rahuKetuRequest(question, now);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         if (specialist === 'astro-chat') {
-          if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
           const reply = await createAstroChatReply({ ...astroInput, userId });
           await saveAiMessage(userId, 'user', question, specialist);
           await saveAiMessage(userId, 'assistant', reply, specialist);
@@ -452,7 +468,6 @@ export function createServer() {
           }
           return chart;
         };
-        if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
         if (specialist === 'compare') {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
