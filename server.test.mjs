@@ -7,6 +7,7 @@ import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { dashaForRahuKetuStart, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { resetProkeralaTokenForTests } from './prokerala.mjs';
+import { loadAiHistory, loadAiProfile } from './ai-chat.mjs';
 import { requestOtp, verifyOtp } from './otp-auth.mjs';
 import { forecastTransitInput, forecastWindow } from './chart-forecast.mjs';
 
@@ -289,7 +290,8 @@ test('comparison returns all three answers without mixing chats or provider sess
     assert.match(compared.data.answers[0].reply, /Venus governs partnerships/);
     assert.equal(compared.data.answers[1].reply, 'Make time to talk.');
     assert.equal(compared.data.answers[2].reply, 'Make a plan together.');
-    assert.equal(astroRequests[0].q, inputs.question);
+    assert.match(astroRequests[0].q, /Answer the user’s question first/);
+    assert.ok(astroRequests[0].q.endsWith(inputs.question));
     assert.equal(astroRequests[0].sid, '');
     assert.equal(astroRequests[0].name, 'Astrovaish reader');
     assert.equal(astroRequests[0].country, 'INDIA');
@@ -346,6 +348,75 @@ test('comparison returns all three answers without mixing chats or provider sess
     if (previousLimit === undefined) delete process.env.ASTROVAISH_AI_DAILY_LIMIT;
     else process.env.ASTROVAISH_AI_DAILY_LIMIT = previousLimit;
   }
+});
+
+test('child readings ask for the right chart, use it across the three astrologers and leave the account profile intact', async t => {
+  const user = await registerUser({ name:'Parent Test', email:'child-test@example.com', password:'a-strong-password' });
+  const session = await createSession(user.id);
+  const parent = { name:'Parent Test', gender:'female', birth:{...birth, place:'Chennai, India'} };
+  await saveBirthProfile(user.id, parent);
+  const childBirth = { day:10, month:7, year:2014, hour:8, min:30, lat:51.5, lon:-0.12, place:'London, United Kingdom', timeZone:'Europe/London' };
+  t.mock.timers.enable({ apis:['Date'], now:new Date('2026-12-03T10:00:00Z') });
+  for (const [key, value] of Object.entries({ ASTROLOGY_ACCESS_TOKEN:'test', CLAUDE_API_KEY:'test', SARVAM_API_KEY:'test' })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  const question = 'How might my 12-year-old son approach studies over the next two years?';
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push(url);
+    if (url.startsWith('https://json.astrologyapi.com/')) {
+      assert.equal(body.year,2014);
+      assert.equal(body.tzone,1);
+      assert.equal(Object.hasOwn(body,'place'),false);
+      if (url.endsWith('/planets')) return Response.json([
+        { name:'Ascendant',sign:'Leo' }, { name:'Moon',sign:'Pisces' }, { name:'Mercury',sign:'Gemini' }
+      ]);
+      if (url.endsWith('/current_vdasha')) return Response.json({major:{planet:'Saturn',start:'1-1-2020',end:'1-1-2039'}});
+      assert.ok(url.endsWith('/sub_vdasha/saturn'));
+      return Response.json([{planet:'Mercury',start:'5-1-2027',end:'5-8-2029'}]);
+    }
+    if (url === 'https://json-chat.astrologyapi.com/api/chat') {
+      assert.equal(body.year,2014);
+      assert.equal(body.sid,'');
+      assert.match(body.q,/Read the child’s own chart.*under 90 words/);
+      assert.match(body.q,/Moon: Pisces; House 8/);
+      return Response.json({success:true,response:'Offer a choice of short projects and see which he returns to.',session_id:'child-session'});
+    }
+    const prompt = body.system || body.messages[0].content;
+    assert.match(prompt,/Read the child’s own chart/);
+    assert.match(prompt,/Mercury: Gemini; House 11/);
+    assert.match(prompt,/Mercury Antardasha: 5-1-2027 to 5-8-2029/);
+    const reply = 'Try a science journal for one week and notice which questions he follows up on.';
+    if (url === 'https://api.anthropic.com/v1/messages') return Response.json({content:[{type:'text',text:reply}]});
+    assert.equal(url,'https://api.sarvam.ai/v1/chat/completions');
+    return Response.json({choices:[{message:{content:reply}}]});
+  });
+  const server = createServer();
+  const ask = payload => new Promise(resolve => {
+    const req = Readable.from([JSON.stringify(payload)]);
+    Object.assign(req, { method:'POST', url:'/api/ai-chat', headers:{cookie:`astrovaish_session=${session.token}`} });
+    server.emit('request', req, {
+      writeHead(status) { this.status = status; },
+      end(body) { resolve({status:this.status,data:JSON.parse(body)}); }
+    });
+  });
+  const clarification = await ask({question, specialist:'compare', language:'ta'});
+  assert.equal(clarification.status,200);
+  assert.equal(clarification.data.needsChildChart,true);
+  assert.match(clarification.data.reply,/பிறந்த தேதி/);
+  assert.equal(calls.length,0);
+  const compared = await ask({question, specialist:'compare', gender:'male', birth:parent.birth, childBirth});
+  assert.equal(compared.status,200);
+  assert.equal(compared.data.answers.filter(answer=>answer.reply).length,3);
+  assert.equal(calls.length,6);
+  const single = await ask({question, specialist:'rishi-dev', childBirth});
+  assert.equal(single.status,200);
+  assert.deepEqual(await loadAiHistory(user.id),[]);
+  assert.equal(await loadAiProfile(user.id,{...childBirth,tzone:1}),null);
+  assert.deepEqual(await loadBirthProfile(user.id),parent);
 });
 
 test('forecast windows use the viewing time zone, including daylight saving and year boundaries', () => {

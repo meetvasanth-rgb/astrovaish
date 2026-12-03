@@ -190,6 +190,28 @@ const MONTH_WORDS = ['january','february','march','april','may','june','july','a
 const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி|गोचर|राशि\s*परिवर्तन/i;
 const SECOND_MARRIAGE = /\b(?:(?:second|2nd)\s+marriage|re-?marri(?:age|ed)|re-?marry|(?:get|getting)\s+married\s+again)\b|மறுமணம்|இரண்டாவது\s+திருமணம்|पुनर्विवाह|दूसरी\s+शादी/i;
 
+const CHILD_REFERENCE = /\b(?:my|our)\s+(?:(?:youngest|eldest|older|younger|first|second|\d{1,2}[- ]year[- ]old)\s+)?(?:son|daughter|child|children|kid|kids)\b|(?:என்|எனது|எங்கள்)\s*(?:மகன்|மகள்|குழந்தை)|(?:मेरा|मेरे|मेरी|हमारा|हमारे|हमारी)\s*(?:बेटा|बेटे|बेटी|बच्च)/i;
+
+export function childQuestionScope(question) {
+  if (!CHILD_REFERENCE.test(question)) return null;
+  if (/\b(?:my|our) relationship with\b|\bmy bond with\b|\bhow (?:can|should|do) i (?:support|help|connect with|communicate with)\b|உறவு|रिश्ता/i.test(question)) return 'parent';
+  if (/\b(?:what does my (?:birth |natal )?(?:chart|horoscope) say about my (?:career|business|money|health)|should i (?:start|launch|change|sell|invest))\b/i.test(question)) return null;
+  return 'child';
+}
+
+export const childReadingPrompt = 'Read the child’s own chart. Answer the specific question first in under 90 words, using at most two supplied chart factors in plain language. For school or interests, give one thing the parent can try and what to observe. Mention verified Antardasha timing only if directly relevant. Avoid fixed outcomes, grades, health predictions, personality labels and generic parenting lists.';
+export const parentingReadingPrompt = 'The supplied chart belongs to the parent. Answer their question directly in under 90 words. Read the chart for the parent’s behaviour and interactions only. Give one concrete thing the parent can try. Never attribute the parent’s placements, Dashas, or transits to the child or predict the child’s future.';
+
+const CHILD_CHART_REQUEST = {
+  en:'For a reading about your child’s own outlook, enter their date of birth, exact local birth time and birthplace below. For a reading about your relationship with them, choose your own chart and ask about that directly.',
+  ta:'உங்கள் குழந்தையின் ஜாதகத்தைப் பார்க்க, அவர்களின் பிறந்த தேதி, சரியான பிறந்த நேரம் மற்றும் பிறந்த ஊரைக் கீழே உள்ளிடுங்கள். குழந்தையுடனான உங்கள் உறவைப் பற்றிக் கேட்க, உங்கள் சொந்த ஜாதகத்தைத் தேர்ந்தெடுங்கள்.',
+  hi:'अपने बच्चे की कुंडली देखने के लिए नीचे उसकी जन्म तारीख, जन्म का सही स्थानीय समय और जन्म स्थान भरें। बच्चे के साथ अपने रिश्ते के बारे में पूछने के लिए अपनी कुंडली चुनें।'
+};
+
+export function childChartRequest(language) {
+  return CHILD_CHART_REQUEST[language];
+}
+
 export function forecastHorizonMonths(question) {
   const text = String(question || '');
   const match = text.match(FORECAST_WINDOW);
@@ -457,21 +479,23 @@ async function saveAstroChatSession(userId, profileHash, id) {
   memoryAstroChatSessions.set(userId, { profileHash, id, expiresAt:Date.now() + 28 * 86_400_000 });
 }
 
-export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, templeChart, gemstoneOptions, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
+export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, templeChart, gemstoneOptions, readingPrompt, readingChart, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
   const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
   if (!token) throw new Error('Astro Chat is not configured yet.');
   const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
   if (places.length < 2) throw new Error('Choose a place of birth that includes the country to use Astro Chat.');
   if (!['female', 'male'].includes(gender)) throw new Error('Select a gender in the birth details to use Astro Chat.');
 
-  const templeQuestion = isTempleVisitQuestion(question);
+  const templeQuestion = !readingPrompt && isTempleVisitQuestion(question);
   const templeFacts = templeQuestion ? astroTempleEvidence(templeChart) : null;
   if (templeFacts && !templeFacts.size) throw new Error('Astro Chat could not check the birth chart for this temple reading.');
   const useSession = userId && !templeQuestion && !gemstoneOptions;
   const profileHash = createHash('sha256').update(JSON.stringify([profileKey(userId, birth).birthHash, birth.place, gender])).digest('hex');
   const sessionId = useSession ? await astroChatSession(userId, profileHash) : '';
   const guidance = gemstoneOptions ? gemstoneChoicePrompt(gemstoneOptions)
-    : templeFacts ? astroTemplePrompt(templeFacts,language) : meanNodeGuidance(meanNodeCycle);
+    : templeFacts ? astroTemplePrompt(templeFacts,language)
+      : readingPrompt ? [readingPrompt, readingChart && verifiedFactSheet(readingChart)].filter(Boolean).join('\n\n')
+        : [meanNodeGuidance(meanNodeCycle), 'Answer the user’s question first. Keep it to two or three short paragraphs and at most two chart facts unless the user asks for detail. Use plain language and skip generic advice.'].filter(Boolean).join('\n');
   const { day, month, year, hour, min, lat, lon, tzone } = birth;
   const input = {
     language, name:'Astrovaish reader', day, month, year, hour, min,
@@ -674,13 +698,14 @@ export function meeraConfigured(env = process.env) {
   return Boolean(env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim());
 }
 
-export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), gemstoneOptions }, env = process.env, fetchImpl = fetch) {
+export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), gemstoneOptions, readingPrompt = '' }, env = process.env, fetchImpl = fetch) {
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new Error('Meera is not configured yet.');
   const cycle = chart?.rahu_ketu_cycle;
   const cycleStatus = cycle?.meanNodeCycle && asOf < new Date(cycle.meanNodeCycle.start)
     ? 'This sign change is still in the future at the time of the question. Use future tense for the shift and its placements.' : '';
-  const system = gemstoneOptions ? gemstoneChoicePrompt(gemstoneOptions) : `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Aim for 110–170 words in short plain-text paragraphs.
+  const system = gemstoneOptions ? gemstoneChoicePrompt(gemstoneOptions) : `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Give the conclusion first in two or three short paragraphs. Aim for 80–120 words unless the user asks for detail.
+${readingPrompt}
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
@@ -715,8 +740,13 @@ ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal d
   return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
 }
 
-export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date() }, env = process.env, fetchImpl = fetch) {
+export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), readingPrompt = '' }, env = process.env, fetchImpl = fetch) {
   const inLanguage = reply => ensureChatLanguage(reply, language, env, fetchImpl);
+  if (readingPrompt) {
+    const facts = verifiedFactSheet(chart);
+    const system = `You are Rishi Dev, a Vedic astrologer. ${chatLanguageInstruction(language)} ${readingPrompt} Use only the chart facts and dates below.\n\n${facts}`;
+    return inLanguage(await sarvamCompletion([{ role:'system', content:system }, { role:'user', content:question }], env, fetchImpl));
+  }
   const personalReply = personalRelationshipReply(question, history);
   if (personalReply && !chart?.rahu_ketu_cycle) return inLanguage(personalReply);
   if (chart?.rahu_ketu_cycle) {
@@ -751,7 +781,7 @@ export async function createRishiReply({ question, chart, history = [], language
   if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|relationships? (?:themes|timing|outlook|forecast)|(?:my|our) relationships?|marriage (?:themes|timing|outlook|forecast))\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);
-  const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person. ${chatLanguageInstruction(language)}
+  const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person. ${chatLanguageInstruction(language)} Give the conclusion first in two or three short paragraphs. Aim for 80–120 words unless the user asks for detail.
 
 ACCURACY RULES:
 - Base every conclusion on VERIFIED CHART FACTS below. You may interpret those facts using established Vedic astrology principles, but never invent a placement, degree, Dasha, transit, date, aspect, event, or certainty.
@@ -795,7 +825,7 @@ NON-NEGOTIABLE CHECKS:
 - Remove claims that a date is ideal or required for a decision, and remove assumptions about someone's gender, feelings, circumstances or future decisions.
 - Do not invent a Dosha, divisional-chart result, aspect, conjunction, date, event, or guarantee.
 - Remove temple, deity and worship-day recommendations from general answers.
-- Do not repeat disclaimers. Put at most one short limitation sentence at the end.
+- Keep the answer focused on the question. Preserve a short answer and at most one practical next step unless the user asks for detail. Put at most one short limitation sentence at the end.
 - Return plain text only, without Markdown.
 
 USER QUESTION:

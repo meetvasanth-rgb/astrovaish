@@ -8,7 +8,7 @@ import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, chatLanguage, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
@@ -118,7 +118,7 @@ export async function searchPlaces(query, fetchImpl = fetch) {
     const place = parts.join(', ').slice(0, 160);
     if (!place || seen.has(place)) return [];
     seen.add(place);
-    return [{ place, lat, lon }];
+    return [{ place, lat, lon, ...(item.timezone ? { timeZone:item.timezone } : {}) }];
   });
 }
 
@@ -256,6 +256,42 @@ async function savedNatalChart(userId, birth) {
     return calculated.data;
   });
   return result.data;
+}
+
+function childBirthDetails(input) {
+  const date = validateBirth({ ...input, tzone:0 });
+  if (!date.place || typeof input.timeZone !== 'string') throw new Error('Choose the child’s birthplace from the list.');
+  const wallTime = Date.UTC(date.year, date.month - 1, date.day, date.hour, date.min);
+  const formatter = new Intl.DateTimeFormat('en', { timeZone:input.timeZone, timeZoneName:'longOffset' });
+  const offsetAt = instant => {
+    const label = formatter.formatToParts(instant).find(part => part.type === 'timeZoneName').value;
+    const match = label.match(/([+-])(\d{2}):(\d{2})/);
+    return match ? (Number(match[2]) * 60 + Number(match[3])) * (match[1] === '-' ? -1 : 1) : 0;
+  };
+  const candidates = new Set([offsetAt(wallTime - 86_400_000), offsetAt(wallTime + 86_400_000)]);
+  const valid = [...candidates].filter(offset => offsetAt(wallTime - offset * 60_000) === offset);
+  if (valid.length !== 1) throw new Error('The birth time falls during a clock change. Please check the local time and birthplace.');
+  if (wallTime - valid[0] * 60_000 > Date.now()) throw new Error('Enter a birth date and time in the past.');
+  return { ...date, tzone:valid[0] / 60 };
+}
+
+async function childReadingChart(birth, question, now) {
+  const [natal, dasha] = await Promise.all([
+    providerCall('planets', birth),
+    providerCall('current_vdasha', birth).catch(() => null)
+  ]);
+  if (!natal.ok) throw new Error('The child’s birth chart is temporarily unavailable. Please try again.');
+  const chart = chartContext(natal.data, dasha?.ok ? dasha.data : null);
+  if (!chart.ascendant || !chart.natal_planets.some(planet => planet.planet === 'Moon')) throw new Error('The calculation service returned an incomplete birth chart.');
+  const major = chart.current_vimshottari_dasha_levels.find(period => period.level.startsWith('Mahadasha'))?.planet?.toLowerCase();
+  if (['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)) {
+    const end = forecastTransitDates(question, now).at(-1);
+    if (end > now) {
+      const schedule = await providerCall(`sub_vdasha/${major}`, birth).catch(() => null);
+      if (schedule?.ok) chart.forecast_antardashas = forecastAntardashas(schedule.data, now, end);
+    }
+  }
+  return chart;
 }
 
 async function rahuKetuCalculations(userId,birth,now) {
@@ -465,18 +501,52 @@ export function createServer() {
     if (req.method === 'POST' && pathname === '/api/ai-chat') {
       try {
         const payload = await readJson(req, 24_000);
-        const birth = validateBirth(payload.birth);
         const question = cleanAiQuestion(payload.question);
         const language = chatLanguage(payload.language, question);
         const specialist = payload.specialist ?? 'rishi-dev';
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
         if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
+        const childScope = childQuestionScope(question);
+        if (childScope === 'child' && !payload.childBirth) {
+          const reply = childChartRequest(language);
+          return send(res, 200, { specialist, needsChildChart:true, reply,
+            ...(specialist === 'compare' ? { answers:[{ specialist:'rishi-dev', reply }] } : {}) });
+        }
         const templeVisit = isTempleVisitQuestion(question);
         if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
         const configuredLimit = Number(process.env.ASTROVAISH_AI_DAILY_LIMIT);
         const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : null;
         const userId = currentUser.id;
         if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
+        if (payload.childBirth || childScope === 'parent') {
+          const birth = payload.childBirth ? childBirthDetails(payload.childBirth) : validateBirth(payload.birth);
+          const now = new Date();
+          const readingPrompt = payload.childBirth ? childReadingPrompt : parentingReadingPrompt;
+          const chart = payload.childBirth
+            ? await childReadingChart(birth, question, now)
+            : chartContext(await savedNatalChart(userId, birth));
+          const input = { question, chart, language, asOf:now, readingPrompt };
+          const read = name => {
+            if (name === 'rishi-dev') return createRishiReply(input);
+            if (name === 'meera') return createMeeraReply(input);
+            return createAstroChatReply({ ...input, birth, gender:payload.gender, readingChart:chart });
+          };
+          if (specialist === 'compare') {
+            const results = await Promise.allSettled(astrologers.map(read));
+            const answers = results.map((result,index) => ({
+              specialist:astrologers[index],
+              ...(result.status === 'fulfilled' ? {reply:result.value} : {error:result.reason?.message || 'No answer available.'})
+            }));
+            return send(res, 200, { specialist, answers });
+          }
+          const reply = await read(specialist);
+          if (!payload.childBirth) {
+            await saveAiMessage(userId, 'user', question, specialist);
+            await saveAiMessage(userId, 'assistant', reply, specialist);
+          }
+          return send(res, 200, { specialist, reply });
+        }
+        const birth = validateBirth(payload.birth);
         if (!templeVisit && isGemstoneQuestion(question)) {
           const [natal, {data:suggestions}] = await Promise.all([
             savedNatalChart(userId,birth),
