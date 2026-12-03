@@ -13,6 +13,7 @@ import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeC
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
+import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const endpointNames = [
@@ -506,6 +507,13 @@ export function createServer() {
         const specialist = payload.specialist ?? 'rishi-dev';
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
         if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
+        const practicalReply = practicalRelationshipReply(question, language);
+        if (practicalReply) {
+          if (specialist === 'compare') return send(res, 200, { specialist, answers:[{ specialist:'astrovaish', reply:practicalReply }] });
+          await saveAiMessage(currentUser.id, 'user', question, specialist);
+          await saveAiMessage(currentUser.id, 'assistant', practicalReply, specialist);
+          return send(res, 200, { specialist, reply:practicalReply });
+        }
         const childScope = childQuestionScope(question);
         if (childScope === 'child' && !payload.childBirth) {
           const reply = childChartRequest(language);
@@ -581,6 +589,7 @@ export function createServer() {
         const now = new Date();
         const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
         const businessTimeline = !nodeRequest && !templeVisit && businessTimelineQuestion(question);
+        const relationshipReading = !nodeRequest && !templeVisit && !businessTimeline && isRelationshipReading(question);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         const history = specialist === 'compare' || specialist === 'astro-chat' || templeVisit ? [] : await loadAiHistory(userId, 10, specialist);
@@ -634,11 +643,13 @@ export function createServer() {
           }
           return chart;
         };
-        const readAstroChat = (chart, id) => createAstroChatReply(businessTimeline
-          ? { ...astroInput, readingChart:chart, readingPrompt:businessTimelinePrompt(question, chart, now) }
+        const interpretationPrompt = chart => businessTimeline ? businessTimelinePrompt(question, chart, now)
+          : relationshipReading ? relationshipReadingPrompt : '';
+        const readAstroChat = (chart, id) => createAstroChatReply(businessTimeline || relationshipReading
+          ? { ...astroInput, userId:relationshipReading ? id : undefined, readingChart:chart, readingPrompt:interpretationPrompt(chart) }
           : { ...astroInput, userId:id, templeChart:chart });
         if (specialist === 'astro-chat') {
-          const chart = templeVisit || businessTimeline ? await buildChart() : null;
+          const chart = templeVisit || businessTimeline || relationshipReading ? await buildChart() : null;
           const reply = await readAstroChat(chart, userId);
           await saveAiMessage(userId, 'user', question, specialist);
           await saveAiMessage(userId, 'assistant', reply, specialist);
@@ -649,8 +660,8 @@ export function createServer() {
           const replies = await Promise.allSettled([
             sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language, asOf:now })),
             sharedChart.then(chart => createMeeraReply({ question, chart, language, asOf:now,
-              readingPrompt:businessTimeline ? businessTimelinePrompt(question, chart, now) : '' })),
-            templeVisit || businessTimeline ? sharedChart.then(chart => readAstroChat(chart)) : readAstroChat(null)
+              readingPrompt:interpretationPrompt(chart) })),
+            templeVisit || businessTimeline || relationshipReading ? sharedChart.then(chart => readAstroChat(chart)) : readAstroChat(null)
           ]);
           const answers = replies.map((result, index) => ({
             specialist:astrologers[index],
@@ -663,7 +674,7 @@ export function createServer() {
         const replyHistory = freshReading ? [] : history;
         const replyInput = { question, chart, history:replyHistory, language, asOf:now };
         const reply = specialist === 'rishi-dev' ? await createRishiReply(replyInput)
-          : await createMeeraReply({ ...replyInput, readingPrompt:businessTimeline ? businessTimelinePrompt(question, chart, now) : '' });
+          : await createMeeraReply({ ...replyInput, readingPrompt:interpretationPrompt(chart) });
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
         return send(res, 200, { specialist, reply });
