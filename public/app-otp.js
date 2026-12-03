@@ -1,4 +1,3 @@
-const workspace = document.querySelector('#app-workspace');
 const accountButton = document.querySelector('#account-button');
 const logoutButton = document.querySelector('#logout-button');
 const welcomeName = document.querySelector('#welcome-name');
@@ -7,6 +6,17 @@ const birthForm = document.querySelector('#birth-form');
 const placeInput = birthForm.elements.place;
 const placeOptions = document.querySelector('#place-options');
 const resolvedLocation = document.querySelector('#resolved-location');
+const saveBirthButton = document.querySelector('#save-birth-profile');
+const saveProfileMessage = document.querySelector('#save-profile-message');
+const profileDialog = document.querySelector('#profile-dialog');
+const profileClose = document.querySelector('#profile-close');
+const profileEdit = document.querySelector('#profile-edit');
+const profileContact = document.querySelector('#profile-contact');
+const profileBirth = document.querySelector('#profile-birth');
+const profileBirthMessage = document.querySelector('#profile-birth-message');
+const profileChartSection = document.querySelector('#profile-chart-section');
+const profileChart = document.querySelector('#profile-chart');
+const profileChartMessage = document.querySelector('#profile-chart-message');
 const kundliButton = document.querySelector('#kundli-button');
 const kundliDownload = document.querySelector('#kundli-download');
 const kundliMessage = document.querySelector('#kundli-message');
@@ -52,6 +62,7 @@ const otpSent = document.querySelector('#otp-sent');
 const otpMessage = document.querySelector('#otp-message');
 
 let currentUser = null;
+let profileRequest = null;
 let pendingAction = null;
 let challengeId = null;
 let lastGeocode = null;
@@ -78,25 +89,27 @@ async function requestJson(url, options = {}) {
 
 function showUser(user) {
   currentUser = user;
-  accountButton.textContent = user.name;
+  accountButton.textContent = 'My profile';
   welcomeName.textContent = `Welcome, ${user.name}`;
   accountNote.textContent = 'Your verified Astrovaish account is active on this device.';
   logoutButton.hidden = false;
+  saveBirthButton.hidden = false;
   loadBirthProfile();
   loadAiHistory();
 }
 
 async function loadBirthProfile() {
+  const user = currentUser;
   try {
     const {profile}=await requestJson('/api/birth-profile');
-    if(!profile?.birth)return;
+    if(currentUser !== user || !profile?.birth)return;
     const birth=profile.birth,pad=value=>String(value).padStart(2,'0');
     birthForm.elements.name.value=profile.name||currentUser?.name||'';
     birthForm.elements.date.value=`${birth.year}-${pad(birth.month)}-${pad(birth.day)}`;
     birthForm.elements.time.value=`${pad(birth.hour)}:${pad(birth.min)}`;
     if(profile.gender)birthForm.elements.gender.value=profile.gender;
     birthForm.elements.place.value=birth.place||'';
-    lastGeocode={query:birth.place,place:birth.place,lat:Number(birth.lat),lon:Number(birth.lon)};
+    lastGeocode=birth.place ? {query:birth.place,place:birth.place,lat:Number(birth.lat),lon:Number(birth.lon)} : null;
     resolvedLocation.textContent=`${birth.place} · ${Number(birth.lat).toFixed(5)}, ${Number(birth.lon).toFixed(5)} · Saved to your account`;
   } catch {}
 }
@@ -106,12 +119,96 @@ async function saveActiveProfile(details) {
   await requestJson('/api/birth-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)});
 }
 
+function setProfileRows(list, rows) {
+  list.replaceChildren();
+  for (const [label, value] of rows) {
+    if (value === null || value === undefined || value === '') continue;
+    const term = document.createElement('dt');
+    const detail = document.createElement('dd');
+    term.textContent = label;
+    detail.textContent = value;
+    const row = document.createElement('div');
+    row.append(term, detail);
+    list.append(row);
+  }
+  list.hidden = !list.childElementCount;
+}
+
+function clearProfileDetails() {
+  profileRequest?.abort();
+  profileRequest = null;
+  for (const list of [profileContact, profileBirth, profileChart]) setProfileRows(list, []);
+  profileChartSection.hidden = true;
+  message(profileBirthMessage);
+  message(profileChartMessage);
+}
+
+const birthDateFormat = new Intl.DateTimeFormat('en-IN', {dateStyle:'long', timeZone:'UTC'});
+const twoDigits = value => String(value).padStart(2, '0');
+
+async function openProfile() {
+  const user = currentUser;
+  if (!user || profileDialog.open) return;
+  clearProfileDetails();
+  profileRequest = new AbortController();
+  const {signal} = profileRequest;
+  const isOpen = () => !signal.aborted && user === currentUser && profileDialog.open;
+  setProfileRows(profileContact, [['Account name', user.name], ['Email address', user.email], ['Mobile number', user.phone]]);
+  message(profileBirthMessage, 'Loading your saved birth details…');
+  profileDialog.showModal();
+  let saved;
+  try {
+    ({profile:saved} = await requestJson('/api/birth-profile', {signal}));
+  } catch {
+    if (isOpen()) message(profileBirthMessage, 'Your saved details could not be loaded. Try opening your profile again.', 'error');
+    return;
+  }
+  if (!isOpen()) return;
+  if (!saved?.birth) {
+    message(profileBirthMessage, 'Save your birth details to see your Vedic chart here.');
+    return;
+  }
+  const {birth, name, gender} = saved;
+  const date = new Date(Date.UTC(birth.year, birth.month - 1, birth.day));
+  setProfileRows(profileBirth, [
+    ['Name on reports', name],
+    ['Date of birth', birthDateFormat.format(date)],
+    ['Time of birth', `${twoDigits(birth.hour)}:${twoDigits(birth.min)}`],
+    ['Place of birth', birth.place],
+    ['Gender', gender === 'male' ? 'Male' : gender === 'female' ? 'Female' : null]
+  ]);
+  message(profileBirthMessage);
+  profileChartSection.hidden = false;
+  message(profileChartMessage, 'Loading your Vedic chart…');
+  try {
+    const {chart} = await requestJson('/api/birth-profile/chart', {signal});
+    if (!isOpen()) return;
+    setProfileRows(profileChart, [
+      ['Ascendant (Lagna)', chart.ascendant], ['Moon sign (Rasi)', chart.moonSign],
+      ['Birth star (Nakshatra)', chart.nakshatra], ['Pada', chart.pada], ['Sun sign (Vedic)', chart.sunSign]
+    ]);
+    message(profileChartMessage);
+  } catch {
+    if (isOpen()) message(profileChartMessage, 'Your chart details are temporarily unavailable. Try opening your profile again.', 'error');
+  }
+}
+
 function showSignedOut() {
+  const hadAccount = Boolean(currentUser);
   currentUser = null;
   accountButton.textContent = 'Sign in';
   welcomeName.textContent = 'Enter your birth details';
   accountNote.textContent = 'No account is needed until you generate a report.';
   logoutButton.hidden = true;
+  saveBirthButton.hidden = true;
+  saveProfileMessage.hidden = true;
+  if (profileDialog.open) profileDialog.close();
+  clearProfileDetails();
+  if (hadAccount) {
+    birthForm.reset();
+    lastGeocode = null;
+    resolvedLocation.textContent = 'Start typing and choose a place suggestion for the best accuracy.';
+  }
   for (const result of [forecastResult, numerologyResult, classicForecastResult]) {
     result.hidden = true;
     result.replaceChildren();
@@ -212,7 +309,13 @@ otpCodeForm.addEventListener('submit', async event => {
 otpChange.addEventListener('click', () => { challengeId = null; otpCodeForm.hidden = true; otpContactForm.hidden = false; otpCodeForm.reset(); message(otpMessage); });
 otpClose.addEventListener('click', closeOtp);
 otpDialog.addEventListener('cancel', event => { event.preventDefault(); closeOtp(); });
-accountButton.addEventListener('click', () => { if (currentUser) workspace.scrollIntoView({behavior:'smooth'}); else openOtp(); });
+accountButton.addEventListener('click', () => { if (currentUser) openProfile(); else openOtp(); });
+profileClose.addEventListener('click', () => profileDialog.close());
+profileDialog.addEventListener('close', () => { if (!profileDialog.open) clearProfileDetails(); });
+profileEdit.addEventListener('click', () => {
+  profileDialog.close();
+  birthForm.elements.name.focus();
+});
 logoutButton.addEventListener('click', async () => { await fetch('/api/auth/logout',{method:'POST'}); showSignedOut(); });
 
 function usePlaceSuggestion() {
@@ -252,6 +355,25 @@ async function birthPayload() {
   const [hour,min] = values.get('time').split(':').map(Number);
   return { name:values.get('name'), gender:values.get('gender'), birth:{day,month,year,hour,min,place:lastGeocode.place,lat:lastGeocode.lat,lon:lastGeocode.lon,tzone:5.5} };
 }
+
+birthForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const user = currentUser;
+  if (!user) return;
+  saveBirthButton.disabled = true;
+  saveProfileMessage.hidden = false;
+  message(saveProfileMessage, 'Saving your birth details…');
+  try {
+    const details = await birthPayload();
+    if (currentUser !== user) return;
+    await saveActiveProfile(details);
+    if (currentUser === user) message(saveProfileMessage, 'Birth details saved to your profile.', 'success');
+  } catch (error) {
+    if (currentUser === user) message(saveProfileMessage, error.message, 'error');
+  } finally {
+    saveBirthButton.disabled = false;
+  }
+});
 
 document.querySelectorAll('.service-tab').forEach(tab => tab.addEventListener('click', () => {
   document.querySelectorAll('.service-tab').forEach(item => item.classList.toggle('active',item===tab));

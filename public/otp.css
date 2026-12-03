@@ -16,6 +16,17 @@
 .otp-sent { margin: 0; color: var(--teal); font-weight: 600; font-size: .86rem; }
 @media (max-width: 540px) { .otp-dialog { padding: 21px; } .channel-options { grid-template-columns: 1fr; } .otp-contact-fields { grid-template-columns: 1fr; } }
 
+.profile-dialog { max-height: calc(100dvh - 32px); overflow: auto; }
+.profile-dialog h2 { padding-right: 30px; }
+.profile-dialog h3 { margin: 20px 0 6px; font-size: 1rem; }
+.profile-data { display: grid; margin: 0; font-size: .87rem; }
+.profile-data > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.profile-data dt { color: var(--soft); }
+.profile-data dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.profile-dialog .form-message:empty { display: none; }
+#profile-edit { margin-top: 20px; }
+#save-birth-profile { margin-top: 12px; }
+
 .service-tabs { grid-template-columns: repeat(4, 1fr); }
 .ai-panel { min-height: 560px; }
 .ai-chat-log { display: flex; flex-direction: column; gap: 12px; min-height: 190px; max-height: 330px; overflow: auto; padding: 16px; margin: 20px 0; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
