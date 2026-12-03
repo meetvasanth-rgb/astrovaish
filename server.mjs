@@ -8,7 +8,7 @@ import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
@@ -580,16 +580,18 @@ export function createServer() {
         }
         const now = new Date();
         const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
+        const businessTimeline = !nodeRequest && !templeVisit && businessTimelineQuestion(question);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         const history = specialist === 'compare' || specialist === 'astro-chat' || templeVisit ? [] : await loadAiHistory(userId, 10, specialist);
-        const personalReply = meanNodeCycle || templeVisit ? null : personalRelationshipReply(question, history);
+        const personalReply = meanNodeCycle || templeVisit || businessTimeline ? null : personalRelationshipReply(question, history);
         const buildChart = async () => {
           if (personalReply) return null;
           const needsNodeCalculation = nodeRequest && !meanNodeCycle;
           if (needsNodeCalculation && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
           const savedNatal = templeVisit ? null : await loadAiProfile(userId, birth);
-          const transitDates = nodeRequest || templeVisit ? [] : forecastTransitDates(question, now);
+          const outlookDates = nodeRequest || templeVisit ? [] : forecastTransitDates(question, now);
+          const transitDates = businessTimeline ? [] : outlookDates;
           const requiresDasha = !nodeRequest && !templeVisit;
           const canUseDasha = meanNodeCycle || (templeVisit && specialist !== 'rishi-dev');
           const dashaRequest = requiresDasha ? providerCall('current_vdasha', birth)
@@ -619,22 +621,25 @@ export function createServer() {
               ...(nodeCycle.useUpcoming ? { previousRahuSign:nodeCycle.current.rahu.sign, previousKetuSign:nodeCycle.current.ketu.sign } : {})
             };
           }
-          if (meanNodeCycle || transitDates.length > 1) {
+          if (meanNodeCycle || outlookDates.length > 1) {
             const major = chart.current_vimshottari_dasha_levels.find(period => period.level.startsWith('Mahadasha'))?.planet?.toLowerCase();
             if (['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)) {
               const schedule = await providerCall(`sub_vdasha/${major}`, birth).catch(() => null);
               if (schedule?.ok) {
                 const from = meanNodeCycle ? new Date(meanNodeCycle.start) : now;
-                const to = meanNodeCycle ? new Date(meanNodeCycle.end) : transitDates.at(-1);
+                const to = meanNodeCycle ? new Date(meanNodeCycle.end) : outlookDates.at(-1);
                 chart.forecast_antardashas = forecastAntardashas(schedule.data, from, to);
               }
             }
           }
           return chart;
         };
+        const readAstroChat = (chart, id) => createAstroChatReply(businessTimeline
+          ? { ...astroInput, readingChart:chart, readingPrompt:businessTimelinePrompt(question, chart, now) }
+          : { ...astroInput, userId:id, templeChart:chart });
         if (specialist === 'astro-chat') {
-          const templeChart = templeVisit ? await buildChart() : null;
-          const reply = await createAstroChatReply({ ...astroInput, userId, templeChart });
+          const chart = templeVisit || businessTimeline ? await buildChart() : null;
+          const reply = await readAstroChat(chart, userId);
           await saveAiMessage(userId, 'user', question, specialist);
           await saveAiMessage(userId, 'assistant', reply, specialist);
           return send(res, 200, { specialist, reply });
@@ -643,8 +648,9 @@ export function createServer() {
           const sharedChart = buildChart();
           const replies = await Promise.allSettled([
             sharedChart.then(chart => personalReply ? ensureChatLanguage(personalReply, language) : createRishiReply({ question, chart, language, asOf:now })),
-            sharedChart.then(chart => createMeeraReply({ question, chart, language, asOf:now })),
-            templeVisit ? sharedChart.then(templeChart => createAstroChatReply({ ...astroInput, templeChart })) : createAstroChatReply(astroInput)
+            sharedChart.then(chart => createMeeraReply({ question, chart, language, asOf:now,
+              readingPrompt:businessTimeline ? businessTimelinePrompt(question, chart, now) : '' })),
+            templeVisit || businessTimeline ? sharedChart.then(chart => readAstroChat(chart)) : readAstroChat(null)
           ]);
           const answers = replies.map((result, index) => ({
             specialist:astrologers[index],
@@ -653,10 +659,11 @@ export function createServer() {
           return send(res, 200, { specialist, answers });
         }
         const chart = await buildChart();
-        const freshReading = chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
+        const freshReading = businessTimeline || chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
         const replyHistory = freshReading ? [] : history;
         const replyInput = { question, chart, history:replyHistory, language, asOf:now };
-        const reply = specialist === 'rishi-dev' ? await createRishiReply(replyInput) : await createMeeraReply(replyInput);
+        const reply = specialist === 'rishi-dev' ? await createRishiReply(replyInput)
+          : await createMeeraReply({ ...replyInput, readingPrompt:businessTimeline ? businessTimelinePrompt(question, chart, now) : '' });
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
         return send(res, 200, { specialist, reply });

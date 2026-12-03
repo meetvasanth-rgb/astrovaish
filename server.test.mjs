@@ -220,6 +220,7 @@ test('backup uses known mean-node dates and keeps only Dasha periods active at t
 });
 
 test('comparison returns all three answers without mixing chats or provider sessions', async t => {
+  t.mock.timers.enable({ apis:['Date'], now:new Date('2026-12-03T10:00:00Z') });
   const user = await registerUser({ name:'Comparison Test', email:'astro-comparison@example.com', password:'a-strong-password' });
   const session = await createSession(user.id);
   const previousKey = process.env.CLAUDE_API_KEY;
@@ -239,9 +240,12 @@ test('comparison returns all three answers without mixing chats or provider sess
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     endpoints.push(url);
     if (url.endsWith('/planets')) return new Response(JSON.stringify([
-      { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }, { name:'Moon', sign:'Virgo' }
+      { name:'Ascendant', sign:'Aries' }, { name:'Venus', sign:'Gemini' }, { name:'Moon', sign:'Virgo' }, { name:'Mars', sign:'Taurus' }
     ]));
-    if (url.endsWith('/current_vdasha')) return new Response(JSON.stringify({ major:{ planet:'Jupiter', start:'31-5-2014', end:'31-5-2030' } }));
+    if (url.endsWith('/current_vdasha')) return Response.json({
+      major:{ planet:'Jupiter', start:'31-5-2014', end:'31-5-2030' },
+      minor:{ planet:'Moon', start:'30-9-2025', end:'30-1-2027' }
+    });
     if (url.endsWith('/sub_vdasha/jupiter')) return new Response(JSON.stringify([
       { planet:'Mars', start:'30-1-2027', end:'2-1-2028' }
     ]));
@@ -266,6 +270,10 @@ test('comparison returns all three answers without mixing chats or provider sess
       assert.match(payload.system, /Capricorn, House 5 from birth Moon and House 10 from Ascendant/);
       assert.match(payload.system, /Mars Antardasha: 30-1-2027 to 2-1-2028/);
       assert.match(payload.system, /Lead with the personal impact/);
+    } else if (comparedQuestion.includes('my business')) {
+      assert.match(payload.system, /Current Antardasha: Moon, 30 September 2025 to 30 January 2027/);
+      assert.match(payload.system, /Next Antardasha: Mars, 30 January 2027 to 2 January 2028/);
+      assert.match(payload.system, /Natal Mars is in house 2/);
     } else {
       assert.deepEqual(payload.messages, [{ role:'user', content:'How is my love life?' }]);
     }
@@ -335,9 +343,18 @@ test('comparison returns all three answers without mixing chats or provider sess
       assert.equal(astroRequests.at(-1).sid, '');
       for (const { reply } of localized.data.answers) assert.match(reply, script);
     }
-    assert.deepEqual(translatedLanguages.sort(), ['hi-IN','hi-IN','ta-IN']);
+    assert.deepEqual(translatedLanguages.sort(), ['hi-IN','hi-IN','ta-IN','ta-IN']);
     const invalidLanguage = await request('POST', '/api/ai-chat', { ...inputs, specialist:'compare', language:'invalid' });
     assert.equal(invalidLanguage.status, 400);
+    responseLanguage = 'en';
+    const beforeBus = endpoints.length;
+    const question = 'Hows my business and financial situation for next 1 year?';
+    const business = await request('POST', '/api/ai-chat', { ...inputs, question, specialist:'compare' });
+    assert.equal(business.status, 200);
+    assert.equal(business.data.answers.filter(answer => answer.reply).length, 3);
+    assert.match(business.data.answers[0].reply, /From 30 January 2027, Mars Antardasha/);
+    assert.match(astroRequests.at(-1).q, /Next Antardasha: Mars, 30 January 2027 to 2 January 2028/);
+    assert.equal(endpoints.slice(beforeBus).filter(url => url.endsWith('/planets')).length, 0);
   } finally {
     if (previousKey === undefined) delete process.env.CLAUDE_API_KEY;
     else process.env.CLAUDE_API_KEY = previousKey;

@@ -595,6 +595,73 @@ function secondMarriageReply(chart, asOf) {
 }
 
 const BUSINESS_THEMES={1:'personal direction',2:'revenue and reserves',3:'product skills, sales and communication',4:'home base and infrastructure',5:'strategy and product creation',6:'operations, service and competition',7:'clients and partnerships',8:'shared money and risk',9:'mentors, learning and expansion',10:'execution and reputation',11:'gains and networks',12:'expenses and behind-the-scenes work'};
+const BUSINESS_PERIODS = {
+  2:{ focus:'cash reserves and how you price your work', step:'Check the margins on the offer before adding new commitments.' },
+  3:{ focus:'sales conversations and follow-through', step:'Track which enquiries turn into paying customers.' },
+  6:{ focus:'day-to-day workload and running costs', step:'Follow up on overdue invoices and check which recurring costs you can reduce.' },
+  7:{ focus:'clients and commercial agreements', step:'Put payment terms and responsibilities in writing before taking on work.' },
+  8:{ focus:'shared expenses and financial commitments', step:'Check the repayment terms and exit costs before signing an agreement.' },
+  10:{ focus:'delivery and reputation', step:'Put effort into work you can deliver well and use as a reference.' },
+  11:{ focus:'repeat business and referrals', step:'Check which repeat customers and referrals account for most of your sales.' },
+  12:{ focus:'expenses and work with delayed returns', step:'Review what you are spending before committing to another fixed cost.' }
+};
+
+export function businessTimelineQuestion(question) {
+  return /\b(?:business|cash\s?flow|financ(?:e|es|ial)|wealth|earnings|income)\b|தொழில்|நிதி|व्यापार|आर्थिक/i.test(question)
+    && Boolean(forecastHorizonMonths(question))
+    && !/\b(?:should i|shall i|is it (?:a )?good (?:time|idea) to)\s+(?:start|launch|test|hire|expand|invest)\b/i.test(question);
+}
+
+function businessPhases(chart, question, asOf) {
+  const today = dashaDate(asOf.toISOString());
+  const end = dashaDate(forecastTransitDates(question, asOf).at(-1)?.toISOString());
+  const current = chart?.current_vimshottari_dasha_levels?.find(period => period.level.startsWith('Antardasha'));
+  const schedule = chart?.forecast_antardashas ?? [];
+  const active = [current, ...schedule].find(period => dashaDate(period?.start) <= today && today < dashaDate(period?.end));
+  if (!active) return [];
+  const next = schedule.find(period => dashaDate(period.start) === dashaDate(active.end) && dashaDate(period.start) < end
+    && dashaDate(period.end) > dashaDate(period.start) && period.planet !== active.planet);
+  return [active, next].filter(Boolean).map(period => {
+    const placement = chartPlanet(chart, period.planet);
+    const house = placement?.house;
+    return { period, house, ...(BUSINESS_PERIODS[house] ?? (house ? { focus:BUSINESS_THEMES[house] } : {})) };
+  });
+}
+
+const businessDate = value => new Date(dashaDate(value)).toLocaleDateString('en-IN',{ day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
+
+export function businessTimelinePrompt(question, chart, asOf) {
+  const timing = businessPhases(chart, question, asOf).map(({period, house, focus}, index) =>
+    `${index === 0 ? 'Current' : 'Next'} Antardasha: ${period.planet}, ${businessDate(period.start)} to ${businessDate(period.end)}.${house ? ` Natal ${period.planet} is in house ${house}. Possible focus for this phase: ${focus}.` : ''}`);
+  return [
+    'Keep this business and finance outlook to about 100 words. Give the overall outlook first, then explain how the focus shifts at the one verified boundary supplied below. Use one specific action suited to the question. For an existing business, focus on its cash flow, repeat customers, or expansion costs. For a salaried worker, use salary and job stability. Avoid assuming either work situation if the user hasn’t specified it. Describe financial themes as an astrological interpretation. Do not add transit or Dasha dates, predict actual profit, or give stock picks, remedies, or a follow-up question unless requested.',
+    timing.length ? timing.join('\n') : 'No usable Antardasha boundary was verified for this outlook. Give one undated chart-based theme and one practical action.'
+  ].join('\n');
+}
+
+function businessOutlookReply(question, chart, asOf) {
+  const [current, next] = businessPhases(chart, question, asOf);
+  const salaried = /\b(?:my salary|salaried|i (?:work for|am employed)|my employer|my job income)\b/i.test(question)
+    && !/\b(?:my business|i (?:own|run) (?:a|my) business)\b/i.test(question);
+  if (!current?.focus && !next?.focus) {
+    const career = chartPlanet(chart, chartHouse(chart,10)?.lord);
+    const theme = BUSINESS_THEMES[career?.house];
+    const focus = theme ? `Your chart puts the emphasis on ${theme} because ${career.planet}, your career lord, sits in house ${career.house}.` : '';
+    const step = salaried ? 'Base your budget on confirmed take-home pay before counting any raise or side income.'
+      : 'For cash flow, check which payments are due and which expenses must clear over the next month.';
+    return [focus, step].filter(Boolean).join('\n\n');
+  }
+  if (salaried) {
+    const timing = next ? `Review what has changed around ${businessDate(next.period.start)}, when ${next.period.planet} Antardasha begins.` : '';
+    return [`For your job and income, I’d focus on ${current?.focus ?? next.focus} and keep your spending based on confirmed take-home pay.`, timing, 'If you’re considering extra income, compare the time it would take with what you could earn before counting on it.'].filter(Boolean).join('\n\n');
+  }
+  const changes = current?.focus && next?.focus && current.focus !== next.focus;
+  const intro = changes ? `The chart puts the early focus on ${current.focus}, then shifts attention to ${next.focus}.`
+    : `The main business theme I’d watch is ${current?.focus ?? next.focus}.`;
+  const before = current?.focus ? `Until ${businessDate(current.period.end)}, ${current.period.planet} Antardasha highlights ${current.focus}. ${current.step ?? 'Watch where this is already showing up in the way you work.'}` : '';
+  const after = next?.focus ? `From ${businessDate(next.period.start)}, ${next.period.planet} Antardasha puts more emphasis on ${next.focus}. ${next.step ?? 'Test an opportunity on a small scale before increasing your costs.'}` : '';
+  return [intro, before, after].filter(Boolean).join('\n\n');
+}
 const NODE_THEMES = ['','personal goals','money and family','learning and communication','home life','creative projects and children','work routines','partnerships','shared resources','travel and learning','career','friendships and group projects','rest and spending'];
 
 const LOVE_THEMES = {
@@ -668,6 +735,7 @@ function relationshipReply(chart, asOf) {
 }
 
 function businessReply(question, chart, asOf) {
+  if (businessTimelineQuestion(question)) return businessOutlookReply(question, chart, asOf);
   const career = chartHouse(chart,10);
   const careerLord = chartPlanet(chart, career?.lord);
   const evidence = careerLord?.house
@@ -777,7 +845,7 @@ export async function createRishiReply({ question, chart, history = [], language
   }
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
   if (SECOND_MARRIAGE.test(question)) return inLanguage(secondMarriageReply(chart, asOf));
-  if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion|consulting)\b/i.test(question)) return inLanguage(businessReply(question,chart,asOf));
+  if (businessTimelineQuestion(question) || /\b(?:business|wealth|software|saas|startup|company|expand|expansion|consulting)\b/i.test(question)) return inLanguage(businessReply(question,chart,asOf));
   if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|relationships? (?:themes|timing|outlook|forecast)|(?:my|our) relationships?|marriage (?:themes|timing|outlook|forecast))\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
   const facts = verifiedFactSheet(chart);

@@ -144,6 +144,10 @@ test('second marriage and software questions use deterministic chart logic witho
   let called=false;
   const marriage=await createRishiReply({question:'Is there a possibility for second marriage?',chart},{},async()=>{called=true;});
   const business=await createRishiReply({question:'I want to develop software and expand in the next year. Is that fine?',chart,asOf:new Date('2026-12-03T06:00:00Z')},{},async()=>{called=true;});
+  const question='Hows my business and financial situation for next 1 year?';
+  const asOf=new Date('2026-12-03T06:00:00Z');
+  const outlook=await createRishiReply({question,chart,asOf},{},async()=>{called=true;});
+  const noNextPeriod=await createRishiReply({question,chart:{...chart,forecast_antardashas:[]},asOf},{},async()=>{called=true;});
   assert.equal(called,false);
   assert.match(marriage,/^Yes, a second marriage is possible/);
   assert.match(marriage,/Venus rules partnerships.*3rd house/i);
@@ -152,6 +156,11 @@ test('second marriage and software questions use deterministic chart logic witho
   assert.match(business,/Moon Antardasha ends on 30 January 2027 and Mars Antardasha begins/);
   assert.match(business,/planning checkpoint to review paid demand/i);
   assert.doesNotMatch(business,/2026-12-02|5 January|ideal|2nd house/i);
+  assert.match(outlook,/^The chart puts the early focus on day-to-day workload and running costs/);
+  assert.match(outlook,/Until 30 January 2027, Moon Antardasha.*overdue invoices/);
+  assert.match(outlook,/From 30 January 2027, Mars Antardasha.*cash reserves.*Check the margins/);
+  assert.doesNotMatch(outlook,/February|February 2027|windfall|paid pilot|5 January/i);
+  assert.doesNotMatch(noNextPeriod,/Mars Antardasha|From 30 January 2027/);
 });
 
 test('Rishi gives a chart-based reading for remarriage with an eighth-house lord and a verified partnership period', async () => {
