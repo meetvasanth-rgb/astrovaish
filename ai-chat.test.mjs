@@ -27,6 +27,8 @@ test('current questions request transits and use the birth-place timezone', () =
   assert.equal(needsCurrentTransits('Explain my Moon sign'), false);
   assert.equal(forecastHorizonYears('How is my business for the next 2 years?'), 2);
   assert.equal(forecastHorizonYears('Is there a possibility of second marriage?'), 2);
+  assert.equal(forecastHorizonYears('Will I get married again?'), 2);
+  assert.equal(forecastHorizonYears('எனக்கு மறுமணம் நடக்குமா?'), 2);
   const transit = currentTransitBirth({ tzone:5.5, lat:9, lon:78 }, new Date('2026-12-02T20:45:00Z'));
   assert.deepEqual({ day:transit.day, month:transit.month, year:transit.year, hour:transit.hour, min:transit.min }, { day:3, month:12, year:2026, hour:2, min:15 });
 });
@@ -143,13 +145,35 @@ test('second marriage and software questions use deterministic chart logic witho
   const marriage=await createRishiReply({question:'Is there a possibility for second marriage?',chart},{},async()=>{called=true;});
   const business=await createRishiReply({question:'I want to develop software and expand in the next year. Is that fine?',chart,asOf:new Date('2026-12-03T06:00:00Z')},{},async()=>{called=true;});
   assert.equal(called,false);
-  assert.match(marriage,/no reliable basis to call a second marriage likely or date it/i);
-  assert.match(marriage,/partnership lord Venus.*3rd house/i);
+  assert.match(marriage,/^Yes, a second marriage is possible/);
+  assert.match(marriage,/Venus rules partnerships.*3rd house/i);
   assert.doesNotMatch(marriage,/empty|unoccupied|Kaal Sarp/i);
   assert.match(business,/start with a paid pilot/i);
   assert.match(business,/Moon Antardasha ends on 30 January 2027 and Mars Antardasha begins/);
   assert.match(business,/planning checkpoint to review paid demand/i);
   assert.doesNotMatch(business,/2026-12-02|5 January|ideal|2nd house/i);
+});
+
+test('Rishi gives a chart-based reading for remarriage with an eighth-house lord and a verified partnership period', async () => {
+  const chart = chartContext([
+    { name:'Ascendant', sign:'Scorpio' },
+    { name:'Venus', sign:'Gemini' },
+    { name:'Saturn', sign:'Scorpio' }
+  ], { minor:{ planet:'Ketu', start:'2-1-2026', end:'9-1-2027' } });
+  chart.forecast_antardashas = [
+    { planet:'Ketu', start:'2-1-2026', end:'9-1-2027' },
+    { planet:'Venus', start:'9-1-2027', end:'10-9-2029' }
+  ];
+  const question = "How's my love life? Do I have any possibility of second marriage as am divorced?";
+  const asOf = new Date('2026-12-03T12:00:00Z');
+  const ask = input => createRishiReply({ question, chart:input, asOf }, {}, () => assert.fail('No model call needed'));
+  const reply = await ask(chart);
+  assert.match(reply, /^Yes, a second marriage is possible/);
+  assert.match(reply, /Venus rules partnerships.*8th house.*build trust gradually/);
+  assert.match(reply, /Saturn’s aspect on your partnership house/);
+  assert.match(reply, /Venus’s Antardasha begins on 9 January 2027/);
+  assert.doesNotMatch(reply, /Jupiter|transit|you will marry/i);
+  assert.doesNotMatch(await ask({ ...chart, forecast_antardashas:[] }), /9 January 2027|Venus’s Antardasha/);
 });
 
 test('AI chat history is retained for the signed-in user', async () => {

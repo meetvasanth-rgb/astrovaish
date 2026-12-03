@@ -188,6 +188,7 @@ const NUMBER_WORDS = ['a','one','two','three','four','five','six','seven','eight
 const FORECAST_WINDOW = new RegExp(`\\b(?:next|coming|for|over)\\s+(?:the\\s+)?(?:(\\d{1,2}|${NUMBER_WORDS.join('|')})[\\s-]+)?(months?|years?)\\b`, 'i');
 const MONTH_WORDS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
 const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி|गोचर|राशि\s*परिवर्तन/i;
+const SECOND_MARRIAGE = /\b(?:(?:second|2nd)\s+marriage|re-?marri(?:age|ed)|re-?marry|(?:get|getting)\s+married\s+again)\b|மறுமணம்|இரண்டாவது\s+திருமணம்|पुनर्विवाह|दूसरी\s+शादी/i;
 
 export function forecastHorizonMonths(question) {
   const text = String(question || '');
@@ -196,7 +197,7 @@ export function forecastHorizonMonths(question) {
     const count = !match[1] || match[1].toLowerCase() === 'a' ? 1 : Number(match[1]) || NUMBER_WORDS.indexOf(match[1].toLowerCase());
     if (count > 0) return Math.min(60, count * (match[2].toLowerCase().startsWith('year') ? 12 : 1));
   }
-  if (/\b(?:future|upcoming|when|timing|possib(?:ility|lity|ilities))\b/i.test(text)) return 24;
+  if (SECOND_MARRIAGE.test(text) || /\b(?:future|upcoming|when|timing|possib(?:ility|lity|ilities))\b/i.test(text)) return 24;
   return 0;
 }
 
@@ -543,24 +544,48 @@ function antardashaCheckpoint(chart, asOf, purpose) {
   return `${active.planet} Antardasha ends on ${date}${transition}. Use that as a planning checkpoint to ${purpose}.`;
 }
 
-function secondMarriageReply(chart) {
-  const lord = chartPlanet(chart, chartHouse(chart,7)?.lord);
-  const theme = LOVE_THEMES[lord?.house];
-  const placement = lord?.house && theme
-    ? `Your partnership lord ${lord.planet} is in your ${lord.house === 3 ? '3rd' : `${lord.house}th`} house. In Vedic astrology, this is a reason to pay attention to whether you and a partner can ${theme}.` : '';
-  return ['The chart can speak to partnership patterns, but it gives me no reliable basis to call a second marriage likely or date it.',
-    placement, 'If you are weighing a future commitment, start by clarifying what you would need from that relationship and what circumstances would have to change.'].filter(Boolean).join('\n\n');
+function secondMarriageReply(chart, asOf) {
+  const partnership = chartHouse(chart, 7);
+  const lord = chartPlanet(chart, partnership?.lord);
+  if (!lord?.house) return 'A second marriage is possible. I’d need your complete birth chart for a personal reading about relationships and timing.';
+
+  const theme = LOVE_THEMES[lord.house];
+  const house = ['','1st','2nd','3rd'][lord.house] ?? `${lord.house}th`;
+  const placement = `In your birth chart, ${lord.planet} rules partnerships and sits in the ${house} house${theme ? `, which puts the focus on whether you can ${theme}` : ''}.`;
+  const saturnAspect = chart.derived_vedic_chart.classical_planetary_aspects.some(aspect => aspect.planet === 'Saturn' && aspect.aspect_house === 7);
+  const patience = saturnAspect ? ' Saturn’s aspect on your partnership house adds an emphasis on taking time before committing.' : '';
+
+  const today = dashaDate(asOf.toISOString());
+  const current = chart.current_vimshottari_dasha_levels.find(period => period.level.startsWith('Antardasha'));
+  const period = [current, ...(chart.forecast_antardashas ?? [])].find(item => {
+    const start = dashaDate(item?.start);
+    const end = dashaDate(item?.end);
+    return item?.planet === lord.planet && start < end && today < end;
+  });
+  const start = dashaDate(period?.start);
+  const date = period && new Date(start).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
+  const timing = period
+    ? `${lord.planet}’s Antardasha ${start > today ? 'begins on' : 'has been active since'} ${date}. Because ${lord.planet} rules your partnership house, I’d use that period to pay closer attention to how a connection develops. The timing describes a relationship theme and leaves the outcome open.`
+    : 'For a serious relationship, give yourself time to see whether the other person follows through and shares your expectations about commitment.';
+  return ['Yes, a second marriage is possible. I’d read your chart for what could help a new relationship last.', placement + patience, timing].join('\n\n');
 }
 
 const BUSINESS_THEMES={1:'personal direction',2:'revenue and reserves',3:'product skills, sales and communication',4:'home base and infrastructure',5:'strategy and product creation',6:'operations, service and competition',7:'clients and partnerships',8:'shared money and risk',9:'mentors, learning and expansion',10:'execution and reputation',11:'gains and networks',12:'expenses and behind-the-scenes work'};
 const NODE_THEMES = ['','personal goals','money and family','learning and communication','home life','creative projects and children','work routines','partnerships','shared resources','travel and learning','career','friendships and group projects','rest and spending'];
 
 const LOVE_THEMES = {
+  1: 'keep your sense of self while building a life together',
+  2: 'agree on family expectations and how you handle money',
   3: 'make room for regular conversations and follow through on small promises',
+  4: 'build a home life that feels steady for both of you',
   5: 'make time for dates or activities you genuinely enjoy together',
+  6: 'share daily responsibilities and handle disagreements fairly',
   7: 'talk about what you both want from the relationship',
+  8: 'build trust gradually and talk openly about money and commitment',
   9: 'look for common ground in values, learning, travel or future plans',
-  11: 'make time for friendships and activities where you can get to know people gradually'
+  10: 'make room for the relationship alongside work and other responsibilities',
+  11: 'make time for friendships and activities where you can get to know people gradually',
+  12: 'give each other space while being clear about what you need'
 };
 
 const MARRIAGE_OUTLOOK = /\b(?:will|can|could)\s+(?:(?:my|our|the|this)\s+)?marriage\b[^.!?]{0,45}\b(?:last|sustain|survive|work|recover|end|fall apart)\b/i;
@@ -721,7 +746,7 @@ export async function createRishiReply({ question, chart, history = [], language
     return templeChatReply(chart?.temple_assessment, language, env, fetchImpl);
   }
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
-  if (/\b(?:second|2nd)\s+marriage|\bremarriage\b/i.test(question)) return inLanguage(secondMarriageReply(chart));
+  if (SECOND_MARRIAGE.test(question)) return inLanguage(secondMarriageReply(chart, asOf));
   if (/\b(?:business|wealth|software|saas|startup|company|expand|expansion|consulting)\b/i.test(question)) return inLanguage(businessReply(question,chart,asOf));
   if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|relationships? (?:themes|timing|outlook|forecast)|(?:my|our) relationships?|marriage (?:themes|timing|outlook|forecast))\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
