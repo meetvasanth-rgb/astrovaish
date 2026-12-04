@@ -25,7 +25,7 @@ const endpointNames = [
   'kp_planets', 'kp_house_cusps', 'major_yogini_dasha', 'simple_manglik', 'kalsarpa_details'
 ];
 const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp' };
-const siteArtwork = new Set(['/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp']);
+const siteArtwork = new Set(['/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp']);
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const forecastCache = new Map();

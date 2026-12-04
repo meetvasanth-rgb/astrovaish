@@ -71,7 +71,8 @@ test('server serves the page and requests credentials before an upstream call', 
     const page = await request('GET', '/');
     assert.equal(page.status, 200);
     assert.match(page.body, /<title>Astrovaish/);
-    assert.match(page.body, /site-rishi-hero\.webp/);
+    assert.match(page.body, /src="\/site-sage\.webp"/);
+    assert.match(page.body, /src="\/site-rishi\.webp\?v=2"/);
     const status = JSON.parse((await request('GET', '/api/status')).body);
     assert.equal(status.configured, false);
     const response = await request('POST', '/api/chart');
