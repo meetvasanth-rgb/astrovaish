@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
   <link rel="stylesheet" href="/site.css">
-  <script src="/app-otp.js?v=9" defer></script>
+  <script src="/app-otp.js?v=10" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
@@ -36,7 +36,7 @@
           </div>
         </div>
         <figure class="site-hero-art">
-          <img src="/site-rishi-hero.webp" fetchpriority="high" width="1440" height="960" alt="Portrait of Rishi Dev at a desk with a Vedic chart">
+          <img src="/site-rishi-hero.webp?v=2" fetchpriority="high" width="1440" height="960" alt="Portrait of Rishi Dev at a desk with a Vedic chart">
           <figcaption><strong>Rishi Dev</strong><span>AI Vedic astrologer</span></figcaption>
         </figure>
       </section>
@@ -84,7 +84,7 @@
         <p class="site-section-intro">Choose one, or ask the same question and compare all three interpretations.</p>
         <div class="site-astrologer-grid">
           <article class="site-astrologer">
-            <img src="/site-rishi.webp" width="640" height="640" loading="lazy" alt="Portrait representing Rishi Dev">
+            <img src="/site-rishi.webp?v=2" width="640" height="640" loading="lazy" alt="Portrait representing Rishi Dev">
             <div class="site-tile-body"><h3>Rishi Dev</h3><p>Vedic chart readings with practical takeaways.</p>
               <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="rishi-dev">Ask Rishi Dev <span aria-hidden="true">→</span></a></div>
           </article>
@@ -95,7 +95,7 @@
           </article>
           <article class="site-astrologer">
             <img src="/site-arjun.webp" width="640" height="640" loading="lazy" alt="Portrait representing Arjun">
-            <div class="site-tile-body"><h3>Arjun</h3><p>Chart interpretations from AstrologyAPI’s own chat service.</p>
+            <div class="site-tile-body"><h3>Arjun</h3><p>Chart-based answers to focused questions about timing and life choices.</p>
               <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="astro-chat">Ask Arjun <span aria-hidden="true">→</span></a></div>
           </article>
         </div>
@@ -160,8 +160,8 @@
                 <label for="ai-specialist">Astrologer
                   <select id="ai-specialist">
                     <option value="rishi-dev">Rishi Dev</option>
-                    <option value="meera">Meera · Claude</option>
-                    <option value="astro-chat">Arjun · AstrologyAPI</option>
+                    <option value="meera">Meera</option>
+                    <option value="astro-chat">Arjun</option>
                     <option value="compare">Compare all three</option>
                   </select>
                 </label>

@@ -58,7 +58,7 @@ aiLanguage.addEventListener('change', () => {
 });
 const aiModeNote = document.querySelector('#ai-mode-note');
 const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Arjun' };
-const astrologerPortraits = { 'rishi-dev':'/site-rishi.webp', meera:'/site-meera.webp', 'astro-chat':'/site-arjun.webp' };
+const astrologerPortraits = { 'rishi-dev':'/site-rishi.webp?v=2', meera:'/site-meera.webp', 'astro-chat':'/site-arjun.webp' };
 let aiHistoryRevision = 0;
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
@@ -529,9 +529,9 @@ aiSpecialist.addEventListener('change', () => {
   aiSend.textContent = specialist === 'compare' ? 'Compare answers' : `Ask ${astrologerNames[specialist]}`;
   aiModeNote.textContent = {
     'rishi-dev':'Ask one focused question about your birth chart or current Dasha.',
-    meera:'Meera uses Claude. Your question, Meera chat history, and relevant chart details are sent to Anthropic.',
-    'astro-chat':'AstrologyAPI receives your birth details and question to calculate your chart and answer follow-ups.',
-    compare:'Each astrologer gives an independent reading from the same birth details. Your question is processed by Astrovaish’s AI providers and AstrologyAPI. Comparisons are left out of your chat history.'
+    meera:'Your question, Meera chat history, and relevant chart details are shared with the AI service that writes her replies.',
+    'astro-chat':'Your birth details and question are shared with the astrology service that calculates your chart and writes Arjun’s replies.',
+    compare:'Each astrologer reads the same chart independently. Astrovaish’s AI and astrology services process your question. Comparisons are left out of your chat history.'
   }[specialist];
   aiChatLog.replaceChildren();
   message(aiMessage);
