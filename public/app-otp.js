@@ -57,7 +57,8 @@ aiLanguage.addEventListener('change', () => {
   try { localStorage.setItem(aiLanguageKey, aiLanguage.value); } catch { /* Optional browser preference. */ }
 });
 const aiModeNote = document.querySelector('#ai-mode-note');
-const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Astro Chat' };
+const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Arjun' };
+const astrologerPortraits = { 'rishi-dev':'/site-rishi.webp', meera:'/site-meera.webp', 'astro-chat':'/site-arjun.webp' };
 let aiHistoryRevision = 0;
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
@@ -392,10 +393,45 @@ birthForm.addEventListener('submit', async event => {
   }
 });
 
-document.querySelectorAll('.service-tab').forEach(tab => tab.addEventListener('click', () => {
-  document.querySelectorAll('.service-tab').forEach(item => item.classList.toggle('active',item===tab));
-  document.querySelectorAll('.service-panel').forEach(panel => { panel.hidden = panel.id !== tab.dataset.panel; });
-}));
+const serviceTabs = [...document.querySelectorAll('.service-tab')];
+const servicePanels = document.querySelectorAll('.service-panel');
+
+function chooseService(panelId) {
+  for (const tab of serviceTabs) {
+    const selected = tab.dataset.panel === panelId;
+    tab.classList.toggle('active', selected);
+    tab.setAttribute('aria-pressed', String(selected));
+  }
+  for (const panel of servicePanels) panel.hidden = panel.id !== panelId;
+}
+
+for (const tab of serviceTabs) tab.addEventListener('click', () => chooseService(tab.dataset.panel));
+
+for (const link of document.querySelectorAll('[data-open-service]')) {
+  link.addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    chooseService(link.dataset.openService);
+    const specialist = link.dataset.specialist;
+    if (specialist && specialist !== aiSpecialist.value && !aiSpecialist.disabled) {
+      aiSpecialist.value = specialist;
+      aiSpecialist.dispatchEvent(new Event('change'));
+    }
+    welcomeName.focus({ preventScroll:true });
+    document.querySelector('#app-workspace').scrollIntoView({ block:'start' });
+  });
+}
+
+if (typeof IntersectionObserver === 'function' && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add('site-revealed');
+      observer.unobserve(entry.target);
+    }
+  }, { threshold:0.12 });
+  document.querySelectorAll('.site-feature-grid, .site-astrologer-grid').forEach(grid => observer.observe(grid));
+}
 
 function aiBubble(role, content, specialist = aiSpecialist.value) {
   const bubble = document.createElement('div');
@@ -404,6 +440,15 @@ function aiBubble(role, content, specialist = aiSpecialist.value) {
   label.textContent = role === 'assistant' ? (astrologerNames[specialist] || 'Astrovaish') : 'You';
   const text = document.createElement('p');
   text.textContent = content;
+  if (role === 'assistant' && astrologerPortraits[specialist]) {
+    const avatar = document.createElement('img');
+    avatar.className = 'site-chat-avatar';
+    avatar.src = astrologerPortraits[specialist];
+    avatar.alt = '';
+    avatar.width = 25;
+    avatar.height = 25;
+    bubble.append(avatar);
+  }
   bubble.append(label, text);
   return bubble;
 }

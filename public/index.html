@@ -7,23 +7,102 @@
   <meta name="description" content="Personal Kundli reports, Rahu–Ketu guidance and daily Vedic forecasts.">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
-  <script src="/app-otp.js?v=8" defer></script>
+  <link rel="stylesheet" href="/site.css">
+  <script src="/app-otp.js?v=9" defer></script>
 </head>
-<body>
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand"><span class="mark">✦</span> ASTROVAISH</div>
+<body class="product-site">
+  <header class="site-header">
+    <div class="site-nav">
+      <a href="/" class="site-brand"><span class="site-logo" aria-hidden="true">✦</span> Astrovaish</a>
+      <nav aria-label="Main navigation" class="site-links">
+        <a href="#app-workspace" data-open-service="kundli-panel">Kundli</a>
+        <a href="#app-workspace" data-open-service="rahu-panel">Rahu–Ketu</a>
+        <a href="#app-workspace" data-open-service="forecast-panel">Forecasts</a>
+        <a href="#astrologers">Astrologers</a>
+        <a href="/tarot">Tarot</a>
+      </nav>
       <button id="account-button" class="account-button" type="button" aria-haspopup="dialog">Sign in</button>
-    </header>
-    <main>
-      <section class="hero">
-        <div class="eyebrow">PERSONAL VEDIC ASTROLOGY</div>
-        <h1>Your chart,<br><em>made meaningful.</em></h1>
-        <p>Create a detailed Kundli, understand your Rahu–Ketu transit, and return for clear daily, weekly and monthly guidance.</p>
-        <div class="feature-row"><span>150+ page Kundli</span><span>Rahu–Ketu report</span><span>Personal forecasts</span><span>AI astrologer</span></div>
+    </div>
+  </header>
+  <div class="shell">
+    <main id="main-content">
+      <section class="site-hero" aria-labelledby="home-title">
+        <div class="site-hero-copy">
+          <h1 id="home-title">Vedic astrology,<br><span>made personal.</span></h1>
+          <p>Explore your birth chart, see what’s changing, and ask an AI astrologer what it means for you.</p>
+          <div class="site-actions">
+            <a class="site-action" href="#app-workspace" data-open-service="kundli-panel">Create my Kundli</a>
+            <a class="site-text-link" href="#astrologers">Meet the astrologers <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <figure class="site-hero-art">
+          <img src="/site-rishi-hero.webp" fetchpriority="high" width="1440" height="960" alt="Portrait of Rishi Dev at a desk with a Vedic chart">
+          <figcaption><strong>Rishi Dev</strong><span>AI Vedic astrologer</span></figcaption>
+        </figure>
       </section>
-      <section id="app-workspace">
-        <div class="welcome-row"><div><span class="eyebrow">START HERE</span><h2 id="welcome-name">Enter your birth details</h2><p id="account-note">No account is needed until you generate a report.</p></div><button id="logout-button" class="text-button compact" type="button" hidden>Sign out</button></div>
+
+      <section class="site-section" aria-labelledby="explore-title">
+        <h2 id="explore-title">Explore your chart and beyond.</h2>
+        <div class="site-feature-grid">
+          <article class="site-feature">
+            <img src="/site-ganesha.webp" width="1536" height="1024" loading="lazy" alt="Lord Ganesha carved in pale sandstone">
+            <div class="site-tile-body">
+              <h3>Personal Kundli</h3>
+              <p>Get your complete birth chart and a downloadable Vedic astrology report.</p>
+              <a class="site-text-link" href="#app-workspace" data-open-service="kundli-panel">Create my report <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="site-feature">
+            <img src="/site-shiva.webp" width="960" height="640" loading="lazy" alt="Lord Shiva meditating in the mountains">
+            <div class="site-tile-body">
+              <h3>Rahu–Ketu</h3>
+              <p>See what this transit brings into focus for work, money, and family.</p>
+              <a class="site-text-link" href="#app-workspace" data-open-service="rahu-panel">Explore the transit <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="site-feature">
+            <img src="/site-forecasts.webp" width="960" height="640" loading="lazy" alt="A brass model of celestial orbits">
+            <div class="site-tile-body">
+              <h3>Personal forecasts</h3>
+              <p>Get a daily, weekly, monthly, or yearly outlook based on your birth chart.</p>
+              <a class="site-text-link" href="#app-workspace" data-open-service="forecast-panel">View forecasts <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="site-feature">
+            <img src="/site-tarot.webp" width="960" height="640" loading="lazy" alt="Three illustrated tarot cards with gold details">
+            <div class="site-tile-body">
+              <h3>Tarot</h3>
+              <p>Draw cards for reflection, then ask the AI guide how they fit together.</p>
+              <a class="site-text-link" href="/tarot">Draw your cards <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="site-section site-astrologers" id="astrologers" aria-labelledby="astrologers-title">
+        <h2 id="astrologers-title">Meet your AI astrologers.</h2>
+        <p class="site-section-intro">Choose one, or ask the same question and compare all three interpretations.</p>
+        <div class="site-astrologer-grid">
+          <article class="site-astrologer">
+            <img src="/site-rishi.webp" width="640" height="640" loading="lazy" alt="Portrait representing Rishi Dev">
+            <div class="site-tile-body"><h3>Rishi Dev</h3><p>Vedic chart readings with practical takeaways.</p>
+              <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="rishi-dev">Ask Rishi Dev <span aria-hidden="true">→</span></a></div>
+          </article>
+          <article class="site-astrologer">
+            <img src="/site-meera.webp" width="640" height="640" loading="lazy" alt="Portrait representing Meera">
+            <div class="site-tile-body"><h3>Meera</h3><p>A conversational take on relationships, work, and timing.</p>
+              <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="meera">Ask Meera <span aria-hidden="true">→</span></a></div>
+          </article>
+          <article class="site-astrologer">
+            <img src="/site-arjun.webp" width="640" height="640" loading="lazy" alt="Portrait representing Arjun">
+            <div class="site-tile-body"><h3>Arjun</h3><p>Chart interpretations from AstrologyAPI’s own chat service.</p>
+              <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="astro-chat">Ask Arjun <span aria-hidden="true">→</span></a></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="app-workspace" aria-labelledby="welcome-name">
+        <div class="welcome-row"><div><h2 id="welcome-name" tabindex="-1">Enter your birth details</h2><p id="account-note">No account is needed until you generate a report.</p></div><button id="logout-button" class="text-button compact" type="button" hidden>Sign out</button></div>
         <div class="workspace-grid">
           <section class="panel details-panel" aria-labelledby="details-title">
             <div class="panel-heading"><div><span class="section-number">BIRTH PROFILE</span><h2 id="details-title">Your birth details</h2></div><span class="pill">VEDIC</span></div>
@@ -42,13 +121,13 @@
             </form>
           </section>
           <section class="services">
-            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" data-panel="forecast-panel" type="button">Forecasts</button><button class="service-tab" data-panel="ai-panel" type="button">AI astrologer</button><a class="service-link" href="/tarot">Tarot</a></nav>
+            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" aria-pressed="true" aria-controls="kundli-panel" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" aria-pressed="false" aria-controls="rahu-panel" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" aria-pressed="false" aria-controls="forecast-panel" data-panel="forecast-panel" type="button">Forecasts</button><button class="service-tab" aria-pressed="false" aria-controls="ai-panel" data-panel="ai-panel" type="button">AI astrologer</button></nav>
             <div id="kundli-panel" class="service-panel panel">
-              <span class="section-number">PREMIUM KUNDLI</span><h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
+              <h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
               <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
             </div>
             <div id="rahu-panel" class="service-panel panel" hidden>
-              <span class="section-number">CURRENT TRANSIT</span><h2>Rahu–Ketu report</h2><p>See where Rahu and Ketu are moving through your chart, with original guidance for career, money, relationships, family and wellbeing.</p><div class="service-highlight">Natal chart + current sidereal transit</div>
+              <h2>Rahu–Ketu report</h2><p>See where Rahu and Ketu are moving through your chart, with original guidance for career, money, relationships, family and wellbeing.</p>
               <label class="report-language">Report language <select id="rahu-language"><option value="en">English</option><option value="ta">தமிழ்</option></select></label>
               <label class="report-language">Interpretation <select id="rahu-interpretation"><option value="astrovaish">Astrovaish</option><option value="claude">Claude · chart first</option></select></label>
               <p id="rahu-claude-note" hidden>Claude receives the calculated chart placements to write the interpretation.</p>
@@ -82,7 +161,7 @@
                   <select id="ai-specialist">
                     <option value="rishi-dev">Rishi Dev</option>
                     <option value="meera">Meera · Claude</option>
-                    <option value="astro-chat">Astro Chat · AstrologyAPI</option>
+                    <option value="astro-chat">Arjun · AstrologyAPI</option>
                     <option value="compare">Compare all three</option>
                   </select>
                 </label>
@@ -112,7 +191,7 @@
                     <label>Child’s birth date <input name="child-date" type="date" required></label>
                     <label>Child’s birth time <input name="child-time" type="time" required></label>
                     <label class="wide">Child’s birthplace <input name="child-place" type="text" placeholder="Type a town or city and choose a match" maxlength="160" autocomplete="off" list="ai-child-places" required><datalist id="ai-child-places"></datalist></label>
-                    <label id="ai-child-gender-label" hidden>Gender for Astro Chat
+                    <label id="ai-child-gender-label" hidden>Gender for Arjun
                       <select name="child-gender" disabled><option value="">Select</option><option value="male">Male</option><option value="female">Female</option></select>
                     </label>
                   </div>
@@ -197,7 +276,10 @@
         </form>
         <p id="otp-message" class="form-message" role="status"></p>
       </dialog>
-      <footer>ASTROVAISH <span>Calculations by AstrologyAPI · Interpretations for personal reflection</span></footer>
+      <footer class="site-footer">
+        <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">✦</span> Astrovaish</a>
+        <p>Astrology and Tarot for personal reflection.</p>
+      </footer>
     </main>
   </div>
 </body>
