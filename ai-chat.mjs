@@ -481,14 +481,14 @@ async function saveAstroChatSession(userId, profileHash, id) {
 
 export async function createAstroChatReply({ question, birth, gender, userId, meanNodeCycle, templeChart, gemstoneOptions, readingPrompt, readingChart, language = chatLanguage(null, question) }, env = process.env, fetchImpl = fetch) {
   const token = env.ASTROLOGY_ACCESS_TOKEN?.trim();
-  if (!token) throw new Error('Astro Chat is not configured yet.');
+  if (!token) throw new Error('Arjun is not configured yet.');
   const places = birth.place?.split(',').map(part => part.trim()).filter(Boolean) ?? [];
-  if (places.length < 2) throw new Error('Choose a place of birth that includes the country to use Astro Chat.');
-  if (!['female', 'male'].includes(gender)) throw new Error('Select a gender in the birth details to use Astro Chat.');
+  if (places.length < 2) throw new Error('Choose a place of birth that includes the country to use Arjun.');
+  if (!['female', 'male'].includes(gender)) throw new Error('Select a gender in the birth details to use Arjun.');
 
   const templeQuestion = !readingPrompt && isTempleVisitQuestion(question);
   const templeFacts = templeQuestion ? astroTempleEvidence(templeChart) : null;
-  if (templeFacts && !templeFacts.size) throw new Error('Astro Chat could not check the birth chart for this temple reading.');
+  if (templeFacts && !templeFacts.size) throw new Error('Arjun could not check the birth chart for this temple reading.');
   const useSession = userId && !templeQuestion && !gemstoneOptions;
   const profileHash = createHash('sha256').update(JSON.stringify([profileKey(userId, birth).birthHash, birth.place, gender])).digest('hex');
   const sessionId = useSession ? await astroChatSession(userId, profileHash) : '';
@@ -510,28 +510,28 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
       body:JSON.stringify(input), signal:AbortSignal.timeout(55_000)
     });
   } catch {
-    throw new Error('Astro Chat is temporarily unavailable. Please try again.');
+    throw new Error('Arjun is temporarily unavailable. Please try again.');
   }
-  if (response.status === 401 || response.status === 403) throw new Error('Astro Chat credentials need checking.');
-  if (response.status === 429) throw new Error('Astro Chat is busy. Please try again shortly.');
+  if (response.status === 401 || response.status === 403) throw new Error('Arjun credentials need checking.');
+  if (response.status === 429) throw new Error('Arjun is busy. Please try again shortly.');
   const data = await response.json().catch(() => ({}));
   const rawReply = typeof data.response === 'string' ? data.response.replaceAll(token, '[redacted]').slice(0, 5000) : '';
-  if (!response.ok || data.success !== true || !rawReply.trim()) throw new Error('Astro Chat could not prepare an answer. Please try again.');
+  if (!response.ok || data.success !== true || !rawReply.trim()) throw new Error('Arjun could not prepare an answer. Please try again.');
   if (gemstoneOptions) return checkedGemstoneReply(rawReply,gemstoneOptions,language);
   if (templeFacts) {
     const checked = renderAstroTempleReply(rawReply,templeFacts,language);
     if (!checked) {
       const errors = {
-        en:'Astro Chat returned a temple recommendation that Astrovaish could not verify against your chart. Please try again.',
-        ta:'ஆஸ்ட்ரோ சாட்டின் பரிந்துரையை உங்கள் ஜாதகத்துடன் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
-        hi:'एस्ट्रो चैट के सुझाव को आपकी कुंडली से सत्यापित नहीं किया जा सका। कृपया फिर से कोशिश करें।'
+        en:'Arjun returned a temple recommendation that Astrovaish could not verify against your chart. Please try again.',
+        ta:'அர்ஜுனின் பரிந்துரையை உங்கள் ஜாதகத்துடன் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+        hi:'अर्जुन के सुझाव को आपकी कुंडली से सत्यापित नहीं किया जा सका। कृपया फिर से कोशिश करें।'
       };
       throw new Error(errors[language]);
     }
     return checked;
   }
   const reply = cleanReply(rawReply);
-  if (!reply) throw new Error('Astro Chat could not prepare an answer. Please try again.');
+  if (!reply) throw new Error('Arjun could not prepare an answer. Please try again.');
   const nextSession = typeof data.session_id === 'string' ? data.session_id.trim() : '';
   if (useSession && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
     await saveAstroChatSession(userId, profileHash, nextSession);

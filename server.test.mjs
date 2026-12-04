@@ -70,7 +70,8 @@ test('server serves the page and requests credentials before an upstream call', 
   try {
     const page = await request('GET', '/');
     assert.equal(page.status, 200);
-    assert.match(page.body, /ASTROVAISH/);
+    assert.match(page.body, /<title>Astrovaish/);
+    assert.match(page.body, /site-rishi-hero\.webp/);
     const status = JSON.parse((await request('GET', '/api/status')).body);
     assert.equal(status.configured, false);
     const response = await request('POST', '/api/chart');
@@ -333,7 +334,7 @@ test('comparison returns all three answers without mixing chats or provider sess
     const partial = await request('POST', '/api/ai-chat', { ...inputs, specialist:'compare' });
     assert.equal(astroRequests[5].sid, '');
     assert.ok(partial.data.answers[0].reply && partial.data.answers[1].reply);
-    assert.match(partial.data.answers[2].error, /Astro Chat is busy/);
+    assert.match(partial.data.answers[2].error, /Arjun is busy/);
     astroBusy = false;
     for (const [language, script] of [['hi', /\p{Script=Devanagari}/u], ['ta', /\p{Script=Tamil}/u]]) {
       responseLanguage = language;

@@ -24,7 +24,8 @@ const endpointNames = [
   'current_vdasha', 'major_vdasha', 'shadbala', 'bhavabala', 'sarvashtak',
   'kp_planets', 'kp_house_cusps', 'major_yogini_dasha', 'simple_manglik', 'kalsarpa_details'
 ];
-const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp' };
+const siteArtwork = new Set(['/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp']);
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const forecastCache = new Map();
@@ -903,11 +904,12 @@ export function createServer() {
       } catch { send(res, 404, { error: 'Not found.' }); }
       return;
     }
-    if (req.method !== 'GET' || !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/tarot', '/tarot.js', '/tarot.css', '/tarot-deck.js'].includes(pathname)) return send(res, 404, { error: 'Not found.' });
+    const isArtwork = siteArtwork.has(pathname);
+    if (req.method !== 'GET' || (!isArtwork && !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/site.css', '/tarot', '/tarot.js', '/tarot.css', '/tarot-deck.js'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
     const filename = pathname === '/' ? 'index.html' : pathname === '/tarot' ? 'tarot.html' : pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
-      res.writeHead(200, { 'Content-Type': assetTypes[path.extname(filename)], 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': assetTypes[path.extname(filename)], 'Cache-Control': isArtwork ? 'public, max-age=86400' : 'no-store' });
       res.end(data);
     } catch { send(res, 404, { error: 'Not found.' }); }
   });
