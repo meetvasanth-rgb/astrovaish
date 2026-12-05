@@ -727,9 +727,9 @@ export function createServer() {
         }
         const chart = await buildChart();
         const freshReading = businessTimeline || chart?.rahu_ketu_cycle || chart?.transit_snapshots?.length > 1;
-        const replyHistory = freshReading ? [] : history;
-        const replyInput = { question, chart, history:replyHistory, language, asOf:now };
-        const reply = specialist === 'rishi-dev' ? await createRishiReply(replyInput)
+        const replyInput = { question, chart, history, language, asOf:now };
+        const reply = specialist === 'rishi-dev'
+          ? await createRishiReply({ ...replyInput, history:freshReading ? [] : history })
           : await createMeeraReply({ ...replyInput, readingPrompt:interpretationPrompt(chart) });
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);

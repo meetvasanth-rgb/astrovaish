@@ -237,6 +237,9 @@ test('comparison returns all three answers without mixing chats or provider sess
   const endpoints = [];
   const astroRequests = [];
   const translatedLanguages = [];
+  const propertyQuestion = 'I’m planning to get a loan to buy an industrial shed for rental income. Does my present Dasha support it?';
+  const timingFollowUp = 'When is the right time to execute in the next 3 months?';
+  const propertyReply = 'For the industrial shed purchase, start by reviewing the loan and lease assumptions.';
   let astroBusy = false;
   let responseLanguage = 'en';
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -267,6 +270,20 @@ test('comparison returns all three answers without mixing chats or provider sess
     const payload = JSON.parse(options.body);
     assert.match(payload.system, /Venus: Gemini; House 3/);
     const comparedQuestion = payload.messages.at(-1).content;
+    if (comparedQuestion === propertyQuestion || comparedQuestion === timingFollowUp) {
+      if (comparedQuestion === propertyQuestion) {
+        assert.deepEqual(payload.messages, [{ role:'user', content:propertyQuestion }]);
+      } else {
+        assert.deepEqual(payload.messages, [
+          { role:'user', content:propertyQuestion },
+          { role:'assistant', content:propertyReply },
+          { role:'user', content:timingFollowUp }
+        ]);
+        assert.match(payload.system, /resolve the implied action from the latest relevant user message/);
+        assert.match(payload.system, /Mars Antardasha: 30-1-2027/);
+      }
+      return Response.json({ content:[{ type:'text', text:propertyReply }] });
+    }
     if (comparedQuestion.includes('peyarchi')) {
       assert.match(payload.system, /5 December 2026.*23 June 2028.*IST/);
       assert.match(payload.system, /Capricorn, House 5 from birth Moon and House 10 from Ascendant/);
@@ -357,6 +374,11 @@ test('comparison returns all three answers without mixing chats or provider sess
     assert.match(business.data.answers[0].reply, /From 30 January 2027, Mars Antardasha/);
     assert.match(astroRequests.at(-1).q, /Next Antardasha: Mars, 30 January 2027 to 2 January 2028/);
     assert.equal(endpoints.slice(beforeBus).filter(url => url.endsWith('/planets')).length, 0);
+    const property = await request('POST', '/api/ai-chat', { ...inputs, specialist:'meera', question:propertyQuestion });
+    assert.equal(property.data.reply, propertyReply);
+    const timing = await request('POST', '/api/ai-chat', { ...inputs, specialist:'meera', question:timingFollowUp });
+    assert.equal(timing.status, 200);
+    assert.equal(timing.data.reply, propertyReply);
   } finally {
     if (previousKey === undefined) delete process.env.CLAUDE_API_KEY;
     else process.env.CLAUDE_API_KEY = previousKey;
