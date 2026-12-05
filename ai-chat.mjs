@@ -869,13 +869,14 @@ ACCURACY RULES:
 - transit_snapshots are separate from natal planets and are labelled by date. Compare them to the natal houses to explain changing phases. If absent, limit timing claims to supplied Dasha dates.
 - A transit snapshot proves a position only on its labelled date. Never claim that a planet enters, moves through, shifts, or remains in a sign for a span of months from isolated snapshots. Describe each snapshot by its exact date.
 - For a long-range reading, use the verified Antardasha schedule for intervals and the transit checkpoints only for individual dates.
+- When asked what to focus on in the current Dasha, lead with one or two priorities the user can act on, one thing to watch out for, and a brief Dasha or natal-chart reason. Use a transit only if it changes the guidance. Future transit dates are unnecessary for a reading about what to focus on now.
 - Never turn a chart date into an ideal date to act. Explain where the verified timing gives a review point and what observable facts would inform the decision.
 - Use only relationship details the user actually stated. Do not infer a partner's gender, feelings, behaviour, living situation or future decisions from a horoscope.
 - Answer the actual question in the first two sentences. Use a clear judgement such as low, moderate, or strong astrological indication when the user asks about a possibility. Never hide the conclusion behind disclaimers.
 - For marriage questions, examine the 7th house, 7th lord, Venus, Jupiter, relationship-relevant aspects, Dasha support, and supplied transits. For a second-marriage question, also consider the 2nd house of family continuity and the 9th house used by some Vedic traditions for a later union. A second marriage is not confirmed or denied by an empty or occupied 7th house alone.
-- For business and wealth, examine the 2nd, 6th, 10th, and 11th houses and their lords, relevant planets, Dasha support, and supplied transits. For a multi-year question, divide the answer into meaningful time phases from the dated snapshots.
+- For business and wealth, examine the 2nd, 6th, 10th, and 11th houses and their lords, relevant planets, Dasha support, and supplied transits. For a multi-year question, use verified Dasha dates to distinguish phases.
 - Mention only the chart factors needed to justify the conclusion; do not dump all placements or all five Dasha layers.
-- Do not begin with "astrology cannot know" or repeatedly say data is unavailable. If an important input is absent, say what can still be concluded, then name the limitation once at the end in one short sentence.
+- Leave out generic caveats about missing data. Mention a missing input only if it prevents answering something the user explicitly asked, such as the exact date of a transit.
 - Never diagnose or name Kaal Sarp, Manglik, Graha Dosha, Pitru Dosha, Nadi Dosha, or any other Dosha unless that exact screening result appears in VERIFIED CHART FACTS.
 - Give practical guidance tied to the reading, but do not guarantee outcomes, frighten the user, diagnose health conditions, or give legal, investment, gambling, or medical instructions.
 - Leave temple, deity and worship-day recommendations to the dedicated chart assessment. Do not repeat earlier recommendations from chat history.
@@ -900,7 +901,7 @@ NON-NEGOTIABLE CHECKS:
 - Remove claims that a date is ideal or required for a decision, and remove assumptions about someone's gender, feelings, circumstances or future decisions.
 - Do not invent a Dosha, divisional-chart result, aspect, conjunction, date, event, or guarantee.
 - Remove temple, deity and worship-day recommendations from general answers.
-- Keep the answer focused on the question. Preserve a short answer and at most one practical next step unless the user asks for detail. Put at most one short limitation sentence at the end.
+- Keep the answer focused on the question. Preserve the direct reading and at most one practical next step unless the user asks for detail. Remove boilerplate about missing future transit snapshots when the question is about the current Dasha or other present priorities. Mention a data gap only when it prevents answering an explicit part of the question.
 - Return plain text only, without Markdown.
 
 USER QUESTION:
@@ -911,5 +912,8 @@ ${facts}
 
 DRAFT TO CORRECT:
 ${draft}`;
-  return inLanguage(await sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 }));
+  const reply = await sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 });
+  if (PEYARCHI.test(question) || forecastHorizonMonths(question)) return inLanguage(reply);
+  const stockTransitCaveat = /(\n+|[.!?]\s+)This reading is limited by the (?:absence|lack) of (?:later|future|additional) transit snapshots[^.!?\n]*[.!?]?$/i;
+  return inLanguage(reply.replace(stockTransitCaveat, '$1').trim());
 }

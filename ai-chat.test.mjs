@@ -76,12 +76,15 @@ test('both astrologers use the dedicated December Rahu–Ketu calculation', asyn
 test('Rishi Dev uses the Sarvam conversational model and verified facts', async () => {
   const requests=[];
   const reply = await createRishiReply({
-    question:'What should I focus on?',
-    chart:{ natal_planets:[{ name:'Moon', sign:'Virgo' }], current_vimshottari_dasha:{ major:'Saturn' } },
+    question:'What does my current Dasha suggest I should focus on?',
+    chart:chartContext([{ name:'Ascendant', sign:'Aries' }, { name:'Moon', sign:'Virgo' }], {
+      major:{ planet:'Jupiter', start:'31-5-2014', end:'31-5-2030' },
+      minor:{ planet:'Moon', start:'30-9-2025', end:'30-1-2027' }
+    }),
     history:[]
   }, { SARVAM_API_KEY:'test-key' }, async (url, options) => {
     requests.push({ url, options, body:JSON.parse(options.body) });
-    return { ok:true, async json() { return { choices:[{ message:{ content:'**Focus** on steady routines.' } }] }; } };
+    return { ok:true, async json() { return { choices:[{ message:{ content:'**Focus** on steady routines. This reading is limited by the absence of later transit snapshots beyond December 2026.' } }] }; } };
   });
   const request=requests[0];
   assert.equal(reply, 'Focus on steady routines.');
@@ -95,8 +98,10 @@ test('Rishi Dev uses the Sarvam conversational model and verified facts', async 
   assert.match(request.body.messages[0].content, /"none" is neutral/i);
   assert.match(request.body.messages[0].content, /plain text only/i);
   assert.match(request.body.messages[0].content, /An empty house is not a reason to refuse a reading/i);
+  assert.match(request.body.messages[0].content, /Future transit dates are unnecessary for a reading about what to focus on now/);
   assert.match(requests[1].body.messages[0].content, /final factual editor/i);
   assert.match(requests[1].body.messages[0].content, /A dated transit snapshot proves only that date/i);
+  assert.match(requests[1].body.messages[0].content, /Remove boilerplate about missing future transit snapshots/);
 });
 
 test('a current Dosha question is distinguished from Dasha without inventing an affliction', async () => {
