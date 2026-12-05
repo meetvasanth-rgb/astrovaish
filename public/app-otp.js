@@ -59,7 +59,7 @@ aiLanguage.addEventListener('change', () => {
 const aiModeNote = document.querySelector('#ai-mode-note');
 const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Arjun' };
 const astrologerPortraits = { 'rishi-dev':'/site-rishi.webp?v=2', meera:'/site-meera.webp', 'astro-chat':'/site-arjun.webp' };
-let aiHistoryRevision = 0;
+const aiThreads = new Map();
 let aiLastAnsweredQuestion = '';
 let aiLastSuggestionTopic = 'starter';
 const otpDialog = document.querySelector('#otp-dialog');
@@ -102,6 +102,7 @@ async function requestJson(url, options = {}) {
 }
 
 function showUser(user) {
+  if (currentUser?.id !== user.id) aiThreads.clear();
   currentUser = user;
   accountButton.textContent = 'My profile';
   welcomeName.textContent = `Welcome, ${user.name}`;
@@ -210,6 +211,7 @@ async function openProfile() {
 function showSignedOut() {
   const hadAccount = Boolean(currentUser);
   currentUser = null;
+  aiThreads.clear();
   accountButton.textContent = 'Sign in';
   welcomeName.textContent = 'Enter your birth details';
   accountNote.textContent = 'No account is needed until you generate a report.';
@@ -524,9 +526,22 @@ aiQuestion.addEventListener('keydown', event => {
 aiLanguage.addEventListener('change', updateAiSuggestion);
 updateAiSuggestion();
 
+function appendAiMessage(item, specialist) {
+  if (!item.answers) {
+    const bubble = aiBubble(item.role, item.content, specialist);
+    aiChatLog.append(bubble);
+    return bubble;
+  }
+  const group = document.createElement('div');
+  group.className = 'ai-comparison-answers';
+  for (const answer of item.answers) group.append(aiBubble('assistant', answer.reply || answer.error, answer.specialist));
+  aiChatLog.append(group);
+  return group;
+}
+
 function renderAiHistory(messages) {
   aiChatLog.replaceChildren();
-  const lastReplyIndex = messages.findLastIndex(item => item.role === 'assistant');
+  const lastReplyIndex = messages.findLastIndex(item => item.role === 'assistant' && (!item.answers || item.answers.some(answer => answer.reply)));
   const answered = messages.slice(0, Math.max(0, lastReplyIndex)).filter(item => item.role === 'user');
   aiLastAnsweredQuestion = answered.at(-1)?.content || '';
   aiLastSuggestionTopic = answered.reduce((topic, item) => suggestionTopic(item.content, topic), 'starter');
@@ -535,27 +550,38 @@ function renderAiHistory(messages) {
     const prompt = aiSpecialist.value === 'compare'
       ? 'Ask one question to see all three answers together.'
       : 'Complete your birth details, then ask what you would like to understand.';
-    aiChatLog.append(aiBubble('assistant', prompt));
+    const welcome = aiBubble('assistant', prompt);
+    welcome.dataset.chatWelcome = '';
+    aiChatLog.append(welcome);
     return;
   }
-  messages.forEach(item => aiChatLog.append(aiBubble(item.role, item.content)));
+  messages.forEach(item => appendAiMessage(item, aiSpecialist.value));
   aiChatLog.scrollTop = aiChatLog.scrollHeight;
 }
 
-async function loadAiHistory() {
-  const revision = ++aiHistoryRevision;
+function aiThread(specialist) {
+  if (!aiThreads.has(specialist)) aiThreads.set(specialist, { messages:[], loaded:false, request:null });
+  return aiThreads.get(specialist);
+}
+
+async function loadAiHistory(specialist = aiSpecialist.value, render = true) {
   const user = currentUser;
-  const specialist = aiSpecialist.value;
-  if (!user || specialist === 'compare') {
-    renderAiHistory([]);
-    return;
+  const thread = aiThread(specialist);
+  if (render && aiSpecialist.value === specialist) renderAiHistory(thread.messages);
+  if (!user || specialist === 'compare' || thread.loaded || thread.messages.length) return thread;
+  if (!thread.request) {
+    thread.request = requestJson(`/api/ai-chat/history?specialist=${encodeURIComponent(specialist)}`)
+      .then(result => {
+        if (currentUser !== user) return;
+        thread.messages = result.messages || [];
+        thread.loaded = true;
+        if (aiSpecialist.value === specialist) renderAiHistory(thread.messages);
+      })
+      .catch(() => {})
+      .finally(() => { thread.request = null; });
   }
-  try {
-    const result = await requestJson(`/api/ai-chat/history?specialist=${encodeURIComponent(specialist)}`);
-    if (currentUser === user && aiHistoryRevision === revision) renderAiHistory(result.messages || []);
-  } catch {
-    if (currentUser === user && aiHistoryRevision === revision) renderAiHistory([]);
-  }
+  await thread.request;
+  return thread;
 }
 
 function updateAiChartSource() {
@@ -612,9 +638,8 @@ aiSpecialist.addEventListener('change', () => {
     'rishi-dev':'Ask one focused question about your birth chart or current Dasha.',
     meera:'Your question, Meera chat history, and relevant chart details are shared with the AI service that writes her replies.',
     'astro-chat':'Your birth details and question are shared with the astrology service that calculates your chart and writes Arjun’s replies.',
-    compare:'Each astrologer reads the same chart independently. Astrovaish’s AI and astrology services process your question. Comparisons are left out of your chat history.'
+    compare:'Each astrologer reads the same chart independently. Astrovaish’s AI and astrology services process your question. Comparisons stay in this tab until you refresh or sign out.'
   }[specialist];
-  renderAiHistory([]);
   message(aiMessage);
   loadAiHistory();
 });
@@ -622,16 +647,20 @@ aiSpecialist.addEventListener('change', () => {
 async function askAstrologer(details, question, specialist, language) {
   const user = currentUser;
   const comparing = specialist === 'compare';
-  ++aiHistoryRevision;
   aiSend.disabled = true;
   aiSpecialist.disabled = true;
   aiLanguage.disabled = true;
   aiChartSource.disabled = true;
-  if (comparing) aiChatLog.replaceChildren();
-  aiChatLog.append(aiBubble('user', question));
-  aiChatLog.scrollTop = aiChatLog.scrollHeight;
-  message(aiMessage, comparing ? 'Preparing three answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
+  let questionBubble;
   try {
+    const thread = await loadAiHistory(specialist, false);
+    if (currentUser !== user || aiSpecialist.value !== specialist) return;
+    aiChatLog.querySelector('[data-chat-welcome]')?.remove();
+    const entry = { role:'user', content:question };
+    thread.messages.push(entry);
+    questionBubble = appendAiMessage(entry, specialist);
+    aiChatLog.scrollTop = aiChatLog.scrollHeight;
+    message(aiMessage, comparing ? 'Preparing three answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
     if (!comparing && !details.childBirth) await saveActiveProfile(details);
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -649,15 +678,14 @@ async function askAstrologer(details, question, specialist, language) {
       return;
     }
     if (comparing) {
-      const answers = document.createElement('div');
-      answers.className = 'ai-comparison-answers';
-      for (const answer of result.answers) {
-        answers.append(aiBubble('assistant', answer.reply || answer.error, answer.specialist));
-      }
-      aiChatLog.append(answers);
+      const entry = { role:'assistant', answers:result.answers };
+      thread.messages.push(entry);
+      appendAiMessage(entry, specialist);
       message(aiMessage,result.answers.every(answer => answer.reply) ? 'All answers ready.' : 'One or more answers are unavailable.');
     } else {
-      aiChatLog.append(aiBubble('assistant', result.reply, specialist));
+      const entry = { role:'assistant', content:result.reply };
+      thread.messages.push(entry);
+      appendAiMessage(entry, specialist);
       message(aiMessage, 'Answer ready.', 'success');
     }
     if (aiQuestion.value.trim() === question) aiQuestion.value = '';
@@ -673,7 +701,11 @@ async function askAstrologer(details, question, specialist, language) {
     aiSpecialist.disabled = false;
     aiLanguage.disabled = false;
     aiChartSource.disabled = false;
-    aiChatLog.scrollTop = comparing ? 0 : aiChatLog.scrollHeight;
+    if (currentUser === user && questionBubble) {
+      aiChatLog.scrollTop = comparing
+        ? aiChatLog.scrollTop + questionBubble.getBoundingClientRect().top - aiChatLog.getBoundingClientRect().top - aiChatLog.clientTop
+        : aiChatLog.scrollHeight;
+    }
   }
 }
 
