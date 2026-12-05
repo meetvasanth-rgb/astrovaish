@@ -187,6 +187,8 @@ export function needsCurrentTransits(question) {
 const NUMBER_WORDS = ['a','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
 const FORECAST_WINDOW = new RegExp(`\\b(?:next|coming|for|over)\\s+(?:the\\s+)?(?:(\\d{1,2}|${NUMBER_WORDS.join('|')})[\\s-]+)?(months?|years?)\\b`, 'i');
 const MONTH_WORDS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+const MONTH_NAMES_OR_ABBREVIATIONS = MONTH_WORDS.map(name => name.length > 3 ? `${name}|${name.slice(0,3)}` : name).join('|');
+const AFTER_OR_BEFORE_DATE = new RegExp(`\\b(?:after|before|until|from|by)\\s+(?:(?:early|mid|late)[ -])?(?:\\d{1,2}\\s+)?(?:${MONTH_NAMES_OR_ABBREVIATIONS}|20\\d{2})\\b`, 'i');
 const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி|गोचर|राशि\s*परिवर्तन/i;
 const SECOND_MARRIAGE = /\b(?:(?:second|2nd)\s+marriage|re-?marri(?:age|ed)|re-?marry|(?:get|getting)\s+married\s+again)\b|மறுமணம்|இரண்டாவது\s+திருமணம்|पुनर्विवाह|दूसरी\s+शादी/i;
 
@@ -408,7 +410,7 @@ export async function saveAiMessage(userId, role, content, specialist = 'rishi-d
   memoryMessages.set(key, messages.slice(-20));
 }
 
-function verifiedFactSheet(chart) {
+function verifiedFactSheet(chart, { includeSubPeriods = true } = {}) {
   const lines = [];
   if (chart?.ascendant) lines.push(`Ascendant: ${chart.ascendant.sign}, ${chart.ascendant.degree_in_sign ?? 'degree unavailable'} degrees.`);
   lines.push('NATAL PLANETS (each body occupies only the stated house):');
@@ -424,7 +426,11 @@ function verifiedFactSheet(chart) {
   lines.push('CLASSICAL PLANETARY ASPECTS:');
   for (const aspect of chart?.derived_vedic_chart?.classical_planetary_aspects || []) lines.push(`- ${aspect.planet} from House ${aspect.from_house} aspects House ${aspect.aspect_house} by its ${aspect.aspect_type} aspect.`);
   lines.push('CURRENT VIMSHOTTARI DASHA LEVELS:');
-  for (const period of chart?.current_vimshottari_dasha_levels || []) lines.push(`- ${period.level}: ${period.planet}; ${period.start || 'start unavailable'} to ${period.end || 'end unavailable'}.`);
+  for (const period of chart?.current_vimshottari_dasha_levels || []) {
+    if (includeSubPeriods || /^(?:Mahadasha|Antardasha)\b/.test(period.level)) {
+      lines.push(`- ${period.level}: ${period.planet}; ${period.start || 'start unavailable'} to ${period.end || 'end unavailable'}.`);
+    }
+  }
   if (!chart?.current_vimshottari_dasha_levels?.length) lines.push('- No verified Dasha levels supplied.');
   if (chart?.forecast_antardashas?.length) {
     lines.push('VERIFIED ANTARDASHA SCHEDULE FOR THE REQUESTED OUTLOOK:');
@@ -561,17 +567,90 @@ function chartPlanet(chart, name) {
   return chart?.natal_planets?.find(planet => planet.planet.toLowerCase() === String(name).toLowerCase()) || null;
 }
 
-function antardashaCheckpoint(chart, asOf, purpose) {
+export function asksForDashaTiming(question) {
+  return forecastHorizonMonths(question) > 0
+    || AFTER_OR_BEFORE_DATE.test(question)
+    || /\b(?:next (?:dasha|antardasha|phase)|right time)\b|எப்போது|அடுத்த\s*(?:தசை|கட்டம்|சில மாத)|\b(?:20\d{2})\s*(?:க்குப் பிறகு|க்குப் பின்)|कब|अगली\s*(?:दशा|अंतर्दशा)|(?:के बाद|के पहले)/iu.test(question);
+}
+
+const FAMILY_QUESTION = /\b(?:family|famil\s+relationships?|household)\b|குடும்ப|परिवार|पारिवारिक/iu;
+const SHORT_DASHA = /\b(?:pratyantardasha|sookshma|sukshma|prana dasha|sub-minor)\b|பிரத்யந்தர|சூட்சும|प्रत्यंतर|सूक्ष्म/iu;
+const CONVERSATION_GUIDANCE = 'For a short follow-up, resolve the implied action or relationship from the latest relevant user message. Name it in the opening and respect any new time window. A clear new topic takes precedence. Prior assistant replies provide conversational context only. Use the current fact sheet to establish placements and timing. Give your answer first, followed by one or two relevant chart reasons and one practical next step. For family questions, address the specific family dynamic the user asked about and distinguish home or family from romance. Leave the suggested follow-up to the chat interface.';
+
+function currentAntardashaBoundary(chart, asOf) {
   const asOfDay = Date.parse(asOf.toISOString().slice(0,10));
   const antardasha = chart?.current_vimshottari_dasha_levels?.find(period => period.level.startsWith('Antardasha'));
   const schedule = chart?.forecast_antardashas ?? [];
   const active = schedule.find(period => dashaDate(period.start) <= asOfDay && asOfDay < dashaDate(period.end)) ?? antardasha;
   const end = dashaDate(active?.end);
-  if (!(dashaDate(active?.start) <= asOfDay && end > asOfDay)) return '';
-  const date = new Date(end).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
-  const next = schedule.find(period => dashaDate(period.start) === end && period.planet !== active.planet);
-  const transition = next ? ` and ${next.planet} Antardasha begins` : '';
-  return `${active.planet} Antardasha ends on ${date}${transition}. Use that as a planning checkpoint to ${purpose}.`;
+  if (!(dashaDate(active?.start) <= asOfDay && end > asOfDay)) return null;
+  const next = schedule.find(period => dashaDate(period.start) === end && dashaDate(period.end) > end && period.planet !== active.planet);
+  return { active, next };
+}
+
+const FAMILY_TIMING_COPY = {
+  en: {
+    locale:'en-IN', planets:{},
+    boundary:(date, active, next) => `${active} Antardasha ends on ${date}${next ? ` and ${next} Antardasha begins` : ''}.`,
+    fallback:'Family harmony can improve gradually. Pick one disagreement that keeps coming up and talk it through when everyone is calm.'
+  },
+  ta: {
+    locale:'ta-IN', planets:{ Sun:'சூரியன்', Moon:'சந்திரன்', Mars:'செவ்வாய்', Mercury:'புதன்', Jupiter:'குரு', Venus:'சுக்கிரன்', Saturn:'சனி', Rahu:'ராகு', Ketu:'கேது' },
+    boundary:(date, active, next) => `${date} அன்று ${active} அந்தர்தசை முடிகிறது${next ? `; ${next} அந்தர்தசை தொடங்குகிறது` : ''}.`,
+    fallback:'குடும்பத்தில் இணக்கம் படிப்படியாக மேம்படலாம். அடிக்கடி எழும் ஒரு கருத்து வேறுபாட்டைத் தேர்ந்தெடுத்து, அனைவரும் அமைதியாக இருக்கும்போது பேசுங்கள்.'
+  },
+  hi: {
+    locale:'hi-IN', planets:{ Sun:'सूर्य', Moon:'चंद्र', Mars:'मंगल', Mercury:'बुध', Jupiter:'गुरु', Venus:'शुक्र', Saturn:'शनि', Rahu:'राहु', Ketu:'केतु' },
+    boundary:(date, active, next) => `${date} को ${active} की अंतर्दशा समाप्त होती है${next ? ` और ${next} की अंतर्दशा शुरू होती है` : ''}।`,
+    fallback:'परिवार में तालमेल धीरे-धीरे बेहतर हो सकता है। एक ऐसे मुद्दे पर बात करें जो बार-बार उठता है, और बातचीत के लिए शांत समय चुनें।'
+  }
+};
+
+function currentAntardashaTransition(chart, asOf, language = 'en') {
+  const period = currentAntardashaBoundary(chart, asOf);
+  if (!period) return '';
+  const { active, next } = period;
+  const copy = FAMILY_TIMING_COPY[language];
+  const name = planet => copy.planets[planet] || planet;
+  const date = new Date(dashaDate(active.end)).toLocaleDateString(copy.locale, { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
+  return copy.boundary(date, name(active.planet), next && name(next.planet));
+}
+
+function asksForFamilyTiming(question) {
+  return FAMILY_QUESTION.test(question) && asksForDashaTiming(question) && !SHORT_DASHA.test(question);
+}
+
+const GENERATED_TIMING = new RegExp(`\\p{Nd}{4}|\\p{Nd}{1,2}\\s+May\\b|\\p{Nd}{1,2}[-/]\\p{Nd}{1,2}|\\b(?:${MONTH_NAMES_OR_ABBREVIATIONS.split('|').filter(name => name !== 'may').join('|')}|dasha\\w*|mahadasha\\w*|antardasha\\w*|pratyantardasha\\w*|sub[ -]?periods?|(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu) (?:period|phase|begins?|ends?)|Jupiter\\s*[-–—])\\b|தசை|दशा`, 'iu');
+
+function withVerifiedFamilyTiming(reply, question, chart, asOf, language) {
+  if (!asksForFamilyTiming(question)) return reply;
+  const copy = FAMILY_TIMING_COPY[language];
+  const sentences = [...new Intl.Segmenter(copy.locale, { granularity:'sentence' }).segment(reply)]
+    .map(({ segment }) => segment.trim()).filter(sentence => sentence && !GENERATED_TIMING.test(sentence));
+  const timing = currentAntardashaTransition(chart, asOf, language);
+  return sentences.length
+    ? [sentences[0], timing, sentences.slice(1).join(' ')].filter(Boolean).join('\n\n')
+    : [copy.fallback, timing].filter(Boolean).join('\n\n');
+}
+
+function conversationGuidance(question, chart, asOf) {
+  if (!asksForDashaTiming(question)) return CONVERSATION_GUIDANCE;
+  const transition = currentAntardashaTransition(chart, asOf);
+  return `${CONVERSATION_GUIDANCE}
+For timing, explain what may change for this specific issue at one verified boundary within or relevant to the requested window. Use verified schedule rows for later dates. Preserve the exact planet, Dasha level and attached dates. If the window has no verified change, explain what the verified period suggests within that window. Do not borrow dates from earlier assistant replies or supply a deadline for a decision.
+${transition ? `VERIFIED CURRENT BOUNDARY: ${transition}` : ''}
+${asksForFamilyTiming(question) ? 'The app will display the verified transition separately. Give the family reading in your own words, with one relevant placement and a practical step. Leave all calendar dates and names of Dasha periods out of your reply.' : ''}`;
+}
+
+function conversationFactSheet(chart, question) {
+  return verifiedFactSheet(chart, {
+    includeSubPeriods: !asksForDashaTiming(question) || SHORT_DASHA.test(question)
+  });
+}
+
+function antardashaCheckpoint(chart, asOf, purpose) {
+  const transition = currentAntardashaTransition(chart, asOf);
+  return transition ? `${transition} Use that as a planning checkpoint to ${purpose}.` : '';
 }
 
 function secondMarriageReply(chart, asOf) {
@@ -787,11 +866,12 @@ Use only the supplied chart for astrological facts. Mention at most two facts un
 Use an Antardasha boundary as a review point, without casting it as an ideal, guaranteed or required date to launch a business or make a relationship decision. Give concrete decision criteria when asked. For relationship forecasts, do not turn individual Venus snapshots into dates for a conversation, commitment or new relationship.
 ${isTempleVisitQuestion(question) ? INDEPENDENT_TEMPLE_READING : 'Give devotional suggestions only when the user asks about worship.'}
 The current question controls the topic. For a short follow-up such as “When should I execute?” or “Is now a good time?”, resolve the implied action from the latest relevant user message. Name that action in your opening and answer for the window requested. If the user was discussing a purchase or loan, keep the answer about that transaction. Ask what they mean only if the conversation leaves more than one plausible action. A clear new topic takes priority over earlier topics. Use history for the user's situation and intentions. Use the chart facts supplied for this answer for placements and dates, and avoid retracting earlier observations merely because the current snapshots differ.
+${conversationGuidance(question, chart, asOf)}
 For a dated Rahu–Ketu question, follow the dedicated cycle section and open with what changes in everyday life. Distinguish transit placements from birth placements. For timing, explain what to watch for soon after the shift and use up to two supplied Dasha dates to describe later phases. If there is no usable Dasha schedule, suggest what to watch for over the first few weeks and how to respond as the cycle progresses. Skip generic disclaimers, missing-data commentary, and promises of specific events.
 ${cycleStatus}
 
 VERIFIED CHART FACTS:
-${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal disclosure.'}`;
+${chart ? conversationFactSheet(chart, question) : 'No chart data supplied for this personal disclosure.'}`;
   const messages = history.slice(-8).filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.content === 'string')
     .map(({ role, content }) => ({ role, content }));
   messages.push({ role:'user', content:question });
@@ -812,7 +892,7 @@ ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal d
   if (gemstoneOptions) return checkedGemstoneReply(rawReply,gemstoneOptions,language);
   const reply = removeMeeraTamilBoilerplate(await ensureChatLanguage(cleanReply(rawReply), language, env, fetchImpl), language);
   if (!reply) throw new Error('Meera could not prepare an answer. Please try again.');
-  return withMeanNodeDates(reply, chart?.rahu_ketu_cycle?.meanNodeCycle, language);
+  return withMeanNodeDates(withVerifiedFamilyTiming(reply, question, chart, asOf, language), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
 }
 
 export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), readingPrompt = '' }, env = process.env, fetchImpl = fetch) {
@@ -853,10 +933,14 @@ export async function createRishiReply({ question, chart, history = [], language
   if (/\b(?:dosha|dosh|dosham)\b/i.test(question) && !/\bdasha\b/i.test(question)) return inLanguage(currentDoshaReply(chart));
   if (SECOND_MARRIAGE.test(question)) return inLanguage(secondMarriageReply(chart, asOf));
   if (businessTimelineQuestion(question) || /\b(?:business|wealth|software|saas|startup|company|expand|expansion|consulting)\b/i.test(question)) return inLanguage(businessReply(question,chart,asOf));
-  if (/\b(?:love life|romance|romantic (?:life|prospects)|dating|relationships? (?:themes|timing|outlook|forecast)|(?:my|our) relationships?|marriage (?:themes|timing|outlook|forecast))\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
+  if (!FAMILY_QUESTION.test(question)
+    && /\b(?:love life|romance|romantic (?:life|prospects)|dating|relationships? (?:themes|timing|outlook|forecast)|(?:my|our) relationships?|marriage (?:themes|timing|outlook|forecast))\b/i.test(question)) return inLanguage(relationshipReply(chart,asOf));
   if (!env.SARVAM_API_KEY) throw new Error('The Astrovaish AI service is not configured yet.');
-  const facts = verifiedFactSheet(chart);
+  const facts = conversationFactSheet(chart, question);
+  const guidance = conversationGuidance(question, chart, asOf);
   const system = `You are Rishi Dev, Astrovaish's experienced Vedic astrologer. Give useful, specific readings in plain language for an ordinary person. ${chatLanguageInstruction(language)} Give the conclusion first in two or three short paragraphs. Aim for 80–120 words unless the user asks for detail.
+
+${guidance}
 
 ACCURACY RULES:
 - Base every conclusion on VERIFIED CHART FACTS below. You may interpret those facts using established Vedic astrology principles, but never invent a placement, degree, Dasha, transit, date, aspect, event, or certainty.
@@ -892,10 +976,12 @@ ${facts}`;
   const draft = await sarvamCompletion(messages, env, fetchImpl);
   const audit = `You are the final factual editor for a Vedic astrology answer. Rewrite the draft so every factual statement is supported by the fact sheet. Preserve a useful direct conclusion and practical guidance, but remove every unsupported claim. ${chatLanguageInstruction(language)}
 
+${guidance}
+
 NON-NEGOTIABLE CHECKS:
 - Never use an unoccupied house as positive or negative evidence. Do not use the words empty, unoccupied, or unsupported for a house.
 - A planet occupies only the natal house stated in the fact sheet. Do not move it to another house.
-- Call a planet active in Dasha only if it is listed in the Dasha section.
+- Use CURRENT VIMSHOTTARI DASHA LEVELS for what is active now and the VERIFIED ANTARDASHA SCHEDULE for later periods.
 - Keep each Dasha date with its own level. Remove a shorter sub-period if its own dates were not supplied.
 - A dated transit snapshot proves only that date. Do not claim a planet enters, stays, moves through, or shifts across a longer period.
 - Remove claims that a date is ideal or required for a decision, and remove assumptions about someone's gender, feelings, circumstances or future decisions.
@@ -907,12 +993,17 @@ NON-NEGOTIABLE CHECKS:
 USER QUESTION:
 ${question}
 
+RECENT USER MESSAGES (for context, not chart facts):
+${JSON.stringify(messages.filter(item => item.role === 'user').slice(0, -1).map(item => item.content))}
+
 VERIFIED FACT SHEET:
 ${facts}
 
 DRAFT TO CORRECT:
 ${draft}`;
-  const reply = await sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 });
+  const audited = await sarvamCompletion([{ role:'system', content:audit }, { role:'user', content:'Return the corrected final answer only.' }], env, fetchImpl, { temperature:.05, maxTokens:900 });
+  if (asksForFamilyTiming(question)) return withVerifiedFamilyTiming(await inLanguage(audited), question, chart, asOf, language);
+  const reply = audited;
   if (PEYARCHI.test(question) || forecastHorizonMonths(question)) return inLanguage(reply);
   const stockTransitCaveat = /(\n+|[.!?]\s+)This reading is limited by the (?:absence|lack) of (?:later|future|additional) transit snapshots[^.!?\n]*[.!?]?$/i;
   return inLanguage(reply.replace(stockTransitCaveat, '$1').trim());

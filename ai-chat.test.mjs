@@ -2,6 +2,45 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastHorizonYears, forecastTransitDates, loadAiHistory, loadAiProfile, needsCurrentTransits, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
 
+test('family timing uses a contiguous verified Dasha and preserves the earlier question for both astrologers', async () => {
+  const chart = chartContext([
+    { name:'Ascendant', sign:'Aries' }, { name:'Rahu', sign:'Cancer' }, { name:'Mars', sign:'Taurus' }
+  ], {
+    minor:{ planet:'Moon', start:'30-9-2025', end:'30-1-2027' },
+    sub_minor:{ planet:'Venus', start:'16-10-2026', end:'5-1-2027' }
+  });
+  chart.forecast_antardashas = [
+    { planet:'Mars', start:'30-1-2027', end:'6-1-2028' }
+  ];
+  const earlier = 'Are there any family conflicts I should watch out for?';
+  const question = 'would my famil relationship increase harmony after jan 2027';
+  const history = [{ role:'user', content:earlier }, { role:'assistant', content:'Check the Mars and Rahu sub-periods in December.' }];
+  const input = { question, history, chart, asOf:new Date('2026-12-05T12:00:00Z') };
+  const draft = 'Family conversations may become more direct. After that date, the Dasha shifts to Venus from 5 January 2027. Pick one recurring disagreement to talk through when everyone is calm.';
+  const boundary = /VERIFIED CURRENT BOUNDARY: Moon Antardasha ends on 30 January 2027 and Mars Antardasha begins/;
+  const expected = 'Family conversations may become more direct.\n\nMoon Antardasha ends on 30 January 2027 and Mars Antardasha begins.\n\nPick one recurring disagreement to talk through when everyone is calm.';
+  const meera = await createMeeraReply(input, { CLAUDE_API_KEY:'test-key' }, async (_url, options) => {
+    const { system, messages } = JSON.parse(options.body);
+    assert.match(system, boundary);
+    assert.doesNotMatch(system, /16-10-2026/);
+    assert.deepEqual(messages, [...history, { role:'user', content:question }]);
+    return Response.json({ content:[{ type:'text', text:draft }] });
+  });
+  const rishiRequests = [];
+  assert.equal(meera, expected);
+  const rishi = await createRishiReply(input, { SARVAM_API_KEY:'test-key' }, async (_url, options) => {
+    const { messages } = JSON.parse(options.body);
+    assert.match(messages[0].content, boundary);
+    assert.doesNotMatch(messages[0].content, /16-10-2026/);
+    rishiRequests.push(messages);
+    return Response.json({ choices:[{ message:{ content:draft } }] });
+  });
+  assert.equal(rishi, expected);
+  assert.deepEqual(rishiRequests[0].slice(1), [...history, { role:'user', content:question }]);
+  assert.ok(rishiRequests[1][0].content.includes(earlier));
+  assert.ok(!rishiRequests[1][0].content.includes(history[1].content));
+});
+
 test('AI questions are bounded and chart context keeps verified astrology fields', () => {
   assert.equal(cleanAiQuestion('  What should I focus on now?  '), 'What should I focus on now?');
   assert.throws(() => cleanAiQuestion('Hi'), /complete question/);
