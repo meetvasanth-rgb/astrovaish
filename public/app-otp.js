@@ -692,8 +692,12 @@ function renderChartForecast(parent, data) {
   const chart = [`${data.ascendant} ascendant`, data.moonSign ? `${data.moonSign} Moon` : '', data.birthNakshatra].filter(Boolean);
   forecastText(parent,'p',chart.join(' · '));
   forecastText(parent,'h4','What to focus on');
-  forecastText(parent,'p',data.attention);
-  if (data.natalContext) forecastText(parent,'p',data.natalContext);
+  for (const paragraph of (data.summary || data.attention).split(/\n\s*\n/)) forecastText(parent,'p',paragraph);
+  if (!data.summary && data.natalContext) forecastText(parent,'p',data.natalContext);
+  if (data.horizonNotes?.length) {
+    forecastText(parent,'h4',data.period === 'monthly' ? 'Changes to watch this month' : 'Changes to watch this year');
+    for (const note of data.horizonNotes) forecastText(parent,'p',note);
+  }
   forecastText(parent,'h4','One practical step');
   forecastText(parent,'p',data.action);
   if (data.antardashas.length) {
