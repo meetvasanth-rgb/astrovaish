@@ -12,7 +12,7 @@ import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
-import { buildChartForecast, checkedForecastSummary, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
+import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
@@ -371,12 +371,17 @@ async function chartForecastFor(userId, birth, window, gender) {
   const schedule = needsSchedule && ['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)
     ? await optionalCalculation(`antardasha|${profileKey}|${major}`, `sub_vdasha/${major}`, birth) : [];
   const forecast = buildChartForecast({ window, natal, dasha, schedule, samples });
+  let summary = '';
   if (needsSchedule && forecast.checkpoints.length && ['male','female'].includes(gender) && birth.place?.includes(',')) {
     const question = window.period === 'monthly'
       ? 'What should I focus on during the next month according to my birth chart?'
       : 'What should I focus on during the next twelve months according to my birth chart?';
-    const summary = await createAstroChatReply({ question, birth, gender, language:'en', readingPrompt:forecastInterpretationPrompt(forecast) })
+    summary = await createAstroChatReply({ question, birth, gender, language:'en', readingPrompt:forecastInterpretationPrompt(forecast) })
       .catch(() => '');
+  }
+  if (forecast.annualSections) {
+    forecast.annualSections = completeAnnualSections(summary, forecast);
+  } else if (summary) {
     const checked = checkedForecastSummary(summary, forecast);
     if (checked) forecast.summary = checked;
   }

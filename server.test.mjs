@@ -624,8 +624,9 @@ test('all forecast periods and numerology use the saved account profile and reus
       assert.equal(payload.sid,'');
       assert.match(payload.q, yearly ? /"period":"yearly".*"planet":"Jupiter"/s : /"period":"monthly".*"planet":"Mars"/s);
       if (!writerAvailable) return Response.json({}, {status:429});
+      if (yearly) assert.match(payload.q, /Career and business:.*Money and commitments:.*Relationships and home:.*How the year unfolds:/s);
       return Response.json({ success:true,response:yearly
-        ? 'Hello. Watch for sustained growth over the year. Saturn’s period continues throughout this window.'
+        ? 'Year at a glance: Watch for sustained growth over the year by narrowing your focus to one priority. Saturn’s period continues throughout this window.\n\nCareer and business: Review the responsibilities you can carry consistently and use the results to plan your next step.\n\nHow the year unfolds: The later checkpoints offer a chance to revisit the commitments you made earlier in the year.'
         : 'Focus on your responsibilities this month.' });
     }
     if (name === 'planets') {
@@ -664,8 +665,11 @@ test('all forecast periods and numerology use the saved account profile and reus
     if (['monthly','yearly'].includes(period)) longForecasts.set(period,response.body.data);
   }
   assert.match(longForecasts.get('monthly').summary,/responsibilities this month/);
-  assert.match(longForecasts.get('yearly').summary,/sustained growth over the year/);
-  assert.doesNotMatch(longForecasts.get('yearly').summary,/Hello|Saturn/);
+  const annualSections = longForecasts.get('yearly').annualSections;
+  assert.deepEqual(annualSections.map(section=>section.key),['overview','work','money','home','timing']);
+  assert.match(annualSections[0].text,/sustained growth over the year/);
+  assert.doesNotMatch(annualSections[0].text,/Saturn/);
+  assert.match(annualSections[2].text,/recurring costs and shared obligations/);
   assert.match(longForecasts.get('monthly').action,/month ends/);
   assert.match(longForecasts.get('yearly').action,/every three months/);
   assert.equal(callsFor('forecast-writing'),2);
@@ -683,6 +687,7 @@ test('all forecast periods and numerology use the saved account profile and reus
   const fallback = await call({type:'personal',period:'yearly',timeZone:'Asia/Singapore'});
   assert.equal(fallback.status,200);
   assert.equal(fallback.body.data.summary,undefined);
+  assert.equal(fallback.body.data.annualSections.length,5);
   assert.match(fallback.body.data.attention,/Over the next year/);
   assert.match(fallback.body.data.action,/every three months/);
 });

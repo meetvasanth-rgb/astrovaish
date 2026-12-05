@@ -6,6 +6,11 @@ const PERIODS = ['daily', 'weekly', 'monthly', 'yearly'];
 const CHECKPOINT_PLANETS = {
   daily:['Moon'], weekly:['Moon'], monthly:['Mars', 'Venus'], yearly:['Jupiter', 'Saturn']
 };
+const ANNUAL_TOPICS = [
+  { key:'work',title:'Career and business',houses:[10,11],step:'Progress might look like finishing more of the work you commit to or seeing interest turn into repeat demand. Be careful about taking on extra work before you have the time or support to deliver it.' },
+  { key:'money',title:'Money and commitments',houses:[2,8],step:'Look for more room in your monthly budget or steadier incoming payments. Review recurring costs and shared obligations before agreeing to another fixed expense.' },
+  { key:'home',title:'Relationships and home',houses:[4,7],step:'A shared plan that both people can follow is a useful sign of progress. If expectations are unclear, discuss who can do what before taking on a new responsibility.' }
+];
 
 const HOUSE_GUIDANCE = [null,
   ['personal direction', 'Choose one priority you can act on yourself.'],
@@ -114,6 +119,27 @@ function horizonSummary(window, checkpoints, antardashas, natalGuidance) {
   return { attention, action, horizonNotes };
 }
 
+function annualOutlook(chart, outlook, antardashas) {
+  const topics = ANNUAL_TOPICS.map(topic => {
+    const factors = topic.houses.flatMap(number => {
+      const { lord, lord_house:house } = chart.derived_vedic_chart.houses[number - 1];
+      const area = HOUSE_GUIDANCE[house]?.[0];
+      return area ? [{ topic:HOUSE_GUIDANCE[number][0], lord, house, area }] : [];
+    });
+    const lead = factors[0];
+    const context = lead ? `Pay particular attention to ${lead.area} when reviewing ${lead.topic}.` : '';
+    return { key:topic.key, title:topic.title, factors, text:[context,topic.step].filter(Boolean).join(' ') };
+  });
+  const timingThemes = [...new Set(antardashas.map(({theme})=>theme).filter(Boolean))];
+  return [
+    {key:'overview',title:'Year at a glance',text:outlook.attention},
+    ...topics,
+    {key:'timing',title:'How the year unfolds',text:timingThemes.length > 1
+      ? `Early in the year, pay attention to ${timingThemes[0]}. Later, set aside time to review ${timingThemes[1]}. Check what has changed before carrying earlier plans into the next phase.`
+      : 'Set an early, midyear, and late-year review to see which goals still fit your circumstances.'}
+  ];
+}
+
 export function buildChartForecast({ window, natal, dasha, schedule, samples }) {
   const { period, start, end, timeZone } = window;
   const available = samples.filter(sample => sample?.planets?.length);
@@ -151,6 +177,7 @@ export function buildChartForecast({ window, natal, dasha, schedule, samples }) 
     ascendant:chart.ascendant.sign, moonSign:moon?.sign ?? null, birthNakshatra:moon?.nakshatra ?? null,
     attention, natalContext:natalContext || '', action:(transitGuidance || natalGuidance)?.[1] ?? 'Choose one small step and review its result before changing direction.',
     ...outlook,
+    ...(period === 'yearly' && { annualSections:annualOutlook(chart, outlook, antardashas) }),
     checkpoints, plannedCheckpoints:window.checkpoints.length, antardashas
   };
 }
@@ -158,12 +185,15 @@ export function buildChartForecast({ window, natal, dasha, schedule, samples }) 
 export function forecastInterpretationPrompt(forecast) {
   const monthly = forecast.period === 'monthly';
   const guidance = monthly
-    ? 'Focus on the next month. Connect the Mars and Venus checkpoints to practical priorities for the coming weeks.'
-    : 'Focus on the next twelve months. Connect Jupiter and Saturn to longer-term opportunities and responsibilities. Explain any dated Dasha change within the window if one is supplied.';
-  const { period, start, end, ascendant, moonSign, natalContext, checkpoints, antardashas } = forecast;
+    ? 'Focus on the next month. Connect the Mars and Venus checkpoints to practical priorities for the coming weeks. Write two short plain-English paragraphs, under 110 words. Skip headings.'
+    : `Focus on the next twelve months. Write 230–300 words of plain English. Use exactly these five headings, each followed by a colon, and one compact paragraph under each:
+${forecast.annualSections.map(section => section.title + ':').join('\n')}
+Open with the overall direction. In each topic, say what progress could feel like in everyday life, one practical example, and one point to be careful about. Base each point on the chart themes supplied. Give conditional examples for work or business. For timing, explain how priorities may differ early, around midyear, or later, if the supplied checkpoints or periods show a change. Use everyday words. Keep planet names, signs, houses, Dasha terms and exact dates out of all five paragraphs. The reader can see the technical evidence separately.`;
+  const { period, start, end, ascendant, moonSign, natalContext, checkpoints, antardashas, annualSections } = forecast;
+  const topicFactors = annualSections?.filter(section=>section.factors?.length).map(({title,factors})=>({title,factors}));
   return `${guidance}
-Write two short plain-English paragraphs, under 110 words. Start with what matters most in this specific forecast window. Use only the chart facts below and stay within the date range. A transit checkpoint establishes a placement on that date. Use early, middle or later for checkpoints and leave exact dates to the timeline shown in the app. Only name Antardashas listed below. Skip claims about planetary strength or any other Dasha level. Do not predict specific events or give medical, legal or investment advice. Skip greetings, headings, remedies and follow-up questions. The app shows the technical details and one practical step separately.
-${JSON.stringify({ period, start, end, ascendant, moonSign, natalContext, checkpoints, antardashas })}`;
+Start with what matters most in this forecast window. Use only the supplied chart facts and stay within the date range. A checkpoint establishes a placement on that date. Leave exact dates and planet ingress claims out of the prose. Only name Antardashas listed below. Skip claims about planetary strength, guarantees, specific events, health, legal or investment advice, greetings, remedies and follow-up questions.
+${JSON.stringify({ period, start, end, ascendant, moonSign, natalContext, checkpoints, antardashas, topicFactors })}`;
 }
 
 export function checkedForecastSummary(raw, forecast) {
@@ -172,9 +202,29 @@ export function checkedForecastSummary(raw, forecast) {
   return raw.split(/\n\s*\n/).map(paragraph => [...segmenter.segment(paragraph)].map(({ segment }) => segment.trim())
     .filter(sentence => {
       if (/^(?:hello|hi|namaste)[!.]?$/i.test(sentence) || /\b(?:mahadasha|pratyantardasha|very strong|very weak)\b/i.test(sentence)) return false;
+      if (forecast.period === 'yearly' && /\b(?:sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|ascendant|antardasha|nakshatra|\d+(?:st|nd|rd|th) house)\b/i.test(sentence)) return false;
       const references = sentence.matchAll(/\b(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu)(?:['’]s)?\s+(?:antardasha|sub[- ]period|period)\b/gi);
       return [...references].every(([, planet]) => periods.has(planet.toLowerCase()));
     }).join(' ')).filter(Boolean).join('\n\n');
+}
+
+export function completeAnnualSections(raw, forecast) {
+  const headings = new Map(forecast.annualSections.map(section=>[section.title.toLowerCase(),section.key]));
+  const written = new Map();
+  let active;
+  for (const line of raw.split('\n')) {
+    const match = line.trim().match(/^([\w ]+):\s*(.*)$/);
+    const key = match && headings.get(match[1].toLowerCase());
+    if (key) active = key;
+    if (active) {
+      const text = key ? match[2] : line.trim();
+      if (text) written.set(active,[written.get(active),text].filter(Boolean).join(' '));
+    }
+  }
+  return forecast.annualSections.map(({ key,title,text }) => {
+    const draft = checkedForecastSummary(written.get(key) ?? '', forecast);
+    return {key,title,text:draft.split(/\s+/).length >= 12 ? draft : text};
+  });
 }
 
 export function numerologySummary(data) {
