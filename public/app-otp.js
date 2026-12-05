@@ -699,11 +699,11 @@ async function downloadResponse(response, filename) {
 }
 
 const wealthButton = document.querySelector('#wealth-button');
-const wealthWork = document.querySelector('#wealth-work');
+const wealthLanguage = document.querySelector('#wealth-language');
 const wealthMessage = document.querySelector('#wealth-message');
 
 wealthButton.addEventListener('click', async () => {
-  const work = wealthWork.value;
+  const language = wealthLanguage.value;
   if (!currentUser && !birthForm.reportValidity()) {
     message(wealthMessage,'Complete your birth details first.','error');
     return;
@@ -711,10 +711,10 @@ wealthButton.addEventListener('click', async () => {
   await withVerifiedAccount(async () => {
     const user = currentUser;
     wealthButton.disabled = true;
-    wealthWork.disabled = true;
-    message(wealthMessage,'Calculating your wealth timeline and preparing the PDF…');
-    const request = () => fetch('/api/wealth-report',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({work})
+    wealthLanguage.disabled = true;
+    message(wealthMessage,'Preparing your Wealth & Finance PDF…');
+    const request = requestId => fetch('/api/wealth-report',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language,requestId})
     });
     try {
       let response = await request();
@@ -725,14 +725,24 @@ wealthButton.addEventListener('click', async () => {
         if (currentUser !== user) return;
         response = await request();
       }
+      for (let attempt=0; response.status === 202 && attempt<40; attempt++) {
+        const { requestId } = await response.json();
+        await new Promise(resolve => setTimeout(resolve,3000));
+        if (currentUser !== user) return;
+        response = await request(requestId);
+      }
       if (currentUser !== user) return;
+      if (response.status === 202) {
+        message(wealthMessage,'Your report is still processing. Use the download button again to check.');
+        return;
+      }
       await downloadResponse(response,'astrovaish-wealth-report.pdf');
       message(wealthMessage,'Your Wealth Report has downloaded.','success');
     } catch (error) {
       if (currentUser === user) message(wealthMessage,error.message,'error');
     } finally {
       wealthButton.disabled = false;
-      wealthWork.disabled = false;
+      wealthLanguage.disabled = false;
     }
   });
 });

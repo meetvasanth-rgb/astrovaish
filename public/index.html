@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
   <link rel="stylesheet" href="/site.css">
-  <script src="/app-otp.js?v=15" defer></script>
+  <script src="/app-otp.js?v=16" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
@@ -134,13 +134,13 @@
             </div>
             <div id="wealth-panel" class="service-panel panel" hidden>
               <h2>Wealth Report</h2>
-              <p>Explore what your birth chart suggests about earning, saving, business, and property. Your PDF includes a five-year Dasha timeline with what to focus on and what to watch.</p>
-              <label class="report-language">Your work situation
-                <select id="wealth-work">
-                  <option value="unspecified">General reading</option>
-                  <option value="employment">I work for an employer</option>
-                  <option value="business">I run a business or work for myself</option>
-                  <option value="both">I have a job and run a business</option>
+              <p>Explore income sources, business, property, and Dasha timing in a personalised PDF.</p>
+              <p>To generate your report, Astrovaish shares your saved name, gender, and birth details with DivineAPI.</p>
+              <label class="report-language">Report language
+                <select id="wealth-language">
+                  <option value="en">English</option>
+                  <option value="ta" lang="ta">தமிழ்</option>
+                  <option value="hi" lang="hi">हिन्दी</option>
                 </select>
               </label>
               <button id="wealth-button" type="button">Download my Wealth Report</button>
