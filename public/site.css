@@ -182,6 +182,7 @@ html:has(.product-site) { scroll-padding-top: 120px; }
 .product-site .service-tab.active { background: #fff; color: #352431; box-shadow: 0 3px 10px #3c1e3710; }
 .product-site input, .product-site select { border-color: #dbd5da; }
 .product-site .ai-panel #ai-mode-note { color: var(--site-muted); }
+.product-site .forecast-result[data-horizon="yearly"] { max-height: none; overflow: visible; }
 .site-chat-avatar { display: block; width: 25px; height: 25px; margin: 0 7px 4px 0; border-radius: 50%; object-fit: cover; }
 .product-site .ai-bubble .site-chat-avatar + strong { display: inline-block; vertical-align: top; margin-top: 3px; }
 .product-site .ai-bubble .site-chat-avatar { display: inline-block; }

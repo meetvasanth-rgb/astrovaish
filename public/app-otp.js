@@ -687,36 +687,52 @@ function renderChartForecast(parent, data) {
     dateStyle:'long', timeZone:'UTC'
   });
   const periodLabel = { daily:'Daily', weekly:'Weekly', monthly:'Monthly', yearly:'Yearly' }[data.period];
+  parent.dataset.horizon = data.period;
+  const expandedYear = Boolean(data.annualSections?.length);
   forecastText(parent,'h3',`${periodLabel} birth-chart forecast`);
   forecastText(parent,'p',data.start === data.end ? date(data.start) : `${date(data.start)} – ${date(data.end)}`);
   const chart = [`${data.ascendant} ascendant`, data.moonSign ? `${data.moonSign} Moon` : '', data.birthNakshatra].filter(Boolean);
-  forecastText(parent,'p',chart.join(' · '));
-  forecastText(parent,'h4','What to focus on');
-  for (const paragraph of (data.summary || data.attention).split(/\n\s*\n/)) forecastText(parent,'p',paragraph);
-  if (!data.summary && data.natalContext) forecastText(parent,'p',data.natalContext);
-  if (data.horizonNotes?.length) {
+  if (!expandedYear) forecastText(parent,'p',chart.join(' · '));
+  if (expandedYear) {
+    for (const section of data.annualSections) {
+      forecastText(parent,'h4',section.title);
+      forecastText(parent,'p',section.text);
+    }
+  } else {
+    forecastText(parent,'h4','What to focus on');
+    for (const paragraph of (data.summary || data.attention).split(/\n\s*\n/)) forecastText(parent,'p',paragraph);
+    if (!data.summary && data.natalContext) forecastText(parent,'p',data.natalContext);
+  }
+  if (!expandedYear && data.horizonNotes?.length) {
     forecastText(parent,'h4',data.period === 'monthly' ? 'Changes to watch this month' : 'Changes to watch this year');
     for (const note of data.horizonNotes) forecastText(parent,'p',note);
   }
   forecastText(parent,'h4','One practical step');
   forecastText(parent,'p',data.action);
+  const details = expandedYear ? document.createElement('details') : parent;
+  if (details !== parent) {
+    forecastText(details,'summary','See chart and timing details');
+    forecastText(details,'p',chart.join(' · '));
+    for (const note of data.horizonNotes ?? []) forecastText(details,'p',note);
+    parent.append(details);
+  }
   if (data.antardashas.length) {
-    forecastText(parent,'h4','Dasha periods');
+    forecastText(details,'h4','Dasha periods');
     const timing = document.createElement('ul');
     for (const period of data.antardashas) {
       forecastText(timing,'li',`${period.planet} Antardasha · ${date(period.start)} to ${date(period.end)}${period.theme ? ` · ${period.theme}` : ''}`);
     }
-    parent.append(timing);
+    details.append(timing);
   }
   if (data.checkpoints.length) {
-    forecastText(parent,'h4','Transit checkpoints');
+    forecastText(details,'h4','Transit checkpoints');
     const checkpoints = document.createElement('ul');
     for (const entry of data.checkpoints) {
       const positions = entry.placements.map(item => `${item.planet} in ${item.sign}, house ${item.house} (${item.theme})`);
       forecastText(checkpoints,'li',`${date(entry.date)} · ${positions.join(' · ')}`);
     }
-    parent.append(checkpoints);
-    forecastText(parent,'p',`These positions are sampled at noon on the dates shown (${data.timeZone}).`);
+    details.append(checkpoints);
+    forecastText(details,'p',`These positions are sampled at noon on the dates shown (${data.timeZone}).`);
   }
   if (data.checkpoints.length < data.plannedCheckpoints) {
     forecastText(parent,'p',`Transit data available for ${data.checkpoints.length} of ${data.plannedCheckpoints} checkpoints.`);
