@@ -13,6 +13,7 @@ import { businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLan
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
+import { buildWealthPdf, buildWealthReading, wealthMajorPeriods, wealthWindow } from './wealth-report.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
@@ -482,7 +483,7 @@ export function createServer() {
       const { id, name, email = null, phone = null } = user;
       return send(res, 200, { user:{ id, name, email, phone } });
     }
-    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/forecast','/api/ai-chat','/api/birth-profile'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/ai-chat','/api/birth-profile'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
     if (req.method === 'GET' && pathname === '/api/birth-profile') {
@@ -786,6 +787,42 @@ export function createServer() {
           {error:'Transit calculations are temporarily unavailable. Please try again later.'},
           {'Retry-After':String(error.retryAfter)});
         return send(res,400,{error:error instanceof SyntaxError?'Invalid Rahu–Ketu request.':error.message});
+      }
+    }
+    if (req.method === 'POST' && pathname === '/api/wealth-report') {
+      try {
+        const { work = 'unspecified' } = await readJson(req);
+        if (!['employment','business','both','unspecified'].includes(work)) return send(res,400,{error:'Choose a valid work situation.'});
+        const profile = await loadBirthProfile(currentUser.id);
+        if (!profile?.birth) return send(res,409,{error:'Enter and save your birth details to create this report.',code:'birth_profile_required'});
+        const birth = validateBirth(profile.birth);
+        const window = wealthWindow(birth);
+        const profileKey = `${currentUser.id}|${cacheKey(birth)}`;
+        const schedule = async (key, endpoint) => {
+          const { data } = await cachedSavedForecast(key, async () => {
+            const result = await providerCall(endpoint,birth);
+            if (!result.ok || !Array.isArray(result.data) || !result.data.length) {
+              throw new Error('Your Dasha schedule is temporarily unavailable. Please try again.');
+            }
+            return result.data;
+          });
+          return data;
+        };
+        const [natal, majorRows] = await Promise.all([
+          savedNatalChart(currentUser.id,birth),
+          schedule(`wealth-major|${profileKey}`,'major_vdasha')
+        ]);
+        const majors = wealthMajorPeriods(majorRows,window);
+        const subPeriods = new Map(await Promise.all(majors.map(async ({planet}) => {
+          const id = planet.toLowerCase();
+          return [planet,await schedule(`antardasha|${profileKey}|${id}`,`sub_vdasha/${id}`)];
+        })));
+        const reading = buildWealthReading({ chart:chartContext(natal), majors, subPeriods, window, work });
+        const pdf = await buildWealthPdf({ name:profile.name || currentUser.name || 'Astrovaish reader', reading });
+        res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="astrovaish-wealth-report.pdf"','Cache-Control':'no-store'});
+        return res.end(pdf);
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError?'Invalid wealth report request.':error.message});
       }
     }
     if (req.method === 'POST' && pathname === '/api/forecast') {
