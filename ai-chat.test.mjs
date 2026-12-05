@@ -220,6 +220,26 @@ test('Meera uses Claude with the verified chart and her own conversation only', 
   assert.deepEqual(await loadAiHistory(userId), [{ role:'user', content:'Rishi-only context' }]);
 });
 
+test('Meera leads with practical Tamil guidance and removes the stock prediction disclaimer', async () => {
+  const lead = 'வேலையில் முன்னேற, முக்கியமான இரண்டு பணிகளைத் தேர்ந்தெடுத்து அவற்றை முதலில் முடித்துவிடுங்கள்.';
+  const caution = 'புதிய பொறுப்பை ஏற்கும் முன், அதற்கு நேரம் இருக்கிறதா என்று பாருங்கள்.';
+  const chart = chartContext([{ name:'Ascendant', sign:'Aries' }, { name:'Mercury', sign:'Gemini' }]);
+  const reply = await createMeeraReply({
+    question:'வேலையில் எப்படி முன்னேறலாம்?', chart, language:'ta'
+  }, { CLAUDE_API_KEY:'test-only' }, async (_url, options) => {
+    const { system } = JSON.parse(options.body);
+    assert.match(system, /Start by answering the user's question with your clearest chart-based judgment/);
+    assert.match(system, /Write the entire reply in Tamil/);
+    return {
+      ok:true,
+      async json() {
+        return { content:[{ type:'text', text:lead + ' இது ஒரு கவனப் பகுதி மட்டுமே, முடிவுகளின் கணிப்பு அல்ல.\n\n' + caution }] };
+      }
+    };
+  });
+  assert.equal(reply, lead + '\n\n' + caution);
+});
+
 test('the earlier Perumal recommendation is labeled as superseded', async () => {
   const userId = 'old-temple-advice-test';
   const oldAdvice = 'Every Thursday: a nearby Perumal (Vishnu) temple\n\nThis is an optional devotional practice for the Jupiter Mahadasha shown in your chart.';

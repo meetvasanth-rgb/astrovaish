@@ -453,6 +453,12 @@ function cleanReply(value) {
   return String(value || '').trim().replace(/\\?\*/g, '').replace(/`/g, '').replace(/^#{1,6}\s*/gm, '');
 }
 
+function removeMeeraTamilBoilerplate(reply, language) {
+  if (language !== 'ta') return reply;
+  const stockSentence = /(^|[.!?\n][\t ]*)(?:இது\s+)?ஒரு\s+கவனப்\s+பகுதி\s+மட்டுமே\s*[,;–—]\s*முடிவுகளின்\s+கணிப்பு\s+அல்ல[.!?]?(?=\s|$)/g;
+  return reply.replace(stockSentence, '$1').replace(/^[\t ]+|[\t ]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 async function astroChatSession(userId, profileHash) {
   if (pool) {
     const result = await pool.query(
@@ -774,6 +780,7 @@ export async function createMeeraReply({ question, chart, history = [], language
     ? 'This sign change is still in the future at the time of the question. Use future tense for the shift and its placements.' : '';
   const system = gemstoneOptions ? gemstoneChoicePrompt(gemstoneOptions) : `You are Meera, Astrovaish’s female AI Vedic astrologer. Be warm, direct and specific. ${chatLanguageInstruction(language)} Give the conclusion first in two or three short paragraphs. Aim for 80–120 words unless the user asks for detail.
 ${readingPrompt}
+Own the reading in your own voice. Start by answering the user's question with your clearest chart-based judgment. Describe what progress would look like in their situation, where to be careful, and one concrete next step when relevant. Use a brief chart reason after the answer. Write in everyday language. Leave out stock disclaimers such as “this is only a focus area, not a prediction” or “இது ஒரு கவனப் பகுதி மட்டுமே, முடிவுகளின் கணிப்பு அல்ல.” If uncertainty affects the answer, express it in the specific claim: say what looks promising, what looks mixed, or what specific information would change the reading.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
 Use only the supplied chart for astrological facts. Mention at most two facts unless asked for details. Keep Dasha labels and dates exact. Dated transits are individual checkpoints, never proof of an entire interval. Do not invent a Dosha, placement, event, or guarantee. The absence of planets in a house cannot support a conclusion. If chart data are missing, give useful guidance first and explain the limitation briefly.
@@ -803,9 +810,9 @@ ${chart ? verifiedFactSheet(chart) : 'No chart data supplied for this personal d
   const rawReply = (Array.isArray(data.content) ? data.content : []).filter(block => block.type === 'text')
     .map(block => block.text).join('\n\n');
   if (gemstoneOptions) return checkedGemstoneReply(rawReply,gemstoneOptions,language);
-  const reply = cleanReply(rawReply);
+  const reply = removeMeeraTamilBoilerplate(await ensureChatLanguage(cleanReply(rawReply), language, env, fetchImpl), language);
   if (!reply) throw new Error('Meera could not prepare an answer. Please try again.');
-  return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
+  return withMeanNodeDates(reply, chart?.rahu_ketu_cycle?.meanNodeCycle, language);
 }
 
 export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), readingPrompt = '' }, env = process.env, fetchImpl = fetch) {
