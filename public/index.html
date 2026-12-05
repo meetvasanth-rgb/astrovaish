@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
   <link rel="stylesheet" href="/site.css">
-  <script src="/app-otp.js?v=12" defer></script>
+  <script src="/app-otp.js?v=13" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
@@ -197,7 +197,12 @@
                   <p class="hint">These details are used for the reading and stay separate from your saved birth profile.</p>
                 </fieldset>
                 <label for="ai-question">Your question</label>
-                <textarea id="ai-question" name="question" rows="3" maxlength="600" placeholder="For example: What does my current Dasha suggest I should focus on?" required></textarea>
+                <textarea id="ai-question" name="question" rows="3" maxlength="600" placeholder="Type your question" aria-describedby="ai-question-shortcut" required></textarea>
+                <p id="ai-question-shortcut" class="ai-question-shortcut">Press Tab in the empty question box to use the first suggestion.</p>
+                <div class="ai-suggestions" role="group" aria-labelledby="ai-suggestion-title">
+                  <p id="ai-suggestion-title">Try asking</p>
+                  <div id="ai-suggested-questions"></div>
+                </div>
                 <button id="ai-send" type="submit">Ask Rishi Dev</button>
               </form>
               <p id="ai-message" class="form-message" role="status"></p>

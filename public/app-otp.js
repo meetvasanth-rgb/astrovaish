@@ -44,6 +44,8 @@ let aiChildPlaceRequest;
 let aiChildPlaceTimer;
 let aiChildMatches = [];
 const aiQuestion = document.querySelector('#ai-question');
+const aiSuggestionTitle = document.querySelector('#ai-suggestion-title');
+const aiSuggestedQuestions = document.querySelector('#ai-suggested-questions');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
 const aiSpecialist = document.querySelector('#ai-specialist');
@@ -60,6 +62,7 @@ const aiModeNote = document.querySelector('#ai-mode-note');
 const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Arjun' };
 const astrologerPortraits = { 'rishi-dev':'/site-rishi.webp?v=2', meera:'/site-meera.webp', 'astro-chat':'/site-arjun.webp' };
 let aiHistoryRevision = 0;
+let aiLastAnsweredQuestion = '';
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
 const otpContactForm = document.querySelector('#otp-contact-form');
@@ -453,8 +456,87 @@ function aiBubble(role, content, specialist = aiSpecialist.value) {
   return bubble;
 }
 
+const astrologerSuggestionTopics = [
+  ['peyarchi', /\b(?:rahu|ketu|peyarchi)\b|ராகு|கேது|பெயர்ச்சி|राहु|केतु|गोचर/iu],
+  ['relationships', /\b(?:love|relationships?|marri\w*|spouse|partner|divorc\w*|wife|husband)\b|திருமண|காதல்|உறவு|துணை|மனைவி|கணவர்|शादी|रिश्त|विवाह|प्रेम/iu],
+  ['work', /\b(?:work|business|career|job|promotion|financ\w*|money|income|wealth|expenses)\b|வேலை|தொழில்|வருமானம்|பணம்|செலவு|नौकरी|करियर|व्यापार|धन|पैसे/iu]
+];
+
+const astrologerQuestions = {
+  en: {
+    headings: ['Try asking', 'Follow-up questions'],
+    starter: ['What does my current Dasha suggest I should focus on?'],
+    child: ['What strengths and interests can I help my child explore?', 'How can I support my child’s study habits?'],
+    general: ['What should I be careful about in my current Dasha?', 'When does my next Dasha phase begin, and what may change?'],
+    work: ['What should I focus on to make progress at work over the next few months?', 'Where should I be careful with expenses or new commitments?'],
+    relationships: ['What relationship pattern should I pay attention to right now?', 'What would help me build more trust in a relationship?'],
+    peyarchi: ['How might the Rahu–Ketu shift affect my work and home life?', 'What should I pay attention to in the first few months after the Rahu–Ketu shift?']
+  },
+  ta: {
+    headings: ['கேட்டுப் பாருங்கள்', 'தொடர்ந்து கேட்கலாம்'],
+    starter: ['இப்போது நடக்கும் தசையில் நான் எதில் கவனம் செலுத்த வேண்டும்?'],
+    child: ['என் குழந்தையின் திறமைகளையும் ஆர்வங்களையும் எப்படி ஊக்குவிக்கலாம்?', 'என் குழந்தையின் படிப்புப் பழக்கத்தை எப்படி மேம்படுத்த உதவலாம்?'],
+    general: ['இப்போது நடக்கும் தசையில் நான் எதில் கவனமாக இருக்க வேண்டும்?', 'என் தசையின் அடுத்த கட்டம் எப்போது தொடங்கும்? என்ன மாறலாம்?'],
+    work: ['அடுத்த சில மாதங்களில் வேலையில் முன்னேற எதில் கவனம் செலுத்தலாம்?', 'செலவுகள் அல்லது புதிய பொறுப்புகளில் எதில் கவனமாக இருக்க வேண்டும்?'],
+    relationships: ['உறவுகளில் இப்போது எந்த விஷயத்தைக் கவனிக்க வேண்டும்?', 'உறவில் நம்பிக்கையை வளர்க்க என்ன செய்யலாம்?'],
+    peyarchi: ['ராகு–கேது பெயர்ச்சி என் வேலை மற்றும் குடும்ப வாழ்க்கையை எப்படிப் பாதிக்கலாம்?', 'ராகு–கேது பெயர்ச்சிக்குப் பிந்தைய முதல் சில மாதங்களில் எதில் கவனம் செலுத்த வேண்டும்?']
+  },
+  hi: {
+    headings: ['यह सवाल पूछें', 'आगे के सवाल'],
+    starter: ['मेरी वर्तमान दशा के अनुसार मुझे किस बात पर ध्यान देना चाहिए?'],
+    child: ['मैं अपने बच्चे की रुचियों और खूबियों को कैसे प्रोत्साहित करूँ?', 'मैं अपने बच्चे की पढ़ाई की आदतें सुधारने में कैसे मदद करूँ?'],
+    general: ['वर्तमान दशा में मुझे किस बात को लेकर सावधान रहना चाहिए?', 'मेरी दशा का अगला दौर कब शुरू होगा और क्या बदल सकता है?'],
+    work: ['अगले कुछ महीनों में काम में आगे बढ़ने के लिए किस पर ध्यान दूँ?', 'खर्चों या नई ज़िम्मेदारियों को लेकर कहाँ सावधानी रखूँ?'],
+    relationships: ['अभी रिश्तों में मुझे किस बात पर ध्यान देना चाहिए?', 'रिश्ते में भरोसा बढ़ाने के लिए मैं क्या कर सकता हूँ?'],
+    peyarchi: ['राहु–केतु के गोचर का मेरे काम और घर पर क्या असर हो सकता है?', 'राहु–केतु के गोचर के बाद शुरुआती महीनों में मुझे किस बात पर ध्यान देना चाहिए?']
+  }
+};
+
+function useAiSuggestion(question) {
+  aiQuestion.value = question;
+  aiQuestion.focus();
+  aiQuestion.setSelectionRange(question.length, question.length);
+}
+
+function renderAiSuggestions() {
+  const language = aiLanguage.value !== 'auto' ? aiLanguage.value
+    : /\p{Script=Tamil}/u.test(aiLastAnsweredQuestion) ? 'ta'
+      : /\p{Script=Devanagari}/u.test(aiLastAnsweredQuestion) ? 'hi' : 'en';
+  const copy = astrologerQuestions[language];
+  const topic = aiChartSource.value === 'child' ? 'child'
+    : aiLastAnsweredQuestion ? astrologerSuggestionTopics.find(([, pattern]) => pattern.test(aiLastAnsweredQuestion))?.[0] || 'general'
+      : 'starter';
+  const alternateQuestions = topic === 'child' ? [] : copy.general;
+  const questions = [...new Set([...copy[topic], ...alternateQuestions])]
+    .filter(question => question !== aiLastAnsweredQuestion).slice(0, aiLastAnsweredQuestion || topic === 'child' ? 2 : 1);
+  aiSuggestionTitle.textContent = copy.headings[Number(Boolean(aiLastAnsweredQuestion))];
+  aiSuggestionTitle.lang = language;
+  aiSuggestedQuestions.lang = language;
+  aiSuggestedQuestions.replaceChildren(...questions.map(question => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = question;
+    button.addEventListener('click', () => useAiSuggestion(question));
+    return button;
+  }));
+}
+
+aiQuestion.addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || aiQuestion.value.trim()) return;
+  const suggestion = aiSuggestedQuestions.firstElementChild;
+  if (!suggestion || aiSend.disabled) return;
+  event.preventDefault();
+  useAiSuggestion(suggestion.textContent);
+});
+aiLanguage.addEventListener('change', renderAiSuggestions);
+renderAiSuggestions();
+
 function renderAiHistory(messages) {
   aiChatLog.replaceChildren();
+  const lastReplyIndex = messages.findLastIndex(item => item.role === 'assistant');
+  aiLastAnsweredQuestion = lastReplyIndex >= 0
+    ? messages.slice(0, lastReplyIndex).findLast(item => item.role === 'user')?.content || '' : '';
+  renderAiSuggestions();
   if (!messages.length) {
     const prompt = aiSpecialist.value === 'compare'
       ? 'Ask one question to see all three answers together.'
@@ -492,7 +574,11 @@ function updateAiChartSource() {
   aiChildGender.required = needsGender;
 }
 
-aiChartSource.addEventListener('change', updateAiChartSource);
+aiChartSource.addEventListener('change', () => {
+  aiLastAnsweredQuestion = '';
+  updateAiChartSource();
+  renderAiSuggestions();
+});
 aiChildPlace.addEventListener('input', () => {
   clearTimeout(aiChildPlaceTimer);
   aiChildPlaceRequest?.abort();
@@ -533,7 +619,7 @@ aiSpecialist.addEventListener('change', () => {
     'astro-chat':'Your birth details and question are shared with the astrology service that calculates your chart and writes Arjun’s replies.',
     compare:'Each astrologer reads the same chart independently. Astrovaish’s AI and astrology services process your question. Comparisons are left out of your chat history.'
   }[specialist];
-  aiChatLog.replaceChildren();
+  renderAiHistory([]);
   message(aiMessage);
   loadAiHistory();
 });
@@ -559,7 +645,9 @@ async function askAstrologer(details, question, specialist, language) {
     if (currentUser !== user) return;
     if (result.needsChildChart) {
       aiChartSource.value = 'child';
+      aiLastAnsweredQuestion = '';
       updateAiChartSource();
+      renderAiSuggestions();
       message(aiMessage, result.reply);
       aiChatForm.elements['child-date'].focus();
       return;
@@ -576,7 +664,11 @@ async function askAstrologer(details, question, specialist, language) {
       aiChatLog.append(aiBubble('assistant', result.reply, specialist));
       message(aiMessage, 'Answer ready.', 'success');
     }
-    aiQuestion.value = '';
+    if (aiQuestion.value.trim() === question) aiQuestion.value = '';
+    if (!comparing || result.answers.some(answer => answer.reply)) {
+      aiLastAnsweredQuestion = question;
+      renderAiSuggestions();
+    }
   } catch (error) {
     if (currentUser === user) message(aiMessage, error.message, 'error');
   } finally {
