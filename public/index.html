@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/otp.css">
   <link rel="stylesheet" href="/site.css">
-  <script src="/app-otp.js?v=14" defer></script>
+  <script src="/app-otp.js?v=15" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
@@ -120,7 +120,7 @@
             </form>
           </section>
           <section class="services">
-            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" aria-pressed="true" aria-controls="kundli-panel" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" aria-pressed="false" aria-controls="rahu-panel" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" aria-pressed="false" aria-controls="forecast-panel" data-panel="forecast-panel" type="button">Forecasts</button><button class="service-tab" aria-pressed="false" aria-controls="ai-panel" data-panel="ai-panel" type="button">AI astrologer</button></nav>
+            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" aria-pressed="true" aria-controls="kundli-panel" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" aria-pressed="false" aria-controls="rahu-panel" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" aria-pressed="false" aria-controls="forecast-panel" data-panel="forecast-panel" type="button">Forecasts</button><button class="service-tab" aria-pressed="false" aria-controls="wealth-panel" data-panel="wealth-panel" type="button">Wealth</button><button class="service-tab" aria-pressed="false" aria-controls="ai-panel" data-panel="ai-panel" type="button">AI astrologer</button></nav>
             <div id="kundli-panel" class="service-panel panel">
               <h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
               <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
@@ -131,6 +131,20 @@
               <label class="report-language">Interpretation <select id="rahu-interpretation"><option value="astrovaish">Astrovaish</option><option value="claude">Claude · chart first</option></select></label>
               <p id="rahu-claude-note" hidden>Claude receives the calculated chart placements to write the interpretation.</p>
               <button id="rahu-button" type="button">Create Rahu–Ketu report</button><p id="rahu-message" class="form-message" role="status"></p>
+            </div>
+            <div id="wealth-panel" class="service-panel panel" hidden>
+              <h2>Wealth Report</h2>
+              <p>Explore what your birth chart suggests about earning, saving, business, and property. Your PDF includes a five-year Dasha timeline with what to focus on and what to watch.</p>
+              <label class="report-language">Your work situation
+                <select id="wealth-work">
+                  <option value="unspecified">General reading</option>
+                  <option value="employment">I work for an employer</option>
+                  <option value="business">I run a business or work for myself</option>
+                  <option value="both">I have a job and run a business</option>
+                </select>
+              </label>
+              <button id="wealth-button" type="button">Download my Wealth Report</button>
+              <p id="wealth-message" class="form-message" role="status"></p>
             </div>
             <div id="forecast-panel" class="service-panel panel" hidden>
               <h2>Your birth-chart forecast</h2>

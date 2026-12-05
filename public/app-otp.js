@@ -698,6 +698,45 @@ async function downloadResponse(response, filename) {
   const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=filename; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
+const wealthButton = document.querySelector('#wealth-button');
+const wealthWork = document.querySelector('#wealth-work');
+const wealthMessage = document.querySelector('#wealth-message');
+
+wealthButton.addEventListener('click', async () => {
+  const work = wealthWork.value;
+  if (!currentUser && !birthForm.reportValidity()) {
+    message(wealthMessage,'Complete your birth details first.','error');
+    return;
+  }
+  await withVerifiedAccount(async () => {
+    const user = currentUser;
+    wealthButton.disabled = true;
+    wealthWork.disabled = true;
+    message(wealthMessage,'Calculating your wealth timeline and preparing the PDF…');
+    const request = () => fetch('/api/wealth-report',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({work})
+    });
+    try {
+      let response = await request();
+      if (response.status === 409) {
+        const details = await birthPayload();
+        if (currentUser !== user) return;
+        await saveActiveProfile(details);
+        if (currentUser !== user) return;
+        response = await request();
+      }
+      if (currentUser !== user) return;
+      await downloadResponse(response,'astrovaish-wealth-report.pdf');
+      message(wealthMessage,'Your Wealth Report has downloaded.','success');
+    } catch (error) {
+      if (currentUser === user) message(wealthMessage,error.message,'error');
+    } finally {
+      wealthButton.disabled = false;
+      wealthWork.disabled = false;
+    }
+  });
+});
+
 kundliDownload.addEventListener('click', async () => {
   if(!kundliUrl)return; kundliDownload.disabled=true; message(kundliMessage,'Downloading your Kundli…');
   try { await downloadResponse(await fetch(kundliUrl),kundliName); message(kundliMessage,'Kundli downloaded.','success'); }
