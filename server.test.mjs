@@ -605,7 +605,7 @@ test('all forecast periods and numerology use the saved account profile and reus
   assert.equal((await call({type:'personal',period:'daily'},false)).status,401);
   assert.equal((await call({type:'personal',period:'daily',birth})).body.code,'birth_profile_required');
   const fictionalBirth = { ...birth, day:18, month:3, year:1994, place:'Chennai, Tamil Nadu, India' };
-  await saveBirthProfile(user.id,{name:'Forecast Sample',birth:fictionalBirth});
+  await saveBirthProfile(user.id,{name:'Forecast Sample',gender:'male',birth:fictionalBirth});
   const previousToken = process.env.ASTROLOGY_ACCESS_TOKEN;
   process.env.ASTROLOGY_ACCESS_TOKEN = 'forecast-fixture-token';
   t.after(() => {
@@ -614,10 +614,20 @@ test('all forecast periods and numerology use the saved account profile and reus
   });
   const requests = [];
   const callsFor = endpoint => requests.filter(({ name }) => name === endpoint).length;
+  let writerAvailable = true;
   t.mock.method(globalThis,'fetch',async (url, options) => {
-    const name = String(url).split('/v1/')[1];
+    const name = String(url).endsWith('/api/chat') ? 'forecast-writing' : String(url).split('/v1/')[1];
     const payload = JSON.parse(options.body);
     requests.push({name,payload});
+    if (name === 'forecast-writing') {
+      const yearly = payload.q.includes('next twelve months');
+      assert.equal(payload.sid,'');
+      assert.match(payload.q, yearly ? /"period":"yearly".*"planet":"Jupiter"/s : /"period":"monthly".*"planet":"Mars"/s);
+      if (!writerAvailable) return Response.json({}, {status:429});
+      return Response.json({ success:true,response:yearly
+        ? 'Hello. Watch for sustained growth over the year. Saturn’s period continues throughout this window.'
+        : 'Focus on your responsibilities this month.' });
+    }
     if (name === 'planets') {
       if (Number(payload.lat) !== 0) {
         assert.equal(Number(payload.day),18);
@@ -640,6 +650,7 @@ test('all forecast periods and numerology use the saved account profile and reus
     return Response.json({ name:'Forecast Sample', radical_number:9, destiny_number:8, name_number:1,
       friendly_num:'1, 3, 1', evil_num:'4, 8', neutral_num:'2,5,6,7' });
   });
+  const longForecasts = new Map();
   for (const [period,count] of [['daily',1],['weekly',3],['monthly',3],['yearly',5]]) {
     const response = await call({type:'personal',period,timeZone:'Asia/Kolkata',birth});
     assert.equal(response.status,200,response.body.error);
@@ -650,16 +661,30 @@ test('all forecast periods and numerology use the saved account profile and reus
     assert.equal(response.body.data.antardashas[0].planet,'Sun');
     assert.ok(response.body.data.action);
     if (period === 'daily') assert.equal(response.body.data.checkpoints[0].placements[0].house,5);
+    if (['monthly','yearly'].includes(period)) longForecasts.set(period,response.body.data);
   }
+  assert.match(longForecasts.get('monthly').summary,/responsibilities this month/);
+  assert.match(longForecasts.get('yearly').summary,/sustained growth over the year/);
+  assert.doesNotMatch(longForecasts.get('yearly').summary,/Hello|Saturn/);
+  assert.match(longForecasts.get('monthly').action,/month ends/);
+  assert.match(longForecasts.get('yearly').action,/every three months/);
+  assert.equal(callsFor('forecast-writing'),2);
   assert.equal(callsFor('planets'),10);
   assert.equal(callsFor('current_vdasha'),1);
   assert.equal(callsFor('sub_vdasha/rahu'),1);
   const repeated = await call({type:'personal',period:'yearly',timeZone:'Asia/Kolkata'});
   assert.equal(repeated.body.cacheHit,true);
+  assert.equal(callsFor('forecast-writing'),2);
   const numerology = await call({type:'numerology',birth,name:'Ignored name'});
   assert.deepEqual(numerology.body.data,{birthNumber:9,destinyNumber:8,nameNumber:1,preferred:[1,3],neutral:[2,5,6,7],lessFavourable:[4,8]});
   assert.equal((await call({type:'numerology'})).body.cacheHit,true);
   assert.equal(callsFor('numero_table'),1);
+  writerAvailable = false;
+  const fallback = await call({type:'personal',period:'yearly',timeZone:'Asia/Singapore'});
+  assert.equal(fallback.status,200);
+  assert.equal(fallback.body.data.summary,undefined);
+  assert.match(fallback.body.data.attention,/Over the next year/);
+  assert.match(fallback.body.data.action,/every three months/);
 });
 
 test('each account keeps one reusable birth profile', async () => {

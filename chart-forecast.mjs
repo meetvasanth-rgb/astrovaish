@@ -87,6 +87,33 @@ function timingFor(chart, schedule, { start, end }) {
   });
 }
 
+function horizonSummary(window, checkpoints, antardashas, natalGuidance) {
+  const monthly = window.period === 'monthly';
+  const [first, second] = CHECKPOINT_PLANETS[window.period].map(planet => checkpoints.flatMap(({ date, placements }) => {
+    const placement = placements.find(item => item.planet === planet);
+    return placement ? [{ ...placement, date }] : [];
+  }));
+  const [lead, balance] = [first[0], second[0]];
+  const format = new Intl.DateTimeFormat('en-IN',{ day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
+  const later = [first, second].flatMap(([initial, ...remaining]) => {
+    const change = remaining.find(item => item.house !== initial.house);
+    return change ? [`The ${format.format(new Date(change.date))} checkpoint puts ${change.planet} in the part of your chart associated with ${change.theme}.`] : [];
+  });
+  const nextPeriod = antardashas.find(item => item.start > dayKey(window.start) && item.start <= dayKey(window.end));
+  const changeOfPeriod = nextPeriod ? `${nextPeriod.planet} Antardasha begins on ${format.format(new Date(nextPeriod.start))}.${nextPeriod.theme ? ` That period brings ${nextPeriod.theme} into the reading.` : ''}` : '';
+  const theme = lead?.theme ?? balance?.theme ?? natalGuidance?.[0];
+  const secondTheme = balance && balance.theme !== theme ? balance.theme : null;
+  const attention = monthly
+    ? (theme ? `This month, focus on ${theme}${secondTheme ? ` while making room for ${secondTheme}` : ''}.` : 'This month, choose an immediate priority you can review in a few weeks.')
+    : (theme ? `Over the next year, consider how to develop ${theme}${secondTheme ? ` while building steadier habits around ${secondTheme}` : ''}.` : 'Over the next year, pick one area you want to strengthen and set quarterly review points.');
+  const action = monthly
+    ? `${(HOUSE_GUIDANCE[lead?.house ?? balance?.house] ?? natalGuidance)?.[1] ?? 'Choose one small change you can try this month.'} Check what improved before the month ends.`
+    : (theme ? `Set one measurable goal connected to ${theme}. Review it every three months and adjust as your circumstances change.`
+      : 'Set one measurable goal for the year and review your progress every three months.');
+  const horizonNotes = (monthly ? [...later, changeOfPeriod] : [changeOfPeriod, ...later]).filter(Boolean);
+  return { attention, action, horizonNotes };
+}
+
 export function buildChartForecast({ window, natal, dasha, schedule, samples }) {
   const { period, start, end, timeZone } = window;
   const available = samples.filter(sample => sample?.planets?.length);
@@ -116,12 +143,38 @@ export function buildChartForecast({ window, natal, dasha, schedule, samples }) 
   const natalContext = natalGuidance && (period === 'yearly'
     ? `Your career lord ${career.lord} is in house ${natalHouse}, which links work with ${natalGuidance[0]} in a Vedic reading.`
     : `Your birth Moon is in ${moon.sign}, house ${natalHouse} from your ascendant, which brings ${natalGuidance[0]} into the reading.`);
+  const antardashas = timingFor(chart, schedule, window);
+  const outlook = period === 'monthly' || period === 'yearly'
+    ? horizonSummary(window, checkpoints, antardashas, natalGuidance) : null;
   return {
     period, start:dayKey(start), end:dayKey(end), timeZone,
     ascendant:chart.ascendant.sign, moonSign:moon?.sign ?? null, birthNakshatra:moon?.nakshatra ?? null,
     attention, natalContext:natalContext || '', action:(transitGuidance || natalGuidance)?.[1] ?? 'Choose one small step and review its result before changing direction.',
-    checkpoints, plannedCheckpoints:window.checkpoints.length, antardashas:timingFor(chart, schedule, window)
+    ...outlook,
+    checkpoints, plannedCheckpoints:window.checkpoints.length, antardashas
   };
+}
+
+export function forecastInterpretationPrompt(forecast) {
+  const monthly = forecast.period === 'monthly';
+  const guidance = monthly
+    ? 'Focus on the next month. Connect the Mars and Venus checkpoints to practical priorities for the coming weeks.'
+    : 'Focus on the next twelve months. Connect Jupiter and Saturn to longer-term opportunities and responsibilities. Explain any dated Dasha change within the window if one is supplied.';
+  const { period, start, end, ascendant, moonSign, natalContext, checkpoints, antardashas } = forecast;
+  return `${guidance}
+Write two short plain-English paragraphs, under 110 words. Start with what matters most in this specific forecast window. Use only the chart facts below and stay within the date range. A transit checkpoint establishes a placement on that date. Use early, middle or later for checkpoints and leave exact dates to the timeline shown in the app. Only name Antardashas listed below. Skip claims about planetary strength or any other Dasha level. Do not predict specific events or give medical, legal or investment advice. Skip greetings, headings, remedies and follow-up questions. The app shows the technical details and one practical step separately.
+${JSON.stringify({ period, start, end, ascendant, moonSign, natalContext, checkpoints, antardashas })}`;
+}
+
+export function checkedForecastSummary(raw, forecast) {
+  const periods = new Set(forecast.antardashas.map(({ planet }) => planet.toLowerCase()));
+  const segmenter = new Intl.Segmenter('en', { granularity:'sentence' });
+  return raw.split(/\n\s*\n/).map(paragraph => [...segmenter.segment(paragraph)].map(({ segment }) => segment.trim())
+    .filter(sentence => {
+      if (/^(?:hello|hi|namaste)[!.]?$/i.test(sentence) || /\b(?:mahadasha|pratyantardasha|very strong|very weak)\b/i.test(sentence)) return false;
+      const references = sentence.matchAll(/\b(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu)(?:['’]s)?\s+(?:antardasha|sub[- ]period|period)\b/gi);
+      return [...references].every(([, planet]) => periods.has(planet.toLowerCase()));
+    }).join(' ')).filter(Boolean).join('\n\n');
 }
 
 export function numerologySummary(data) {

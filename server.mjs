@@ -12,7 +12,7 @@ import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
 import { businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
-import { buildChartForecast, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
+import { buildChartForecast, checkedForecastSummary, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
@@ -345,7 +345,7 @@ async function rahuKetuCalculations(userId,birth,now) {
   }
 }
 
-async function chartForecastFor(userId, birth, window) {
+async function chartForecastFor(userId, birth, window, gender) {
   const profileKey = `${userId}|${cacheKey(birth)}`;
   const day = window.start.toISOString().slice(0,10);
   const optionalCalculation = async (key, endpoint, input) => {
@@ -370,7 +370,17 @@ async function chartForecastFor(userId, birth, window) {
   const needsSchedule = ['monthly','yearly'].includes(window.period);
   const schedule = needsSchedule && ['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)
     ? await optionalCalculation(`antardasha|${profileKey}|${major}`, `sub_vdasha/${major}`, birth) : [];
-  return buildChartForecast({ window, natal, dasha, schedule, samples });
+  const forecast = buildChartForecast({ window, natal, dasha, schedule, samples });
+  if (needsSchedule && forecast.checkpoints.length && ['male','female'].includes(gender) && birth.place?.includes(',')) {
+    const question = window.period === 'monthly'
+      ? 'What should I focus on during the next month according to my birth chart?'
+      : 'What should I focus on during the next twelve months according to my birth chart?';
+    const summary = await createAstroChatReply({ question, birth, gender, language:'en', readingPrompt:forecastInterpretationPrompt(forecast) })
+      .catch(() => '');
+    const checked = checkedForecastSummary(summary, forecast);
+    if (checked) forecast.summary = checked;
+  }
+  return forecast;
 }
 
 function safeFilename(name) {
@@ -797,7 +807,7 @@ export function createServer() {
           const forecastKey = `personal|${userKey}|${window.period}|${window.start.toISOString()}|${window.timeZone}`;
           const result = await cachedSavedForecast(forecastKey, async () => {
             await consumeUsage(currentUser.id,'horoscope',20);
-            return chartForecastFor(currentUser.id,birth,window);
+            return chartForecastFor(currentUser.id,birth,window,profile.gender);
           });
           if (result.data.checkpoints.length < result.data.plannedCheckpoints) savedForecastCache.delete(forecastKey);
           return send(res,200,{type,...result});
