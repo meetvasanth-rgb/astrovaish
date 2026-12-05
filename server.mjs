@@ -13,7 +13,7 @@ import { businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLan
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
-import { buildWealthPdf, buildWealthReading, wealthMajorPeriods, wealthWindow } from './wealth-report.mjs';
+import { divineWealthConfigured, downloadDivineWealth, refreshDivineWealth, startDivineWealth } from './wealth-report.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
@@ -31,6 +31,7 @@ const chartCache = new Map();
 const premiumReportCache = new Map();
 const forecastCache = new Map();
 const savedForecastCache = new Map();
+const wealthReportCache = new Map();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 const FORECAST_TTL = 6 * 60 * 60 * 1000;
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
@@ -232,21 +233,21 @@ export async function forecastProviderCall(endpoint, payload = {}, fetchImpl = f
   return data;
 }
 
-async function cachedSavedForecast(key, run) {
-  const cached = savedForecastCache.get(key);
+async function cachedSavedForecast(key, run, cache = savedForecastCache) {
+  const cached = cache.get(key);
   if (cached && Date.now() - cached.createdAt < FORECAST_TTL) return { data:await cached.result, cacheHit:true };
-  if (savedForecastCache.size >= 512) {
-    for (const [entryKey, entry] of savedForecastCache) {
-      if (Date.now() - entry.createdAt >= FORECAST_TTL) savedForecastCache.delete(entryKey);
+  if (cache.size >= 512) {
+    for (const [entryKey, entry] of cache) {
+      if (Date.now() - entry.createdAt >= FORECAST_TTL) cache.delete(entryKey);
     }
-    if (savedForecastCache.size >= 512) savedForecastCache.delete(savedForecastCache.keys().next().value);
+    if (cache.size >= 512) cache.delete(cache.keys().next().value);
   }
   const entry = { createdAt:Date.now(), result:Promise.resolve().then(run) };
-  savedForecastCache.set(key, entry);
+  cache.set(key, entry);
   try {
     return { data:await entry.result, cacheHit:false };
   } catch (error) {
-    if (savedForecastCache.get(key) === entry) savedForecastCache.delete(key);
+    if (cache.get(key) === entry) cache.delete(key);
     throw error;
   }
 }
@@ -791,38 +792,43 @@ export function createServer() {
     }
     if (req.method === 'POST' && pathname === '/api/wealth-report') {
       try {
-        const { work = 'unspecified' } = await readJson(req);
-        if (!['employment','business','both','unspecified'].includes(work)) return send(res,400,{error:'Choose a valid work situation.'});
+        const { language = 'en', requestId } = await readJson(req);
+        if (!['en','ta','hi'].includes(language)) return send(res,400,{error:'Choose English, Tamil or Hindi.'});
+        if (!divineWealthConfigured()) return send(res,503,{error:'The Wealth Report service is not configured yet.'});
         const profile = await loadBirthProfile(currentUser.id);
         if (!profile?.birth) return send(res,409,{error:'Enter and save your birth details to create this report.',code:'birth_profile_required'});
         const birth = validateBirth(profile.birth);
-        const window = wealthWindow(birth);
-        const profileKey = `${currentUser.id}|${cacheKey(birth)}`;
-        const schedule = async (key, endpoint) => {
-          const { data } = await cachedSavedForecast(key, async () => {
-            const result = await providerCall(endpoint,birth);
-            if (!result.ok || !Array.isArray(result.data) || !result.data.length) {
-              throw new Error('Your Dasha schedule is temporarily unavailable. Please try again.');
-            }
-            return result.data;
-          });
-          return data;
-        };
-        const [natal, majorRows] = await Promise.all([
-          savedNatalChart(currentUser.id,birth),
-          schedule(`wealth-major|${profileKey}`,'major_vdasha')
-        ]);
-        const majors = wealthMajorPeriods(majorRows,window);
-        const subPeriods = new Map(await Promise.all(majors.map(async ({planet}) => {
-          const id = planet.toLowerCase();
-          return [planet,await schedule(`antardasha|${profileKey}|${id}`,`sub_vdasha/${id}`)];
-        })));
-        const reading = buildWealthReading({ chart:chartContext(natal), majors, subPeriods, window, work });
-        const pdf = await buildWealthPdf({ name:profile.name || currentUser.name || 'Astrovaish reader', reading });
+        if (!birth.place || !['male','female'].includes(profile.gender)) {
+          return send(res,409,{error:'Save your birthplace and gender to create the Wealth Report.',code:'birth_profile_required'});
+        }
+        const name = profile.name || currentUser.name || 'Astrovaish reader';
+        const key = JSON.stringify(['divine-wealth',currentUser.id,cacheKey(birth),birth.place,name,profile.gender,language]);
+        if (requestId !== undefined) {
+          const cached = wealthReportCache.get(key);
+          if (!cached || Date.now() - cached.createdAt >= FORECAST_TTL || (await cached.result).id !== requestId) {
+            return send(res,409,{error:'This report request expired or your birth profile changed. Start again from the Wealth tab.'});
+          }
+        }
+        const { data:entry, cacheHit } = await cachedSavedForecast(key,async () => ({
+          id:randomUUID(),job:await startDivineWealth({birth,name,gender:profile.gender,language}),statusRequest:null
+        }),wealthReportCache);
+        if (cacheHit && entry.job.statusUrl) {
+          entry.statusRequest ??= refreshDivineWealth(entry.job)
+            .then(job => { entry.job=job; })
+            .finally(() => { entry.statusRequest=null; });
+          await entry.statusRequest;
+        }
+        if (entry.job.failed) return send(res,502,{error:'The report provider could not finish your Wealth Report.'});
+        if (!entry.job.pdfUrl) return send(res,202,{status:'processing',requestId:entry.id},{'Retry-After':'3'});
+        const pdf = await downloadDivineWealth(entry.job);
         res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="astrovaish-wealth-report.pdf"','Cache-Control':'no-store'});
         return res.end(pdf);
       } catch (error) {
-        return send(res,400,{error:error instanceof SyntaxError?'Invalid wealth report request.':error.message});
+        if (error instanceof SyntaxError) return send(res,400,{error:'Invalid wealth report data.'});
+        if (error instanceof TypeError || ['TimeoutError','AbortError'].includes(error.name)) {
+          return send(res,503,{error:'The Wealth Report service is temporarily unavailable. Please try again.'});
+        }
+        return send(res,502,{error:error.message});
       }
     }
     if (req.method === 'POST' && pathname === '/api/forecast') {

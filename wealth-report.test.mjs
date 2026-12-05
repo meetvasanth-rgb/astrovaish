@@ -1,87 +1,86 @@
 import { Readable } from 'node:stream';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chartContext } from './ai-chat.mjs';
 import { createSession, registerUser, saveBirthProfile } from './auth.mjs';
 import { createServer } from './server.mjs';
-import { buildWealthReading, wealthMajorPeriods, wealthWindow } from './wealth-report.mjs';
+import { startDivineWealth } from './wealth-report.mjs';
 
-const birth = { day:12,month:3,year:1985,hour:9,min:40,lat:13.08,lon:80.27,tzone:5.5 };
-const planets = [
-  { name:'Ascendant',sign:'Aries' },{ name:'Sun',sign:'Taurus' },
-  { name:'Moon',sign:'Virgo' },{ name:'Mars',sign:'Taurus' },
-  { name:'Mercury',sign:'Gemini' },{ name:'Jupiter',sign:'Virgo' },
-  { name:'Venus',sign:'Gemini' },{ name:'Saturn',sign:'Virgo' },
-  { name:'Rahu',sign:'Cancer' },{ name:'Ketu',sign:'Capricorn' }
-];
-const rows = [
-  {planet:'Jupiter',start:'31-5-2014',end:'31-5-2030'},
-  {planet:'Saturn',start:'31-5-2030',end:'31-5-2049'}
-];
-const sub = new Map([
-  ['Jupiter',[
-    {planet:'Moon',start:'30-9-2025',end:'30-1-2027'},
-    {planet:'Mars',start:'30-1-2027',end:'1-1-2028'},
-    {planet:'Rahu',start:'1-1-2028',end:'31-5-2030'}
-  ]],
-  ['Saturn',[{planet:'Saturn',start:'31-5-2030',end:'5-6-2033'}]]
-]);
+const birth = { day:12,month:3,year:1985,hour:9,min:40,lat:13.08,lon:80.27,tzone:5.5,place:'Chennai, India' };
+const env = { DIVINEAPI_ACCESS_TOKEN:'sample-token',DIVINEAPI_API_KEY:'sample-key',DIVINEAPI_COMPANY_MOBILE:'' };
+const statusUrl = 'https://pdf.divineapi.com/api/v1/reports/sample/status?token=private';
+const pdfUrl = 'https://pdf.divineapi.com/reports/pdfs/sample.pdf?token=private';
 
-test('wealth themes change with the chart and the five-year timeline crosses a major Dasha', () => {
-  const window = wealthWindow(birth,new Date('2026-12-05T10:00:00Z'));
-  const majors = wealthMajorPeriods(rows,window);
-  const read = (chart,work,subPeriods=sub) => buildWealthReading({chart:chartContext(chart),majors,subPeriods,window,work});
-  const business = read(planets,'business');
-  assert.match(business.income[0].body,/own business/);
-  assert.match(business.property.body,/property with borrowing/);
-  assert.match(business.property.evidence,/Moon in house 6/);
-  assert.deepEqual(business.timeline.map(period=>period.major),['Jupiter','Jupiter','Jupiter','Saturn']);
-  assert.equal(new Date(business.timeline[1].start).toISOString().slice(0,10),'2027-01-30');
-  const different = read(planets.map(row=>row.name==='Ascendant'?{...row,sign:'Cancer'}:row),'employment');
-  assert.notEqual(business.property.evidence,different.property.evidence);
-  assert.notEqual(business.timeline[0].title,different.timeline[0].title);
-  assert.match(different.income[0].body,/employed role/);
-  assert.throws(()=>read(planets,'business',new Map([['Jupiter',sub.get('Jupiter')]])),/full five-year Dasha schedule/);
+test('DivineAPI uses live server credentials and rejects status URLs on untrusted hosts', async () => {
+  await assert.rejects(startDivineWealth({birth,name:'Demo Reader',gender:'male',language:'ta'},env,async (url,options) => {
+    assert.equal(url,'https://pdf.divineapi.com/api/v1/reports/generate');
+    assert.equal(options.headers.Authorization,'Bearer sample-token');
+    assert.equal(options.headers['x-api-key'],'sample-key');
+    assert.equal(options.redirect,'error');
+    const body = JSON.parse(options.body);
+    assert.equal(body.report_type,'wealth-finance-report');
+    assert.equal(body.lan,'tm');
+    assert.equal(body.year,1985);
+    assert.equal(body.company_name,'Astrovaish');
+    assert.equal(body.company_mobile,'');
+    return Response.json({status:'processing',statusUrl:'https://elsewhere.example/api/v1/reports/sample/status'});
+  }),/invalid report link/);
 });
 
-test('wealth PDF is private and uses the saved chart plus major and sub-period calculations', async t => {
-  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-05T10:00:00Z')});
-  const priorToken = process.env.ASTROLOGY_ACCESS_TOKEN;
-  process.env.ASTROLOGY_ACCESS_TOKEN = 'wealth-test-only';
+test('a provider rejection for a missing branding phone is explained without substituting a number', async () => {
+  await assert.rejects(startDivineWealth({birth,name:'Demo Reader',gender:'male',language:'en'},env,
+    async () => Response.json({details:['Please enter company mobile number']},{status:422})),/requires a company phone number/);
+});
+
+test('wealth reports stay private and rechecking a report reuses a single vendor generation', async t => {
+  const previous = Object.fromEntries(Object.keys(env).map(key => [key,process.env[key]]));
+  Object.assign(process.env,env);
   t.after(() => {
-    if (priorToken === undefined) delete process.env.ASTROLOGY_ACCESS_TOKEN;
-    else process.env.ASTROLOGY_ACCESS_TOKEN = priorToken;
+    for (const [key,value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
-  const calls = [];
-  t.mock.method(globalThis,'fetch',async (url,opts) => {
-    const endpoint = new URL(url).pathname.slice(4);
-    assert.equal(JSON.parse(opts.body).year,birth.year);
-    calls.push(endpoint);
-    if (endpoint === 'planets') return Response.json(planets);
-    if (endpoint === 'major_vdasha') return Response.json(rows);
-    return Response.json(sub.get(endpoint.endsWith('saturn') ? 'Saturn' : 'Jupiter'));
+  let starts=0, checks=0;
+  t.mock.method(globalThis,'fetch',async (url,options) => {
+    if (options.method === 'POST') {
+      starts++;
+      assert.equal(JSON.parse(options.body).year,birth.year);
+      return Response.json({status:'processing',statusUrl});
+    }
+    assert.equal(options.headers,undefined);
+    if (url === statusUrl) {
+      checks++;
+      return Response.json({status:'completed',pdfUrl});
+    }
+    assert.equal(url,pdfUrl);
+    return new Response('%PDF-1.7 sample',{headers:{'Content-Type':'application/pdf'}});
   });
-  const server = createServer();
-  const request = cookie => new Promise(resolve => {
-    const req = Readable.from([Buffer.from(JSON.stringify({work:'business',birth:{year:2001}}))]);
-    Object.assign(req,{method:'POST',url:'/api/wealth-report',headers:cookie ? {cookie} : {}});
+  const server=createServer();
+  const request=(cookie,payload={language:'en',birth:{year:2001}})=>new Promise(resolve=>{
+    const req=Readable.from([Buffer.from(JSON.stringify(payload))]);
+    Object.assign(req,{method:'POST',url:'/api/wealth-report',headers:cookie?{cookie}:{}});
     server.emit('request',req,{
-      writeHead(status,headers) { this.status=status; this.headers=headers; },
-      end(body) { resolve({status:this.status,headers:this.headers,body}); }
+      writeHead(status,headers){this.status=status;this.headers=headers;},
+      end(body){resolve({status:this.status,headers:this.headers,body});}
     });
   });
-  const unsigned = await request();
-  assert.equal(unsigned.status,401);
-  assert.deepEqual(calls,[]);
-  const user = await registerUser({name:'Wealth Test',email:'wealth-report-test@example.com',password:'test-password-wealth'});
-  const session = await createSession(user.id);
-  const cookie = `astrovaish_session=${session.token}`;
+  assert.equal((await request()).status,401);
+  assert.equal(starts,0);
+  const user=await registerUser({name:'Wealth Test',email:'divine-wealth-test@example.com',password:'test-password-wealth'});
+  const session=await createSession(user.id);
+  const cookie=`astrovaish_session=${session.token}`;
   assert.equal((await request(cookie)).status,409);
   await saveBirthProfile(user.id,{name:'Sample Reader',gender:'male',birth});
-  const report = await request(cookie);
-  assert.equal(report.status,200,report.status === 200 ? '' : String(report.body));
+  const pending=await request(cookie);
+  assert.equal(pending.status,202);
+  assert.doesNotMatch(pending.body,/divineapi\.com|token=private/);
+  const {requestId}=JSON.parse(pending.body);
+  assert.equal((await request(cookie,{language:'ta',requestId})).status,409);
+  const report=await request(cookie,{language:'en',requestId});
+  assert.equal(report.status,200);
   assert.equal(report.headers['Content-Type'],'application/pdf');
-  assert.equal(report.headers['Cache-Control'],'no-store');
-  assert.match(report.body.subarray(0,12).toString(),/^%PDF/);
-  assert.deepEqual([...calls].sort(),['major_vdasha','planets','sub_vdasha/jupiter','sub_vdasha/saturn']);
+  assert.match(report.body.toString(),/^%PDF-/);
+  assert.equal((await request(cookie)).status,200);
+  assert.equal(starts,1);
+  assert.equal(checks,1);
 });
