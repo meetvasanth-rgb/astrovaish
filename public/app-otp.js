@@ -44,8 +44,6 @@ let aiChildPlaceRequest;
 let aiChildPlaceTimer;
 let aiChildMatches = [];
 const aiQuestion = document.querySelector('#ai-question');
-const aiSuggestionTitle = document.querySelector('#ai-suggestion-title');
-const aiSuggestedQuestions = document.querySelector('#ai-suggested-questions');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
 const aiSpecialist = document.querySelector('#ai-specialist');
@@ -464,7 +462,6 @@ const astrologerSuggestionTopics = [
 
 const astrologerQuestions = {
   en: {
-    headings: ['Try asking', 'Follow-up questions'],
     starter: ['What does my current Dasha suggest I should focus on?'],
     child: ['What strengths and interests can I help my child explore?', 'How can I support my child’s study habits?'],
     general: ['What should I be careful about in my current Dasha?', 'When does my next Dasha phase begin, and what may change?'],
@@ -473,7 +470,6 @@ const astrologerQuestions = {
     peyarchi: ['How might the Rahu–Ketu shift affect my work and home life?', 'What should I pay attention to in the first few months after the Rahu–Ketu shift?']
   },
   ta: {
-    headings: ['கேட்டுப் பாருங்கள்', 'தொடர்ந்து கேட்கலாம்'],
     starter: ['இப்போது நடக்கும் தசையில் நான் எதில் கவனம் செலுத்த வேண்டும்?'],
     child: ['என் குழந்தையின் திறமைகளையும் ஆர்வங்களையும் எப்படி ஊக்குவிக்கலாம்?', 'என் குழந்தையின் படிப்புப் பழக்கத்தை எப்படி மேம்படுத்த உதவலாம்?'],
     general: ['இப்போது நடக்கும் தசையில் நான் எதில் கவனமாக இருக்க வேண்டும்?', 'என் தசையின் அடுத்த கட்டம் எப்போது தொடங்கும்? என்ன மாறலாம்?'],
@@ -482,7 +478,6 @@ const astrologerQuestions = {
     peyarchi: ['ராகு–கேது பெயர்ச்சி என் வேலை மற்றும் குடும்ப வாழ்க்கையை எப்படிப் பாதிக்கலாம்?', 'ராகு–கேது பெயர்ச்சிக்குப் பிந்தைய முதல் சில மாதங்களில் எதில் கவனம் செலுத்த வேண்டும்?']
   },
   hi: {
-    headings: ['यह सवाल पूछें', 'आगे के सवाल'],
     starter: ['मेरी वर्तमान दशा के अनुसार मुझे किस बात पर ध्यान देना चाहिए?'],
     child: ['मैं अपने बच्चे की रुचियों और खूबियों को कैसे प्रोत्साहित करूँ?', 'मैं अपने बच्चे की पढ़ाई की आदतें सुधारने में कैसे मदद करूँ?'],
     general: ['वर्तमान दशा में मुझे किस बात को लेकर सावधान रहना चाहिए?', 'मेरी दशा का अगला दौर कब शुरू होगा और क्या बदल सकता है?'],
@@ -492,13 +487,7 @@ const astrologerQuestions = {
   }
 };
 
-function useAiSuggestion(question) {
-  aiQuestion.value = question;
-  aiQuestion.focus();
-  aiQuestion.setSelectionRange(question.length, question.length);
-}
-
-function renderAiSuggestions() {
+function updateAiSuggestion() {
   const language = aiLanguage.value !== 'auto' ? aiLanguage.value
     : /\p{Script=Tamil}/u.test(aiLastAnsweredQuestion) ? 'ta'
       : /\p{Script=Devanagari}/u.test(aiLastAnsweredQuestion) ? 'hi' : 'en';
@@ -506,37 +495,27 @@ function renderAiSuggestions() {
   const topic = aiChartSource.value === 'child' ? 'child'
     : aiLastAnsweredQuestion ? astrologerSuggestionTopics.find(([, pattern]) => pattern.test(aiLastAnsweredQuestion))?.[0] || 'general'
       : 'starter';
-  const alternateQuestions = topic === 'child' ? [] : copy.general;
-  const questions = [...new Set([...copy[topic], ...alternateQuestions])]
-    .filter(question => question !== aiLastAnsweredQuestion).slice(0, aiLastAnsweredQuestion || topic === 'child' ? 2 : 1);
-  aiSuggestionTitle.textContent = copy.headings[Number(Boolean(aiLastAnsweredQuestion))];
-  aiSuggestionTitle.lang = language;
-  aiSuggestedQuestions.lang = language;
-  aiSuggestedQuestions.replaceChildren(...questions.map(question => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = question;
-    button.addEventListener('click', () => useAiSuggestion(question));
-    return button;
-  }));
+  aiQuestion.placeholder = copy[topic].find(question => question !== aiLastAnsweredQuestion) || '';
+  aiQuestion.lang = language;
 }
 
 aiQuestion.addEventListener('keydown', event => {
-  if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || aiQuestion.value.trim()) return;
-  const suggestion = aiSuggestedQuestions.firstElementChild;
+  if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing || aiQuestion.value) return;
+  const suggestion = aiQuestion.placeholder;
   if (!suggestion || aiSend.disabled) return;
   event.preventDefault();
-  useAiSuggestion(suggestion.textContent);
+  aiQuestion.value = suggestion;
+  aiQuestion.setSelectionRange(suggestion.length, suggestion.length);
 });
-aiLanguage.addEventListener('change', renderAiSuggestions);
-renderAiSuggestions();
+aiLanguage.addEventListener('change', updateAiSuggestion);
+updateAiSuggestion();
 
 function renderAiHistory(messages) {
   aiChatLog.replaceChildren();
   const lastReplyIndex = messages.findLastIndex(item => item.role === 'assistant');
   aiLastAnsweredQuestion = lastReplyIndex >= 0
     ? messages.slice(0, lastReplyIndex).findLast(item => item.role === 'user')?.content || '' : '';
-  renderAiSuggestions();
+  updateAiSuggestion();
   if (!messages.length) {
     const prompt = aiSpecialist.value === 'compare'
       ? 'Ask one question to see all three answers together.'
@@ -577,7 +556,7 @@ function updateAiChartSource() {
 aiChartSource.addEventListener('change', () => {
   aiLastAnsweredQuestion = '';
   updateAiChartSource();
-  renderAiSuggestions();
+  updateAiSuggestion();
 });
 aiChildPlace.addEventListener('input', () => {
   clearTimeout(aiChildPlaceTimer);
@@ -647,7 +626,7 @@ async function askAstrologer(details, question, specialist, language) {
       aiChartSource.value = 'child';
       aiLastAnsweredQuestion = '';
       updateAiChartSource();
-      renderAiSuggestions();
+      updateAiSuggestion();
       message(aiMessage, result.reply);
       aiChatForm.elements['child-date'].focus();
       return;
@@ -667,7 +646,7 @@ async function askAstrologer(details, question, specialist, language) {
     if (aiQuestion.value.trim() === question) aiQuestion.value = '';
     if (!comparing || result.answers.some(answer => answer.reply)) {
       aiLastAnsweredQuestion = question;
-      renderAiSuggestions();
+      updateAiSuggestion();
     }
   } catch (error) {
     if (currentUser === user) message(aiMessage, error.message, 'error');

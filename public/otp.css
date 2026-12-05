@@ -46,12 +46,7 @@
 .ai-chat-form [hidden] { display: none; }
 .ai-chat-form textarea { width: 100%; min-height: 92px; resize: vertical; background: #fff; border: 1px solid #d8d5cc; border-radius: 8px; padding: 12px; color: var(--ink); font: inherit; }
 .ai-chat-form textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b77a1e16; }
-.ai-question-shortcut, .ai-suggestions p { margin: 0; color: var(--soft); font-size: .8rem; }
-.ai-suggestions p { font-weight: 650; margin-bottom: 6px; }
-#ai-suggested-questions { display: flex; flex-wrap: wrap; gap: 6px; }
-#ai-suggested-questions button { width: auto; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: .8rem; text-align: start; }
-#ai-suggested-questions button:hover { background: var(--teal-soft); }
-#ai-suggested-questions button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.ai-chat-form textarea::placeholder { color: var(--soft); opacity: 1; }
 .ai-disclaimer { font-size: .72rem !important; color: var(--soft); margin-top: 16px; }
 
 .forecast-actions button[aria-pressed="true"] { background: var(--ink); }
