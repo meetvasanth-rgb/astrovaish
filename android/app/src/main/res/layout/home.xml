@@ -1,0 +1,95 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/home"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="true"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="22dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/app_name"
+                android:textColor="@color/teal"
+                android:textSize="23sp" />
+
+            <Button
+                android:id="@+id/home_sign_out"
+                style="@android:style/Widget.Material.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:text="@string/sign_out"
+                android:textAllCaps="false"
+                android:textColor="@color/teal" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="198dp"
+            android:layout_marginTop="18dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ganesha" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:accessibilityHeading="true"
+            android:fontFamily="serif"
+            android:text="@string/title"
+            android:textColor="@color/ink"
+            android:textSize="34sp" />
+
+        <Button
+            android:id="@+id/open_site"
+            style="@style/ServiceButton"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/button_primary"
+            android:gravity="center"
+            android:text="@string/open_site"
+            android:textColor="@android:color/white" />
+
+        <Button
+            android:id="@+id/open_kundli"
+            style="@style/ServiceButton"
+            android:text="@string/open_kundli" />
+
+        <Button
+            android:id="@+id/open_astrologers"
+            style="@style/ServiceButton"
+            android:text="@string/open_astrologers" />
+
+        <Button
+            android:id="@+id/open_tarot"
+            style="@style/ServiceButton"
+            android:text="@string/open_tarot" />
+
+        <Button
+            android:id="@+id/open_privacy"
+            style="@android:style/Widget.Material.Button.Borderless"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="@string/privacy_policy"
+            android:textAllCaps="false"
+            android:textColor="@color/teal" />
+    </LinearLayout>
+</ScrollView>

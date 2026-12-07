@@ -1,5 +1,6 @@
 const accountButton = document.querySelector('#account-button');
 const logoutButton = document.querySelector('#logout-button');
+const logoutMessage = document.querySelector('#logout-message');
 const welcomeName = document.querySelector('#welcome-name');
 const accountNote = document.querySelector('#account-note');
 const birthForm = document.querySelector('#birth-form');
@@ -11,6 +12,14 @@ const saveProfileMessage = document.querySelector('#save-profile-message');
 const profileDialog = document.querySelector('#profile-dialog');
 const profileClose = document.querySelector('#profile-close');
 const profileEdit = document.querySelector('#profile-edit');
+const deletionDialog = document.querySelector('#delete-account-dialog');
+const deletionForm = document.querySelector('#delete-account-form');
+const deletionChannel = document.querySelector('#delete-code-channel');
+const deletionCodeLabel = document.querySelector('#delete-code-label');
+const sendDeletionCode = document.querySelector('#send-delete-code');
+const confirmDeletion = document.querySelector('#confirm-delete-account');
+const cancelDeletion = document.querySelector('#cancel-delete-account');
+const deletionMessage = document.querySelector('#delete-account-message');
 const profileContact = document.querySelector('#profile-contact');
 const profileBirth = document.querySelector('#profile-birth');
 const profileBirthMessage = document.querySelector('#profile-birth-message');
@@ -76,6 +85,8 @@ const otpSent = document.querySelector('#otp-sent');
 const otpMessage = document.querySelector('#otp-message');
 
 let currentUser = null;
+let deletionChallenge = '';
+let deletionPending = false;
 let profileRequest = null;
 let pendingAction = null;
 let challengeId = null;
@@ -156,6 +167,7 @@ function clearProfileDetails() {
   profileChartSection.hidden = true;
   message(profileBirthMessage);
   message(profileChartMessage);
+  message(logoutMessage);
 }
 
 const birthDateFormat = new Intl.DateTimeFormat('en-IN', {dateStyle:'long', timeZone:'UTC'});
@@ -219,6 +231,7 @@ function showSignedOut() {
   saveBirthButton.hidden = true;
   saveProfileMessage.hidden = true;
   if (profileDialog.open) profileDialog.close();
+  if (deletionDialog.open) deletionDialog.close();
   clearProfileDetails();
   if (hadAccount) {
     birthForm.reset();
@@ -266,7 +279,7 @@ function verificationContact() {
   return `${otpCountry.value}${localNumber}`;
 }
 
-function openOtp(action = null) {
+function openOtp(action = null, title = 'Continue to your report') {
   pendingAction = action;
   challengeId = null;
   otpContactForm.hidden = false;
@@ -274,6 +287,7 @@ function openOtp(action = null) {
   otpContactForm.reset();
   updateContactField();
   message(otpMessage);
+  document.querySelector('#otp-title').textContent = title;
   otpDialog.showModal();
 }
 
@@ -338,7 +352,89 @@ profileEdit.addEventListener('click', () => {
   profileDialog.close();
   birthForm.elements.name.focus();
 });
-logoutButton.addEventListener('click', async () => { await fetch('/api/auth/logout',{method:'POST'}); showSignedOut(); });
+
+function openAccountDeletion() {
+  if (!currentUser || deletionDialog.open) return;
+  if (profileDialog.open) profileDialog.close();
+  deletionForm.reset();
+  deletionChallenge = '';
+  deletionChannel.replaceChildren();
+  if (currentUser.email) deletionChannel.add(new Option('Email', 'email'));
+  if (currentUser.phone) {
+    deletionChannel.add(new Option('SMS', 'sms'));
+    deletionChannel.add(new Option('WhatsApp', 'whatsapp'));
+  }
+  deletionCodeLabel.hidden = true;
+  deletionForm.elements.code.disabled = true;
+  sendDeletionCode.textContent = 'Send verification code';
+  confirmDeletion.disabled = true;
+  message(deletionMessage);
+  deletionDialog.showModal();
+}
+
+function setDeletionPending(pending) {
+  deletionPending = pending;
+  sendDeletionCode.disabled = pending;
+  deletionChannel.disabled = pending;
+  cancelDeletion.disabled = pending;
+  confirmDeletion.disabled = pending || !deletionChallenge;
+}
+
+document.querySelector('#profile-delete').addEventListener('click', openAccountDeletion);
+cancelDeletion.addEventListener('click', () => deletionDialog.close());
+deletionDialog.addEventListener('cancel', event => { if (deletionPending) event.preventDefault(); });
+sendDeletionCode.addEventListener('click', async () => {
+  if (deletionPending) return;
+  setDeletionPending(true);
+  message(deletionMessage, 'Sending your verification code…');
+  try {
+    const result = await requestJson('/api/account/deletion-code', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({channel:deletionChannel.value})
+    });
+    deletionChallenge = result.challengeId;
+    deletionCodeLabel.hidden = false;
+    deletionForm.elements.code.disabled = false;
+    deletionForm.elements.code.value = '';
+    sendDeletionCode.textContent = 'Send a new code';
+    message(deletionMessage, `Code sent to ${result.destination}.`);
+    deletionForm.elements.code.focus();
+  } catch (error) {
+    message(deletionMessage, error.message, 'error');
+  } finally {
+    setDeletionPending(false);
+  }
+});
+deletionForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (deletionPending || !deletionChallenge || !deletionForm.elements.confirmed.checked) return;
+  setDeletionPending(true);
+  message(deletionMessage, 'Deleting your account…');
+  try {
+    await requestJson('/api/account', {
+      method:'DELETE', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({challengeId:deletionChallenge,code:deletionForm.elements.code.value,confirmed:true})
+    });
+    showSignedOut();
+    location.replace('/delete-account?deleted=1');
+  } catch (error) {
+    message(deletionMessage, error.message, 'error');
+  } finally {
+    setDeletionPending(false);
+  }
+});
+logoutButton.addEventListener('click', async () => {
+  logoutButton.disabled = true;
+  message(logoutMessage, 'Signing out…');
+  try {
+    await requestJson('/api/auth/logout', {method:'POST'});
+    showSignedOut();
+    location.replace('/?signed-out=1');
+  } catch {
+    message(logoutMessage, 'Could not sign out. Check your connection and try again.', 'error');
+  } finally {
+    logoutButton.disabled = false;
+  }
+});
 
 function usePlaceSuggestion() {
   const option = [...placeOptions.options].find(item => item.value === placeInput.value);
@@ -529,12 +625,17 @@ updateAiSuggestion();
 function appendAiMessage(item, specialist) {
   if (!item.answers) {
     const bubble = aiBubble(item.role, item.content, specialist);
+    if (item.role === 'assistant') bubble.append(reportReplyButton(specialist, item.content, aiLanguage.value));
     aiChatLog.append(bubble);
     return bubble;
   }
   const group = document.createElement('div');
   group.className = 'ai-comparison-answers';
-  for (const answer of item.answers) group.append(aiBubble('assistant', answer.reply || answer.error, answer.specialist));
+  for (const answer of item.answers) {
+    const bubble = aiBubble('assistant', answer.reply || answer.error, answer.specialist);
+    if (answer.reply) bubble.append(reportReplyButton(answer.specialist, answer.reply, aiLanguage.value));
+    group.append(bubble);
+  }
   aiChatLog.append(group);
   return group;
 }
@@ -970,4 +1071,11 @@ async function generateForecast(button) {
 
 forecastButtons.forEach(button=>button.addEventListener('click',()=>withVerifiedAccount(()=>generateForecast(button))));
 
-requestJson('/api/auth/me').then(result=>showUser(result.user)).catch(showSignedOut);
+const goToAccountDeletion = new URLSearchParams(location.search).get('delete-account') === '1';
+requestJson('/api/auth/me').then(result => {
+  showUser(result.user);
+  if (goToAccountDeletion) openAccountDeletion();
+}).catch(() => {
+  showSignedOut();
+  if (goToAccountDeletion) openOtp(openAccountDeletion, 'Sign in to delete your account');
+});

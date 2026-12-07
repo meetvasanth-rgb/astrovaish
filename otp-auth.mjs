@@ -6,6 +6,7 @@ const OTP_MINUTES = 10;
 const memoryChallenges = new Map();
 const memoryContacts = new Map();
 let pool = null;
+const usesTestCode = env => env.OTP_TEST_MODE === 'true' && !env.RAILWAY_ENVIRONMENT;
 
 function normaliseEmail(value) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -94,10 +95,12 @@ export async function initialiseOtpAccounts(env = process.env) {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS astrovaish_otp_contact_created ON astrovaish_otp_challenges(contact, created_at DESC);
+    ALTER TABLE astrovaish_otp_challenges ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'sign-in';
+    ALTER TABLE astrovaish_otp_challenges ADD COLUMN IF NOT EXISTS verify_attempts integer NOT NULL DEFAULT 0;
   `);
 }
 
-export async function requestOtp({ name, channel, contact }, env = process.env, fetchImpl = fetch) {
+export async function requestOtp({ name, channel, contact }, env = process.env, fetchImpl = fetch, purpose = 'sign-in') {
   const selected = cleanChannel(channel);
   const cleanContact = selected === 'email' ? normaliseEmail(contact) : normalisePhone(contact);
   const cleanUserName = cleanName(name);
@@ -114,7 +117,7 @@ export async function requestOtp({ name, channel, contact }, env = process.env, 
   let testCode = null;
   let verifySalt = null;
   let verifyHash = null;
-  if (env.OTP_TEST_MODE === 'true') {
+  if (usesTestCode(env)) {
     testCode = '123456';
     providerRequestId = `test-${id}`;
     verifySalt = randomBytes(16).toString('hex');
@@ -124,20 +127,20 @@ export async function requestOtp({ name, channel, contact }, env = process.env, 
     const identifier = selected === 'email' ? cleanContact : cleanContact.slice(1);
     providerRequestId = await msg91('https://api.msg91.com/api/v5/widget/sendOtp', { widgetId, identifier }, env, fetchImpl);
   }
-  const challenge = { id, channel:selected, contact:cleanContact, name:cleanUserName, providerRequestId, verifySalt, verifyHash, expiresAt, createdAt:Date.now() };
+  const challenge = { id, channel:selected, contact:cleanContact, name:cleanUserName, providerRequestId, verifySalt, verifyHash, expiresAt, purpose, createdAt:Date.now() };
   if (pool) {
     await pool.query('DELETE FROM astrovaish_otp_challenges WHERE expires_at < now()');
-    await pool.query('INSERT INTO astrovaish_otp_challenges (id,channel,contact,name,provider_request_id,verify_salt,verify_hash,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, selected, cleanContact, cleanUserName, providerRequestId, verifySalt, verifyHash, expiresAt]);
+    await pool.query('INSERT INTO astrovaish_otp_challenges (id,channel,contact,name,provider_request_id,verify_salt,verify_hash,expires_at,purpose) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, selected, cleanContact, cleanUserName, providerRequestId, verifySalt, verifyHash, expiresAt,purpose]);
   } else memoryChallenges.set(id, challenge);
   return { challengeId:id, destination:masked(selected, cleanContact), channel:selected, ...(testCode ? { testCode } : {}) };
 }
 
 async function loadChallenge(id) {
   if (pool) {
-    const result = await pool.query('SELECT id,channel,contact,name,provider_request_id,verify_salt,verify_hash,expires_at FROM astrovaish_otp_challenges WHERE id=$1', [id]);
+    const result = await pool.query('SELECT id,channel,contact,name,provider_request_id,verify_salt,verify_hash,expires_at,purpose FROM astrovaish_otp_challenges WHERE id=$1', [id]);
     if (!result.rowCount) return null;
     const row = result.rows[0];
-    return { id:row.id, channel:row.channel, contact:row.contact, name:row.name, providerRequestId:row.provider_request_id, verifySalt:row.verify_salt, verifyHash:row.verify_hash, expiresAt:new Date(row.expires_at) };
+    return { id:row.id, channel:row.channel, contact:row.contact, name:row.name, providerRequestId:row.provider_request_id, verifySalt:row.verify_salt, verifyHash:row.verify_hash, expiresAt:new Date(row.expires_at), purpose:row.purpose };
   }
   return memoryChallenges.get(id) || null;
 }
@@ -160,11 +163,25 @@ async function accountFor(challenge) {
   return user;
 }
 
-export async function verifyOtp({ challengeId, code }, env = process.env, fetchImpl = fetch) {
+async function verifyChallenge({ challengeId, code }, env, fetchImpl, purpose, user) {
   if (typeof challengeId !== 'string' || !/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{4,9}$/.test(String(code || ''))) throw new Error('Enter the verification code.');
   const challenge = await loadChallenge(challengeId);
-  if (!challenge || challenge.expiresAt < new Date()) throw new Error('This code has expired. Request a new one.');
-  if (env.OTP_TEST_MODE === 'true') {
+  const contact = challenge?.channel === 'email' ? user?.email : user?.phone;
+  if (!challenge || challenge.purpose !== purpose || challenge.expiresAt < new Date()
+      || (user && contact !== challenge.contact)) throw new Error('This code is invalid or has expired. Request a new one.');
+  if (purpose === 'delete-account') {
+    if (pool) {
+      const attempt = await pool.query(`
+        UPDATE astrovaish_otp_challenges SET verify_attempts=verify_attempts+1
+        WHERE id=$1 AND expires_at>now() AND verify_attempts<5
+      `, [challenge.id]);
+      if (!attempt.rowCount) throw new Error('Too many attempts. Request a new verification code.');
+    } else {
+      challenge.verifyAttempts = (challenge.verifyAttempts || 0) + 1;
+      if (challenge.verifyAttempts > 5) throw new Error('Too many attempts. Request a new verification code.');
+    }
+  }
+  if (usesTestCode(env)) {
     const supplied = Buffer.from(hash(`${challenge.verifySalt}:${String(code)}`), 'hex');
     const expected = Buffer.from(challenge.verifyHash, 'hex');
     if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) throw new Error('That code is incorrect. Please try again.');
@@ -175,8 +192,32 @@ export async function verifyOtp({ challengeId, code }, env = process.env, fetchI
     const providerContact = challenge.channel === 'email' ? normaliseEmail(verified) : normalisePhone(String(verified).startsWith('+') ? verified : `+${verified}`);
     if (providerContact !== challenge.contact) throw new Error('The verified contact did not match this request.');
   }
-  const user = await accountFor(challenge);
-  if (pool) await pool.query('DELETE FROM astrovaish_otp_challenges WHERE contact=$1', [challenge.contact]);
-  else for (const [id,item] of memoryChallenges) if (item.contact === challenge.contact) memoryChallenges.delete(id);
-  return user;
+  if (pool) {
+    const consumed = await pool.query('DELETE FROM astrovaish_otp_challenges WHERE id=$1 AND expires_at>now()', [challenge.id]);
+    if (!consumed.rowCount) throw new Error('This code has already been used. Request a new one.');
+  } else if (!memoryChallenges.delete(challenge.id)) {
+    throw new Error('This code has already been used. Request a new one.');
+  }
+  return challenge;
+}
+
+export async function verifyOtp(input, env = process.env, fetchImpl = fetch) {
+  return accountFor(await verifyChallenge(input, env, fetchImpl, 'sign-in'));
+}
+
+export function requestDeletionCode(user, channel, env = process.env, fetchImpl = fetch) {
+  const contact = channel === 'email' ? user.email : user.phone;
+  if (!contact) throw new Error('Choose a verification method linked to your account.');
+  return requestOtp({ name:user.name, channel, contact }, env, fetchImpl, 'delete-account');
+}
+
+export function verifyDeletionCode(user, input, env = process.env, fetchImpl = fetch) {
+  return verifyChallenge(input, env, fetchImpl, 'delete-account', user);
+}
+
+export function forgetOtpAccount(user) {
+  for (const [key, record] of memoryContacts) if (record.id === user.id) memoryContacts.delete(key);
+  for (const [key, challenge] of memoryChallenges) {
+    if (challenge.contact === user.email || challenge.contact === user.phone) memoryChallenges.delete(key);
+  }
 }

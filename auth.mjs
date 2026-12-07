@@ -8,6 +8,7 @@ const memoryUsers = new Map();
 const memorySessions = new Map();
 const memoryUsage = new Map();
 const memoryBirthProfiles = new Map();
+const memoryReplyReports = new Map();
 let pool = null;
 
 export function rememberPasswordlessUser(user) {
@@ -69,7 +70,87 @@ export async function initialiseAccounts(env = process.env) {
       profile jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS astrovaish_reply_reports (
+      id text PRIMARY KEY,
+      user_id text REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      source text NOT NULL,
+      reason text NOT NULL,
+      excerpt text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      reviewed_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS astrovaish_reply_reports_created
+      ON astrovaish_reply_reports (created_at);
+    CREATE TABLE IF NOT EXISTS astrovaish_processor_refs (
+      user_id text NOT NULL REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      provider text NOT NULL,
+      reference text NOT NULL,
+      PRIMARY KEY (user_id, provider, reference)
+    );
+    CREATE TABLE IF NOT EXISTS astrovaish_processor_deletions (
+      provider text NOT NULL,
+      reference text NOT NULL,
+      requested_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (provider, reference)
+    );
   `);
+  const purge = () => pool.query("DELETE FROM astrovaish_reply_reports WHERE created_at < now() - interval '90 days'");
+  await purge();
+  setInterval(() => purge().catch(error => console.error('Reply report cleanup failed:', error.code)), 86_400_000).unref();
+}
+
+export async function saveReplyReport({ userId, source, reason, excerpt }) {
+  const id = randomUUID();
+  if (pool) {
+    await pool.query(`
+      INSERT INTO astrovaish_reply_reports (id,user_id,source,reason,excerpt)
+      VALUES ($1,$2,$3,$4,$5)
+    `, [id,userId,source,reason,excerpt]);
+  } else {
+    if (memoryReplyReports.size >= 500) memoryReplyReports.delete(memoryReplyReports.keys().next().value);
+    memoryReplyReports.set(id, { userId, source, reason, excerpt });
+  }
+  return id;
+}
+
+export async function rememberProcessorReference(userId, provider, reference) {
+  if (!pool || typeof reference !== 'string' || !reference || reference.length > 2048) return;
+  await pool.query(`
+    INSERT INTO astrovaish_processor_refs (user_id, provider, reference) VALUES ($1,$2,$3)
+    ON CONFLICT DO NOTHING
+  `, [userId,provider,reference]);
+}
+
+export async function deleteAccount(user) {
+  if (pool) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT id FROM astrovaish_users WHERE id=$1 FOR UPDATE', [user.id]);
+      await client.query(`
+        INSERT INTO astrovaish_processor_deletions (provider, reference)
+        SELECT provider, reference FROM astrovaish_processor_refs WHERE user_id=$1
+        UNION
+        SELECT 'astrologyapi-chat', session_id FROM astrovaish_astro_chat_sessions WHERE user_id=$1
+        ON CONFLICT DO NOTHING
+      `, [user.id]);
+      await client.query('DELETE FROM astrovaish_otp_challenges WHERE contact = ANY($1::text[])',
+        [[user.email,user.phone].filter(Boolean)]);
+      await client.query('DELETE FROM astrovaish_users WHERE id=$1', [user.id]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    return;
+  }
+  for (const [key, record] of memoryUsers) if (record.id === user.id) memoryUsers.delete(key);
+  for (const [key, session] of memorySessions) if (session.userId === user.id) memorySessions.delete(key);
+  for (const key of memoryUsage.keys()) if (key.startsWith(`${user.id}|`)) memoryUsage.delete(key);
+  for (const [key, report] of memoryReplyReports) if (report.userId === user.id) memoryReplyReports.delete(key);
+  memoryBirthProfiles.delete(user.id);
 }
 
 export async function loadBirthProfile(userId) {
@@ -134,7 +215,9 @@ export async function createSession(userId) {
 function cookieValue(req) {
   const header = req.headers?.cookie || '';
   const match = header.split(';').map(part => part.trim()).find(part => part.startsWith('astrovaish_session='));
-  return match ? decodeURIComponent(match.slice('astrovaish_session='.length)) : '';
+  if (!match) return '';
+  try { return decodeURIComponent(match.slice('astrovaish_session='.length)); }
+  catch { return ''; }
 }
 
 export async function userFromRequest(req) {

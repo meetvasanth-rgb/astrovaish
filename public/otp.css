@@ -24,6 +24,8 @@
 .profile-data dt { color: var(--soft); }
 .profile-data dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .profile-dialog .form-message:empty { display: none; }
+#logout-button { justify-content: flex-start; min-height: 44px; }
+#logout-button[hidden] { display: none; }
 #profile-edit { margin-top: 20px; }
 #save-birth-profile { margin-top: 12px; }
 
@@ -56,3 +58,21 @@
 #forecast-panel details label { margin-top: 12px; }
 
 @media (max-width: 700px) { .service-tabs { grid-template-columns: repeat(2, 1fr); } }
+
+#delete-account-form h2, #delete-account-form p, .report-reply-dialog h2, .report-reply-dialog p { margin: 0; }
+#delete-account-form [hidden] { display: none; }
+.delete-confirmation { flex-direction: row; align-items: center; gap: 10px; }
+.delete-confirmation input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+.delete-account-button { min-height: 44px; margin-top: 8px; color: var(--danger); }
+.delete-account-confirm { background: var(--danger); }
+.delete-account-confirm:hover { background: #85412f; }
+.report-reply-button { min-height: 36px; margin-top: 6px; font-size: .78rem; text-decoration: underline; }
+.report-reply-dialog .form-message:empty { display: none; }
+.legal-links { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
+.legal-links a { color: inherit; }
+.legal-page { max-width: 780px; margin: 24px auto 60px; }
+.legal-page h1 { font: 500 clamp(1.9rem, 5vw, 2.7rem) 'Playfair Display', Georgia, serif; margin-top: 0; }
+.legal-page h2 { font-size: 1.45rem; margin: 28px 0 8px; }
+.legal-page li { margin-bottom: 9px; }
+.legal-page a { color: var(--teal); }
+.legal-page .service-link { display: inline-flex; }

@@ -34,3 +34,18 @@ Existing password accounts remain compatible, while new customers use MSG91 OTP 
 Forecast responses are cached for six hours. Premium PDF links are cached in memory for 24 hours.
 
 Birth details are sent to AstrologyAPI only when the customer requests a calculation. Astrology is presented for reflection and does not replace medical, legal or financial advice.
+
+## Google Play privacy operations
+
+The public policy and deletion entry points are `/privacy` and `/delete-account`. Use those HTTPS URLs in Play Console. After a verified deletion, PostgreSQL cascades account-linked data. Provider reference rows move to a private deletion queue. Process that queue with the applicable providers and remove a row only after confirming deletion or the provider's applicable retention outcome. For older requests without a stored reference, handle provider follow-up through the privacy mailbox. Keep that mailbox monitored and test it before submitting to Play.
+
+Review reported AI replies in the Astrovaish database using an authorized operator account. Excerpts may contain private information. Keep them within the review workflow. Mark reviewed items with `reviewed_at = now()`; routine cleanup removes reports over 90 days old.
+
+```sql
+SELECT id, source, reason, excerpt, created_at
+FROM astrovaish_reply_reports
+WHERE reviewed_at IS NULL ORDER BY created_at;
+
+SELECT provider, reference, requested_at
+FROM astrovaish_processor_deletions ORDER BY requested_at;
+```

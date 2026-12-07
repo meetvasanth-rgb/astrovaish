@@ -7,9 +7,9 @@ import { isIP } from 'node:net';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
-import { clearSessionCookie, consumeUsage, createSession, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, saveBirthProfile, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
-import { initialiseOtpAccounts, requestOtp, verifyOtp } from './otp-auth.mjs';
-import { asksForDashaTiming, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, rememberProcessorReference, saveBirthProfile, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
+import { forgetOtpAccount, initialiseOtpAccounts, requestDeletionCode, requestOtp, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
+import { asksForDashaTiming, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
@@ -394,8 +394,27 @@ function safeFilename(name) {
   return (typeof name === 'string' ? name : '').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase() || 'client';
 }
 
+function purgeAccountCaches(userId) {
+  for (const cache of [savedForecastCache, forecastCache]) {
+    for (const key of cache.keys()) if (key.split('|')[1] === userId) cache.delete(key);
+  }
+  for (const key of wealthReportCache.keys()) if (JSON.parse(key)[1] === userId) wealthReportCache.delete(key);
+  for (const [key, report] of premiumReportCache) if (report.userId === userId) premiumReportCache.delete(key);
+}
+
+const reportSources = new Set(['rishi-dev','meera','astro-chat','astrovaish','tarot']);
+const reportReasons = new Set(['harmful','harassment','misleading','privacy','other']);
+const isJson = req => /^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '');
+
+function requestAddress(req) {
+  const forwarded = req.headers?.['x-real-ip'];
+  return process.env.RAILWAY_ENVIRONMENT && typeof forwarded === 'string' && isIP(forwarded)
+    ? forwarded : (req.socket?.remoteAddress || 'local');
+}
+
 export function createServer() {
   const tarotRequests = new Map();
+  const replyReportRequests = new Map();
   let activeTarotReplies = 0;
   return http.createServer(async (req, res) => {
     const previewUser = process.env.PREVIEW_USER;
@@ -411,8 +430,36 @@ export function createServer() {
     }
     const requestUrl = new URL(req.url, 'http://localhost');
     const pathname = requestUrl.pathname;
+    if (req.method === 'POST' && pathname === '/api/reply-reports') {
+      if (!isJson(req)) return send(res,415,{error:'Send the report as JSON.'});
+      let payload;
+      try {
+        payload = await readJson(req, 12_000);
+      } catch {
+        return send(res,400,{error:'Enter a valid reply report.'});
+      }
+      const { source, reason, excerpt } = payload ?? {};
+      if (!reportSources.has(source) || !reportReasons.has(reason) || typeof excerpt !== 'string' ||
+          !excerpt.trim() || excerpt.length > 2000) return send(res,400,{error:'Choose a reason and select a valid reply.'});
+      try {
+        const user = await userFromRequest(req);
+        if (!user && source !== 'tarot') return send(res,401,{error:'Sign in to report this reply.'});
+        const now = Date.now();
+        const key = user ? `account:${user.id}` : requestAddress(req);
+        for (const [address, entry] of replyReportRequests) if (entry.expires <= now) replyReportRequests.delete(address);
+        const previous = replyReportRequests.get(key);
+        if (previous?.count >= 10 || (!previous && replyReportRequests.size >= 1024)) {
+          return send(res,429,{error:'Too many reports. Please try again later.'});
+        }
+        replyReportRequests.set(key,{count:(previous?.count ?? 0)+1, expires:previous?.expires ?? now+3_600_000});
+        const reportId = await saveReplyReport({userId:user?.id ?? null,source,reason,excerpt:excerpt.trim()});
+        return send(res,201,{reportId});
+      } catch {
+        return send(res,503,{error:'The report could not be saved. Try again.'});
+      }
+    }
     if (req.method === 'POST' && pathname === '/api/tarot-guide') {
-      if (!/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '')) {
+      if (!isJson(req)) {
         return send(res, 415, { error:'Send the Tarot question as JSON.' });
       }
       if (!process.env.SARVAM_API_KEY?.trim()) return send(res, 503, { error:'The Tarot guide is temporarily unavailable.' });
@@ -424,9 +471,7 @@ export function createServer() {
         return send(res, 400, { error:error instanceof SyntaxError ? 'Enter a valid Tarot question.' : error.message });
       }
 
-      const forwarded = req.headers?.['x-real-ip'];
-      const address = process.env.RAILWAY_ENVIRONMENT && typeof forwarded === 'string' && isIP(forwarded)
-        ? forwarded : (req.socket?.remoteAddress || 'local');
+      const address = requestAddress(req);
       const now = Date.now();
       for (const [key, value] of tarotRequests) {
         if (value.until <= now) tarotRequests.delete(key);
@@ -484,9 +529,39 @@ export function createServer() {
       const { id, name, email = null, phone = null } = user;
       return send(res, 200, { user:{ id, name, email, phone } });
     }
-    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/ai-chat','/api/birth-profile'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/ai-chat','/api/birth-profile','/api/account'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
+    if (req.method === 'POST' && pathname === '/api/account/deletion-code') {
+      if (!isJson(req)) return send(res,415,{error:'Send the verification request as JSON.'});
+      try {
+        const {channel} = await readJson(req,1024);
+        const {challengeId,destination} = await requestDeletionCode(currentUser,channel);
+        return send(res,200,{challengeId,destination});
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Invalid verification request.' : error.message});
+      }
+    }
+    if (req.method === 'DELETE' && pathname === '/api/account') {
+      if (!isJson(req)) return send(res,415,{error:'Send the deletion request as JSON.'});
+      try {
+        const input = await readJson(req,1024);
+        if (input?.confirmed !== true) return send(res,400,{error:'Confirm permanent account deletion.'});
+        await verifyDeletionCode(currentUser,input);
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Invalid deletion request.' : error.message});
+      }
+      try {
+        await deleteAccount(currentUser);
+        forgetOtpAccount(currentUser);
+        forgetAiAccount(currentUser.id);
+        purgeAccountCaches(currentUser.id);
+        replyReportRequests.delete(`account:${currentUser.id}`);
+        return send(res,200,{ok:true},{'Set-Cookie':clearSessionCookie(Boolean(process.env.RAILWAY_ENVIRONMENT))});
+      } catch {
+        return send(res,503,{error:'Could not delete the account. Request a new code and try again.'});
+      }
+    }
     if (req.method === 'GET' && pathname === '/api/birth-profile') {
       return send(res,200,{profile:await loadBirthProfile(currentUser.id)});
     }
@@ -752,7 +827,9 @@ export function createServer() {
         const report = await createPremiumReport(payload);
         const id = randomUUID();
         const safeName = report.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
-        premiumReportCache.set(id, { ...report, safeName, createdAt: Date.now() });
+        if (!(await userFromRequest(req))) return send(res,401,{error:'Sign in to continue.'});
+        await rememberProcessorReference(currentUser.id,'astrologyapi-pdf',report.pdfUrl);
+        premiumReportCache.set(id, { ...report, userId:currentUser.id, safeName, createdAt: Date.now() });
         return send(res, 200, { downloadUrl: `/api/premium-report/${id}`, filename: `astrovaish-${safeName}-premium-kundli.pdf`, pages: 150 });
       } catch (error) {
         return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid report request.' : error.message });
@@ -811,9 +888,11 @@ export function createServer() {
             return send(res,409,{error:'This report request expired or your birth profile changed. Start again from the Wealth tab.'});
           }
         }
-        const { data:entry, cacheHit } = await cachedSavedForecast(key,async () => ({
-          id:randomUUID(),job:await startDivineWealth({birth,name,gender:profile.gender,language}),statusRequest:null
-        }),wealthReportCache);
+        const { data:entry, cacheHit } = await cachedSavedForecast(key,async () => {
+          const job = await startDivineWealth({birth,name,gender:profile.gender,language});
+          await rememberProcessorReference(currentUser.id,'divineapi-pdf',job.statusUrl || job.pdfUrl);
+          return {id:randomUUID(),job,statusRequest:null};
+        },wealthReportCache);
         if (cacheHit && entry.job.statusUrl) {
           entry.statusRequest ??= refreshDivineWealth(entry.job)
             .then(job => { entry.job=job; })
@@ -867,9 +946,9 @@ export function createServer() {
           const savedBirth = payload.birth ?? (await loadBirthProfile(currentUser.id))?.birth;
           if (!savedBirth) return send(res,409,{error:'Enter and save your birth details to see this reading.',code:'birth_profile_required'});
           const birth = validateBirth(savedBirth);
-          const key = `vedic|${cacheKey(birth)}|${new Date().toISOString().slice(0,10)}`;
-          const cached = forecastCache.get(key); if (cached && Date.now()-cached.createdAt<FORECAST_TTL) return send(res,200,{type,data:cached.data,cacheHit:true});
-          const data = await forecastProviderCall('daily_nakshatra_prediction',birth); forecastCache.set(key,{createdAt:Date.now(),data}); return send(res,200,{type,data,cacheHit:false});
+          const key = `vedic|${currentUser.id}|${cacheKey(birth)}|${new Date().toISOString().slice(0,10)}`;
+          const data = await cachedSavedForecast(key, () => forecastProviderCall('daily_nakshatra_prediction',birth), forecastCache);
+          return send(res,200,{type,...data});
         }
         const sign = String(payload.sign||'').toLowerCase();
         if (!SIGNS.includes(sign) || !['daily','weekly','monthly'].includes(type)) throw new Error('Choose a valid sign and forecast period.');
@@ -886,6 +965,7 @@ export function createServer() {
         premiumReportCache.delete(premiumDownload[1]);
         return send(res, 410, { error: 'This report link expired. Generate the Kundli again.' });
       }
+      if (report.userId !== currentUser.id) return send(res, 404, { error:'Report not found.' });
       try {
         const response = await fetch(report.pdfUrl, { signal: AbortSignal.timeout(120000) });
         if (!response.ok) return send(res, 502, { error: 'The completed PDF is temporarily unavailable.' });
@@ -894,7 +974,7 @@ export function createServer() {
         res.writeHead(200, {
           'Content-Type': 'application/pdf', 'Content-Length': pdf.length,
           'Content-Disposition': `attachment; filename="astrovaish-${report.safeName}-premium-kundli.pdf"`,
-          'Cache-Control': 'private, max-age=3600'
+          'Cache-Control': 'no-store'
         });
         res.end(pdf);
         return;
@@ -965,8 +1045,9 @@ export function createServer() {
       return;
     }
     const isArtwork = siteArtwork.has(pathname);
-    if (req.method !== 'GET' || (!isArtwork && !['/', '/index.html', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/site.css', '/tarot', '/tarot.js', '/tarot.css', '/tarot-deck.js'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
-    const filename = pathname === '/' ? 'index.html' : pathname === '/tarot' ? 'tarot.html' : pathname.slice(1);
+    if (req.method !== 'GET' || (!isArtwork && !['/', '/index.html', '/privacy', '/delete-account', '/reply-report.js', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/site.css', '/tarot', '/tarot.js', '/tarot.css', '/tarot-deck.js'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    const pageFiles = { '/':'index.html', '/tarot':'tarot.html', '/privacy':'privacy.html', '/delete-account':'delete-account.html' };
+    const filename = pageFiles[pathname] ?? pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
       res.writeHead(200, { 'Content-Type': assetTypes[path.extname(filename)], 'Cache-Control': isArtwork ? 'public, max-age=86400' : 'no-store' });

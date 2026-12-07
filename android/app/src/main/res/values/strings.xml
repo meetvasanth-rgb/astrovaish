@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Astrovaish</string>
+    <string name="title">Vedic astrology, made personal.</string>
+    <string name="open_site">Open Astrovaish</string>
+    <string name="open_kundli">Kundli and reports</string>
+    <string name="open_astrologers">Astrologer chat</string>
+    <string name="open_tarot">Tarot reading</string>
+    <string name="back_home">‹ Home</string>
+    <string name="sign_out">Sign out</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="signing_out">Signing out…</string>
+    <string name="signed_out">Signed out of Astrovaish.</string>
+    <string name="already_signed_out">You’re already signed out.</string>
+    <string name="sign_out_failed">Couldn’t finish signing out. Please try again.</string>
+    <string name="page_failed">Astrovaish couldn’t load. Check your internet connection and try again.</string>
+    <string name="retry_page">Try again</string>
+    <string name="pdf_saved">Report saved.</string>
+    <string name="pdf_failed">Couldn’t save the report. Please try downloading it again.</string>
+</resources>

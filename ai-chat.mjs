@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { rememberProcessorReference } from './auth.mjs';
 import { assessTempleChart, weeklyTempleVisit } from './temple-guidance.mjs';
 import { astroTempleEvidence, astroTemplePrompt, renderAstroTempleReply } from './astro-temple-evidence.mjs';
 import { checkedGemstoneReply, gemstoneChoicePrompt } from './gemstone-guidance.mjs';
@@ -7,6 +8,12 @@ import { checkedGemstoneReply, gemstoneChoicePrompt } from './gemstone-guidance.
 const memoryMessages = new Map();
 const memoryProfiles = new Map();
 const memoryAstroChatSessions = new Map();
+export function forgetAiAccount(userId) {
+  memoryAstroChatSessions.delete(userId);
+  for (const store of [memoryMessages, memoryProfiles]) {
+    for (const key of store.keys()) if (key.startsWith(`${userId}|`)) store.delete(key);
+  }
+}
 let pool = null;
 const SPECIALISTS = { 'rishi-dev':'rishi-dev-v3', meera:'meera-v1', 'astro-chat':'astro-chat-v1' };
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
@@ -546,6 +553,7 @@ export async function createAstroChatReply({ question, birth, gender, userId, me
   if (!reply) throw new Error('Arjun could not prepare an answer. Please try again.');
   const nextSession = typeof data.session_id === 'string' ? data.session_id.trim() : '';
   if (useSession && nextSession && nextSession.length <= 200 && nextSession !== sessionId) {
+    await rememberProcessorReference(userId, 'astrologyapi-chat', nextSession);
     await saveAstroChatSession(userId, profileHash, nextSession);
   }
   return withMeanNodeDates(await ensureChatLanguage(reply, language, env, fetchImpl), meanNodeCycle, language);

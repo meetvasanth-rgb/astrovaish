@@ -128,6 +128,7 @@ function startTarot() {
     const text = document.createElement('p');
     text.textContent = content;
     bubble.append(heading, text);
+    if (role === 'assistant') bubble.append(reportReplyButton('tarot',content,language()));
     chat.append(bubble);
   }
 
