@@ -7,7 +7,7 @@
   <title>Astrovaish · Kundli testing</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/admin/kundli.css">
-  <script src="/admin/kundli.js" defer></script>
+  <script src="/admin/kundli.js?v=2" defer></script>
 </head>
 <body>
   <header class="shell topbar"><a class="brand" href="/">Astrovaish</a></header>
@@ -33,6 +33,10 @@
           </label>
           <label>Report language
             <select name="language"><option value="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option></select>
+          </label>
+          <label class="wide document-permission" id="document-permission" hidden>
+            <input type="checkbox" name="allowDocumentTranslation">
+            I have permission to send this person’s complete Kundli, including their name and birth details, to Sarvam for Tamil translation.
           </label>
           <button class="wide" type="submit">Generate Kundli</button>
         </fieldset>

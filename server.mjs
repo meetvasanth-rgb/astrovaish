@@ -1,5 +1,6 @@
 import http from 'node:http';
 import {byKundliJobId,cancelKundliJobs,findKundliJob,kundliIdentity,startKundliJob} from './kundli-jobs.mjs';
+import {buildTranslatedKundli} from './kundli-document-translation.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -466,21 +467,25 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') {
       return send(res,403,{error:'Open the Astrovaish admin page to generate a Kundli.'});
     }
-    const {name,gender,language,birth:details} = (await readJson(req,4096)) ?? {};
+    const {name,gender,language,birth:details,allowDocumentTranslation} = (await readJson(req,4096)) ?? {};
     if (typeof name !== 'string' || !name.trim() || name.length > 80 || !['male','female'].includes(gender)) {
       return send(res,400,{error:'Enter the person’s name and gender.'});
     }
     if (!['en','ta','hi'].includes(language)) return send(res,400,{error:'Select English, Tamil or Hindi.'});
+    if (language === 'ta' && allowDocumentTranslation !== true) {
+      return send(res,400,{error:'Confirm that you have permission to share the complete Kundli for translation.'});
+    }
     if (language === 'ta' && !process.env.SARVAM_API_KEY) {
       return send(res,503,{error:'Tamil Kundli generation is temporarily unavailable.'});
     }
     const profile = {name:name.trim(),gender,birth:birthWithLocalTime(details)};
-    const prior = findKundliJob(owner,language,kundliIdentity(profile));
+    const prior = findKundliJob(owner,language,kundliIdentity(profile,language));
     if (prior && prior.status !== 'failed') {
       return send(res,prior.status === 'ready' ? 200 : 202,{id:prior.id,status:prior.status,pages:prior.pages});
     }
     const job = startKundliJob(owner,language,profile,{
       provider:providerCall,sarvamKey:process.env.SARVAM_API_KEY,
+      translateDocument:language==='ta' ? (pdf,signal)=>buildTranslatedKundli(pdf,{signal}) : undefined,
       source:async signal => (await downloadPremiumSource(profile,language === 'hi' ? 'hi' : 'en',signal)).pdf
     });
     return send(res,202,{id:job.id,status:job.status});
@@ -932,7 +937,7 @@ export function createServer() {
         const born=Date.UTC(birth.year,birth.month-1,birth.day,birth.hour,birth.min)-birth.tzone*3600000;
         if(born>Date.now())return send(res,400,{error:'Enter a birth date and time in the past.'});
         const profile={name:String(input.name||currentUser.name).trim().slice(0,80)||'Astrovaish Client',gender:input.gender,birth};
-        const identity=kundliIdentity(profile);
+        const identity=kundliIdentity(profile,language);
         const completed=await loadKundli(currentUser.id,language,{identity,metadata:true});
         if(completed)return send(res,200,{id:completed.id,status:'ready',pages:completed.pages});
         const pending=findKundliJob(currentUser.id,language,identity);
@@ -941,21 +946,22 @@ export function createServer() {
         await saveBirthProfile(currentUser.id,profile);
         const sourceLanguage=language==='hi'?'hi':'en';
         const sourceSlot=sourceLanguage==='hi'?'source-hi':'source';
-        const sourceKey=`${currentUser.id}|${identity}|${sourceLanguage}`;
+        const sourceIdentity=kundliIdentity(profile);
+        const sourceKey=`${currentUser.id}|${sourceIdentity}|${sourceLanguage}`;
         const job=startKundliJob(currentUser.id,language,profile,{
           provider:providerCall,sarvamKey:process.env.SARVAM_API_KEY,
           source:async signal=>{
             const already=kundliSources.get(sourceKey);
             if(already)return already;
             const operation=(async()=>{
-              const source=await loadKundli(currentUser.id,sourceSlot,{identity});
+              const source=await loadKundli(currentUser.id,sourceSlot,{identity:sourceIdentity});
               if(source)return source.pdf;
               signal.throwIfAborted();
               await consumeUsage(currentUser.id,'Premium Kundli',2);
               const {pdf,pdfUrl}=await downloadPremiumSource(profile,sourceLanguage,signal);
               if(!(await userFromRequest(req)))throw new Error('Sign in to continue.');
               await rememberProcessorReference(currentUser.id,'astrologyapi-pdf',pdfUrl);
-              await saveKundli(currentUser.id,sourceSlot,{identity,id:randomUUID(),pdf,pages:0});
+              await saveKundli(currentUser.id,sourceSlot,{identity:sourceIdentity,id:randomUUID(),pdf,pages:0});
               return pdf;
             })();
             kundliSources.set(sourceKey,operation);

@@ -7,6 +7,7 @@ import { duration,dateLabel,planetNames,signNames,timelineThemes } from './kundl
 const asset=file=>fileURLToPath(new URL(`./assets/${file}`,import.meta.url));
 const ink='#382920',gold='#896026',muted='#685C53',rule='#E7D9C4',cream='#FBF6EC';
 const accents=['#326A50','#806020','#984C46'];
+const noteFills=['#FAF0DF','#F0EAF7','#F8E9E5','#EAF1E4','#E6F2EE'];
 const signs=['Pisces','Aries','Taurus','Gemini','Aquarius',null,null,'Cancer','Capricorn',null,null,'Leo','Sagittarius','Scorpio','Libra','Virgo'];
 
 function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
@@ -35,6 +36,7 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
   const pn=planet=>local(planet,planetNames[planet],hindiPlanets[planet]);
   const sn=sign=>local(sign,signNames[sign],hindiSigns[sign]);
   const contents=[];
+  const diagrams=[];
   let page=-1;
   function newPage(title, subtitle) {
     doc.addPage();
@@ -116,27 +118,64 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
     }
   }
 
-  contents.push({title:local('Full Premium Kundli','முழு ஜாதக வாசிப்பு','संपूर्ण प्रीमियम कुंडली'),page:page+1});
+  contents.push({title:local('Full Premium Kundli','ஜாதகக் கணக்குகளும் பலன்களும்','संपूर्ण प्रीमियम कुंडली'),page:page+1});
   if(ta){
     let y=0;
-    function readingPage(){newPage('முழு ஜாதக வாசிப்பு');y=139;}
+    let noteNumber=0;
+    let readingTitle='முழு ஜாதக வாசிப்பு';
+    function readingPage(){newPage(readingTitle);y=158;}
+    readingTitle=translation[0]?.chapter||readingTitle;
     readingPage();
-    function flowing(text,{title=false}={}){
+    function flowing(text,{title=false,feature=false}={}){
+      if(title){
+        doc.font(bold).fontSize(14);
+        const height=doc.heightOfString(text,{width:width-32,lineGap:3});
+        if(y+height+52>750)readingPage();
+        doc.roundedRect(margin,y,width,height+18,6).fill(feature?'#F4E7CC':'#FBF6EC');
+        doc.rect(margin,y+5,3,height+8).fill(gold);
+        small(text,margin+15,y+8,{size:14,bold:true,color:gold,width:width-32});
+        y+=height+26;
+        return;
+      }
       const tokens=text.split(/\s+/).filter(Boolean);
       let start=0;
       while(start<tokens.length){
         if(y>724)readingPage();
-        const size=title?14:10.25;
-        doc.font(title?bold:normal).fontSize(size);
+        const size=11;
+        doc.font(normal).fontSize(size);
         let end=start+1;
         while(end<tokens.length&&doc.heightOfString(tokens.slice(start,end+1).join(' '),{width,lineGap:3})<754-y)end++;
-        small(tokens.slice(start,end).join(' '),margin,y,{size,bold:title,color:title?gold:ink});
+        small(tokens.slice(start,end).join(' '),margin,y,{size});
         y=doc.y+8;
         start=end;
         if(start<tokens.length)readingPage();
       }
     }
-    for(const {heading,text,table,art} of translation){
+    for(const {heading,text,table,art,title,feature,chapter,sourcePage,planetNote} of translation){
+      if(chapter){
+        readingTitle=chapter;
+        if(y!==158){
+          newPage(readingTitle);
+          y=158;
+        }
+        flowing(heading,{title:true});
+        continue;
+      }
+      if(sourcePage!==undefined){
+        newPage(heading,'மூலக் கணக்கின் கட்டங்கள் மற்றும் அட்டவணைகள்');
+        diagrams.push({target:page,source:sourcePage});
+        y=Infinity;
+        continue;
+      }
+      if(heading)flowing(heading,{title:true,feature});
+      if(planetNote){
+        doc.font(normal).fontSize(11);
+        const height=doc.heightOfString(text,{width:width-30,lineGap:3})+18;
+        if(y+height>748)readingPage();
+        doc.roundedRect(margin,y,width,height,6).fill(noteFills[noteNumber++%noteFills.length]);
+        small(text,margin+15,y+9,{size:11,width:width-30});
+        y+=height+8;
+      } else if(text)for(const line of text.split(/\n+/))flowing(line,{title,feature});
       for(let offset=0;offset<(art?.length??0);offset+=6){
         if(y+120>748)readingPage();
         const group=art.slice(offset,offset+6);
@@ -148,9 +187,22 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
         ruleAt(y);
         y+=9;
       }
-      if(heading)flowing(heading,{title:true});
-      if(text)for(const line of text.split(/\n+/))flowing(line);
-      for(const row of table??[])flowing(row);
+      for(const row of table??[]){
+        const proportions=row.length===8?[.14,.11,.14,.12,.14,.13,.15,.07]:
+          row.length===2?[.32,.68]:row.map(()=>1/row.length);
+        const columns=proportions.map(fraction=>width*fraction);
+        const padding=row.length===8?4:6;
+        doc.font(normal).fontSize(9);
+        const height=Math.max(...row.map((cell,i)=>doc.heightOfString(cell,{width:columns[i]-2*padding,lineGap:3})))+12;
+        if(y+height>748)readingPage();
+        doc.roundedRect(margin,y,width,height,3).fill(cream);
+        let x=margin;
+        row.forEach((cell,i)=>{
+          small(cell,x+padding,y+5,{width:columns[i]-2*padding,size:9});
+          x+=columns[i];
+        });
+        y+=height+3;
+      }
     }
   }
 
@@ -179,12 +231,21 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
     y+=61;
   }
   doc.end();
-  return {completed,contents};
+  return {completed,contents,diagrams};
 }
 
 export async function renderPersonalKundli(options) {
-  const {completed,contents}=drawPages(options);
+  const {completed,contents,diagrams}=drawPages(options);
   const output=await PDFDocument.load(await completed);
+  if(diagrams.length){
+    const source=await PDFDocument.load(options.providerPdf);
+    for(const {target,source:index} of diagrams){
+      const original=source.getPage(index);
+      const graphic=await output.embedPage(original,{left:0,bottom:30,right:original.getWidth(),top:original.getHeight()-30});
+      const scale=Math.min(505/graphic.width,618/graphic.height);
+      output.getPage(target).drawPage(graphic,{x:(595.28-graphic.width*scale)/2,y:61,xScale:scale,yScale:scale});
+    }
+  }
   if(options.language!=='ta'){
     const source=await PDFDocument.load(options.providerPdf);
     const pages=await output.copyPages(source,source.getPageIndices().slice(1));

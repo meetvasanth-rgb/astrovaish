@@ -8,9 +8,9 @@ const VERSION=1;
 const jobs=new Map();
 const jobLimit=4;
 
-export function kundliIdentity(profile){
+export function kundliIdentity(profile,language){
   const {name,gender,birth}=profile;
-  return createHash('sha256').update(JSON.stringify([VERSION,name,gender,birth])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([language==='ta'?VERSION+1:VERSION,name,gender,birth])).digest('hex');
 }
 
 export function findKundliJob(userId,language,identity){
@@ -31,7 +31,7 @@ export function cancelKundliJobs(userId){
 
 export function startKundliJob(userId,language,profile,services){
   const slot=`${userId}|${language}`;
-  const identity=kundliIdentity(profile);
+  const identity=kundliIdentity(profile,language);
   const prior=jobs.get(slot);
   if(prior?.status==='running'){
     if(prior.identity!==identity)throw new Error('A Kundli in this language is already being prepared.');
@@ -41,14 +41,14 @@ export function startKundliJob(userId,language,profile,services){
   const controller=new AbortController();
   const job={id:randomUUID(),identity,language,controller,status:'running'};
   jobs.set(slot,job);
-  const expiry=setTimeout(()=>controller.abort(),12*60_000);
+  const expiry=setTimeout(()=>controller.abort(),(services.translateDocument?25:12)*60_000);
   expiry.unref();
   (async()=>{
     try{
       const {birth,name}=profile;
       const [natal,schedule,navamsa]=await Promise.all([
         services.provider('planets',birth),kundliPeriods(birth,services.provider),
-        language==='ta'?services.provider('horo_chart/D9',birth):null
+        language==='ta'&&!services.translateDocument?services.provider('horo_chart/D9',birth):null
       ]);
       const chart=chartContext(natal.data,null);
       if(!natal.ok||!chart.ascendant||Object.keys(planetNames).some(planet=>planet!=='Ascendant'&&!chart.natal_planets.some(row=>row.planet===planet)))
@@ -56,11 +56,12 @@ export function startKundliJob(userId,language,profile,services){
       chart.ascendant.planet='Ascendant';
       controller.signal.throwIfAborted();
       const providerPdf=await services.source(controller.signal);
-      const translation=language==='ta'?await translateKundliPdf(providerPdf,profile,{
+      const translation=language==='ta'&&!services.translateDocument?await translateKundliPdf(providerPdf,profile,{
         key:services.sarvamKey,signal:controller.signal
       }):null;
       controller.signal.throwIfAborted();
-      const {pdf,pages}=await renderPersonalKundli({language,name,birth,chart,schedule,providerPdf,translation,navamsa:navamsa?.ok?navamsa.data:null});
+      let {pdf,pages}=await renderPersonalKundli({language:services.translateDocument?'en':language,name,birth,chart,schedule,providerPdf,translation,navamsa:navamsa?.ok?navamsa.data:null});
+      if(services.translateDocument)({pdf,pages}=await services.translateDocument(pdf,controller.signal));
       controller.signal.throwIfAborted();
       if(services.save)await services.save({identity,id:job.id,pdf,pages});
       else job.pdf=pdf;
@@ -69,7 +70,7 @@ export function startKundliJob(userId,language,profile,services){
     }catch(error){
       job.status='failed';
       job.error=controller.signal.aborted?'Kundli generation stopped. Please try again.':
-        /^(?:The Dasha|The calculation service|A Kundli paragraph|A section|Tamil translation|The Premium Kundli|AstrologyAPI|Premium report)/.test(error.message)
+        /^(?:The Dasha|The calculation service|A Kundli paragraph|A section|Tamil translation|The Premium Kundli|AstrologyAPI|Premium report|Sarvam )/.test(error.message)
           ?error.message:'The Kundli could not be completed. Please try again.';
     }finally {
       clearTimeout(expiry);

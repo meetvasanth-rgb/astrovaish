@@ -5,9 +5,19 @@ const placeList = document.querySelector('#birthplaces');
 const placeStatus = document.querySelector('#place-status');
 const status = document.querySelector('#test-status');
 const download = document.querySelector('#test-download');
+const permission = document.querySelector('#document-permission');
 let places = [];
 let searchTimer;
 let searchRequest;
+
+function updateDocumentPermission() {
+  const tamil = form.elements.language.value === 'ta';
+  permission.hidden = !tamil;
+  form.elements.allowDocumentTranslation.required = tamil;
+  if (!tamil)form.elements.allowDocumentTranslation.checked = false;
+}
+form.elements.language.addEventListener('change',updateDocumentPermission);
+updateDocumentPermission();
 
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -64,10 +74,11 @@ form.addEventListener('submit', async event => {
   try {
     let result = await request('/admin/kundli/jobs', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:person,gender:values.get('gender'),language:values.get('language'),birth:{...place,year,month,day,hour,min}})
+      body:JSON.stringify({name:person,gender:values.get('gender'),language:values.get('language'),
+        allowDocumentTranslation:values.has('allowDocumentTranslation'),birth:{...place,year,month,day,hour,min}})
     });
     const job = `/admin/kundli/jobs/${result.id}`;
-    const deadline = Date.now() + 13 * 60_000;
+    const deadline = Date.now() + (values.get('language')==='ta'?26:13) * 60_000;
     while (result.status === 'running' && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve,3500));
       result = await request(job);
