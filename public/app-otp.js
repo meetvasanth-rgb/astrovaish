@@ -26,6 +26,8 @@ const profileBirthMessage = document.querySelector('#profile-birth-message');
 const profileChartSection = document.querySelector('#profile-chart-section');
 const profileChart = document.querySelector('#profile-chart');
 const profileChartMessage = document.querySelector('#profile-chart-message');
+const kundliLanguage = document.querySelector('#kundli-language');
+const kundliTamilNote = document.querySelector('#kundli-tamil-note');
 const kundliButton = document.querySelector('#kundli-button');
 const kundliDownload = document.querySelector('#kundli-download');
 const kundliMessage = document.querySelector('#kundli-message');
@@ -828,14 +830,36 @@ aiChatForm.addEventListener('submit', async event => {
   finally { aiSend.disabled = false; aiSpecialist.disabled = false; aiLanguage.disabled = false; aiChartSource.disabled = false; }
 });
 
+kundliLanguage.addEventListener('change',()=>{
+  kundliTamilNote.hidden=kundliLanguage.value!=='ta';
+  kundliDownload.hidden=true;
+  kundliUrl=null;
+  message(kundliMessage,'');
+});
+
 async function generateKundli(details) {
-  kundliButton.disabled=true; kundliDownload.hidden=true; message(kundliMessage,'Preparing your complete Kundli…');
+  const language=kundliLanguage.value;
+  kundliButton.disabled=true;
+  kundliLanguage.disabled=true;
+  kundliDownload.hidden=true;
+  kundliUrl=null;
+  message(kundliMessage,language==='ta'?'Preparing your Tamil Kundli. This may take a few minutes…':language==='hi'?'Preparing your Hindi Kundli…':'Preparing your English Kundli…');
   try {
     await saveActiveProfile(details);
-    const result=await requestJson('/api/premium-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)});
-    kundliUrl=result.downloadUrl; kundliName=result.filename; kundliDownload.hidden=false; message(kundliMessage,'Your Premium Kundli is ready.','success');
+    let result=await requestJson('/api/kundli-edition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,language})});
+    const path=`/api/kundli-edition/${language}/${result.id}`;
+    const deadline=Date.now()+13*60_000;
+    while(result.status==='running'&&Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,3500));
+      result=await requestJson(path);
+    }
+    if(result.status!=='ready')throw new Error(result.error||'Your Kundli is still being prepared. Try again to check its status.');
+    kundliUrl=path+'/download';
+    kundliName=`astrovaish-kundli-${language}.pdf`;
+    kundliDownload.hidden=false;
+    message(kundliMessage,`Your Kundli is ready (${result.pages} pages).`,'success');
   } catch(error) { message(kundliMessage,error.message,'error'); }
-  finally { kundliButton.disabled=false; }
+  finally { kundliButton.disabled=false; kundliLanguage.disabled=false; }
 }
 
 kundliButton.addEventListener('click', async () => {

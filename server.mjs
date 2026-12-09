@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {byKundliJobId,cancelKundliJobs,findKundliJob,kundliIdentity,startKundliJob} from './kundli-jobs.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import { isIP } from 'node:net';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
-import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, registerUser, rememberProcessorReference, saveBirthProfile, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
+import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, loadKundli, saveKundli, registerUser, rememberProcessorReference, saveBirthProfile, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
 import { forgetOtpAccount, initialiseOtpAccounts, requestDeletionCode, requestOtp, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
 import { asksForDashaTiming, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
@@ -29,6 +30,7 @@ const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; cha
 const siteArtwork = new Set(['/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp']);
 const chartCache = new Map();
 const premiumReportCache = new Map();
+const kundliSources = new Map();
 const forecastCache = new Map();
 const savedForecastCache = new Map();
 const wealthReportCache = new Map();
@@ -128,9 +130,10 @@ export async function searchPlaces(query, fetchImpl = fetch) {
   });
 }
 
-export async function createPremiumReport({ name, gender, birth }, fetchImpl = fetch, env = process.env) {
+export async function createPremiumReport({ name, gender, birth, language = 'en' }, fetchImpl = fetch, env = process.env) {
   const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : 'Astrovaish Client';
   if (!['male', 'female'].includes(gender)) throw new Error('Select male or female for the premium Kundli.');
+  if (!['en','hi'].includes(language)) throw new Error('Unsupported Premium Kundli language.');
   const details = validateBirth(birth);
   if (!details.place) throw new Error('Select a valid place of birth.');
   const form = new URLSearchParams({
@@ -138,7 +141,7 @@ export async function createPremiumReport({ name, gender, birth }, fetchImpl = f
     day: String(details.day), month: String(details.month), year: String(details.year),
     hour: String(details.hour), min: String(details.min),
     latitude: String(details.lat), longitude: String(details.lon), timezone: String(details.tzone),
-    language: 'en', place: details.place, chart_style: 'SOUTH_INDIAN',
+    language, place: details.place, chart_style: 'SOUTH_INDIAN',
     footer_link: 'https://astrovaish.com',
     logo_url: 'https://astrovaish.com/assets/report/ganesha-cover.png',
     company_name: 'Astrovaish',
@@ -399,6 +402,7 @@ function purgeAccountCaches(userId) {
     for (const key of cache.keys()) if (key.split('|')[1] === userId) cache.delete(key);
   }
   for (const key of wealthReportCache.keys()) if (JSON.parse(key)[1] === userId) wealthReportCache.delete(key);
+  cancelKundliJobs(userId);
   for (const [key, report] of premiumReportCache) if (report.userId === userId) premiumReportCache.delete(key);
 }
 
@@ -529,7 +533,7 @@ export function createServer() {
       const { id, name, email = null, phone = null } = user;
       return send(res, 200, { user:{ id, name, email, phone } });
     }
-    const protectedApi = ['/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/ai-chat','/api/birth-profile','/api/account'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/ai-chat','/api/birth-profile','/api/account'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
     if (req.method === 'POST' && pathname === '/api/account/deletion-code') {
@@ -816,6 +820,86 @@ export function createServer() {
       } catch (error) {
         return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid AI astrologer request.' : error.message });
       }
+    }
+    if (req.method==='POST' && pathname==='/api/kundli-edition') {
+      try {
+        const payload=await readJson(req);
+        const language=payload.language;
+        if(!['en','ta','hi'].includes(language))return send(res,400,{error:'Select English, Tamil or Hindi.'});
+        const saved=await loadBirthProfile(currentUser.id);
+        const input=payload.birth?payload:saved;
+        if(!input)return send(res,400,{error:'Save your birth details first.'});
+        const birth=validateBirth(input.birth);
+        if(!birth.place || !['male','female'].includes(input.gender))return send(res,400,{error:'Enter your birthplace and gender.'});
+        const born=Date.UTC(birth.year,birth.month-1,birth.day,birth.hour,birth.min)-birth.tzone*3600000;
+        if(born>Date.now())return send(res,400,{error:'Enter a birth date and time in the past.'});
+        const profile={name:String(input.name||currentUser.name).trim().slice(0,80)||'Astrovaish Client',gender:input.gender,birth};
+        const identity=kundliIdentity(profile);
+        const completed=await loadKundli(currentUser.id,language,{identity,metadata:true});
+        if(completed)return send(res,200,{id:completed.id,status:'ready',pages:completed.pages});
+        const pending=findKundliJob(currentUser.id,language,identity);
+        if(pending?.status==='running')return send(res,202,{id:pending.id,status:pending.status});
+        if(language==='ta'&&!process.env.SARVAM_API_KEY)return send(res,503,{error:'Tamil Kundli generation is temporarily unavailable.'});
+        await saveBirthProfile(currentUser.id,profile);
+        const sourceLanguage=language==='hi'?'hi':'en';
+        const sourceSlot=sourceLanguage==='hi'?'source-hi':'source';
+        const sourceKey=`${currentUser.id}|${identity}|${sourceLanguage}`;
+        const job=startKundliJob(currentUser.id,language,profile,{
+          provider:providerCall,sarvamKey:process.env.SARVAM_API_KEY,
+          source:async signal=>{
+            const already=kundliSources.get(sourceKey);
+            if(already)return already;
+            const operation=(async()=>{
+              const source=await loadKundli(currentUser.id,sourceSlot,{identity});
+              if(source)return source.pdf;
+              signal.throwIfAborted();
+              await consumeUsage(currentUser.id,'Premium Kundli',2);
+              const {pdfUrl}=await createPremiumReport({...profile,language:sourceLanguage});
+              const download=await fetch(pdfUrl,{signal:AbortSignal.timeout(120000),redirect:'error'});
+              if(!download.ok)throw new Error('The Premium Kundli PDF could not be downloaded.');
+              const chunks=[];
+              let size=0;
+              for await(const chunk of download.body){
+                size+=chunk.byteLength;
+                if(size>32*1024*1024)throw new Error('The Premium Kundli PDF is too large.');
+                chunks.push(chunk);
+              }
+              const pdf=Buffer.concat(chunks);
+              if(pdf.subarray(0,5).toString()!=='%PDF-')throw new Error('The Premium Kundli response is not a PDF.');
+              if(!(await userFromRequest(req)))throw new Error('Sign in to continue.');
+              await rememberProcessorReference(currentUser.id,'astrologyapi-pdf',pdfUrl);
+              await saveKundli(currentUser.id,sourceSlot,{identity,id:randomUUID(),pdf,pages:0});
+              return pdf;
+            })();
+            kundliSources.set(sourceKey,operation);
+            try{return await operation;}finally{kundliSources.delete(sourceKey);}
+          },
+          save:pdf=>saveKundli(currentUser.id,language,pdf)
+        });
+        return send(res,202,{id:job.id,status:job.status});
+      }catch(error){
+        return send(res,400,{error:error instanceof SyntaxError?'Invalid Kundli request.':error.message});
+      }
+    }
+    const kundliEdition=pathname.match(/^\/api\/kundli-edition\/(en|ta|hi)\/([a-f0-9-]{36})(\/download)?$/i);
+    if(req.method==='GET'&&kundliEdition){
+      const [,language,id,download]=kundliEdition;
+      let entry;
+      try {
+        entry=await loadKundli(currentUser.id,language,{id,metadata:!download});
+      } catch {
+        return send(res,503,{error:'Kundli downloads are temporarily unavailable.'});
+      }
+      if(!entry){
+        const job=byKundliJobId(currentUser.id,id);
+        if(!download&&job?.language===language)return send(res,200,{status:job.status,error:job.error});
+        return send(res,404,{error:'Kundli not found.'});
+      }
+      if(!download)return send(res,200,{status:'ready',pages:entry.pages});
+      res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':entry.pdf.length,
+        'Content-Disposition':`attachment; filename="astrovaish-kundli-${language}.pdf"`,'Cache-Control':'no-store'});
+      res.end(entry.pdf);
+      return;
     }
     if (req.method === 'POST' && pathname === '/api/premium-report') {
       try {

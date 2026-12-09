@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/otp.css?v=4">
   <link rel="stylesheet" href="/site.css">
   <script src="/reply-report.js" defer></script>
-  <script src="/app-otp.js?v=20" defer></script>
+  <script src="/app-otp.js?v=22" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
@@ -124,6 +124,8 @@
             <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" aria-pressed="true" aria-controls="kundli-panel" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" aria-pressed="false" aria-controls="rahu-panel" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" aria-pressed="false" aria-controls="forecast-panel" data-panel="forecast-panel" type="button">Forecasts</button><button class="service-tab" aria-pressed="false" aria-controls="wealth-panel" data-panel="wealth-panel" type="button">Wealth</button><button class="service-tab" aria-pressed="false" aria-controls="ai-panel" data-panel="ai-panel" type="button">AI astrologer</button></nav>
             <div id="kundli-panel" class="service-panel panel">
               <h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
+              <label class="report-language">Report language <select id="kundli-language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label>
+              <p id="kundli-tamil-note" hidden>The Tamil edition uses Sarvam to translate the report text and may take several minutes.</p>
               <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
             </div>
             <div id="rahu-panel" class="service-panel panel" hidden>

@@ -8,6 +8,7 @@ const memoryUsers = new Map();
 const memorySessions = new Map();
 const memoryUsage = new Map();
 const memoryBirthProfiles = new Map();
+const memoryKundlis = new Map();
 const memoryReplyReports = new Map();
 let pool = null;
 
@@ -69,6 +70,15 @@ export async function initialiseAccounts(env = process.env) {
       user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
       profile jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS astrovaish_kundlis (
+      user_id text NOT NULL REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      language text NOT NULL CHECK(language IN ('source','source-hi','en','ta','hi')),
+      identity text NOT NULL,
+      id text NOT NULL,
+      pdf bytea NOT NULL,
+      pages integer NOT NULL,
+      PRIMARY KEY(user_id,language)
     );
     CREATE TABLE IF NOT EXISTS astrovaish_reply_reports (
       id text PRIMARY KEY,
@@ -151,6 +161,35 @@ export async function deleteAccount(user) {
   for (const key of memoryUsage.keys()) if (key.startsWith(`${user.id}|`)) memoryUsage.delete(key);
   for (const [key, report] of memoryReplyReports) if (report.userId === user.id) memoryReplyReports.delete(key);
   memoryBirthProfiles.delete(user.id);
+  memoryKundlis.delete(user.id);
+}
+
+export async function loadKundli(userId,language,filter={}) {
+  if(pool){
+    const result=await pool.query(
+      `SELECT id,identity,pages,${filter.metadata?'NULL AS pdf':'pdf'} FROM astrovaish_kundlis
+       WHERE user_id=$1 AND language=$2 AND ($3::text IS NULL OR identity=$3) AND ($4::text IS NULL OR id=$4)`,
+      [userId,language,filter.identity??null,filter.id??null]
+    );
+    return result.rows[0]??null;
+  }
+  const report=memoryKundlis.get(userId)?.get(language);
+  if(!report||(filter.identity&&filter.identity!==report.identity)||(filter.id&&filter.id!==report.id))return null;
+  return report;
+}
+
+export async function saveKundli(userId,language,{identity,id,pdf,pages}) {
+  if(pool){
+    await pool.query(
+      `INSERT INTO astrovaish_kundlis(user_id,language,identity,id,pdf,pages) VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(user_id,language) DO UPDATE SET identity=EXCLUDED.identity,id=EXCLUDED.id,pdf=EXCLUDED.pdf,pages=EXCLUDED.pages`,
+      [userId,language,identity,id,pdf,pages]
+    );
+    return;
+  }
+  const reports=memoryKundlis.get(userId)??new Map();
+  reports.set(language,{identity,id,pdf,pages});
+  memoryKundlis.set(userId,reports);
 }
 
 export async function loadBirthProfile(userId) {
