@@ -27,7 +27,6 @@ const profileChartSection = document.querySelector('#profile-chart-section');
 const profileChart = document.querySelector('#profile-chart');
 const profileChartMessage = document.querySelector('#profile-chart-message');
 const kundliLanguage = document.querySelector('#kundli-language');
-const kundliTamilNote = document.querySelector('#kundli-tamil-note');
 const kundliButton = document.querySelector('#kundli-button');
 const kundliDownload = document.querySelector('#kundli-download');
 const kundliMessage = document.querySelector('#kundli-message');
@@ -104,7 +103,14 @@ function message(element, text = '', type = '') {
 }
 
 async function requestJson(url, options = {}) {
-  const response = await fetch(url, options);
+  let response;
+  try { response = await fetch(url, options); }
+  catch (error) {
+    if (error.name === 'AbortError') throw error;
+    const unavailable = new Error('Couldn’t reach Astrovaish. Check your connection and try again.');
+    unavailable.code = 'NETWORK_UNAVAILABLE';
+    throw unavailable;
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data.error || 'Something went wrong. Please try again.');
@@ -831,7 +837,6 @@ aiChatForm.addEventListener('submit', async event => {
 });
 
 kundliLanguage.addEventListener('change',()=>{
-  kundliTamilNote.hidden=kundliLanguage.value!=='ta';
   kundliDownload.hidden=true;
   kundliUrl=null;
   message(kundliMessage,'');
@@ -845,13 +850,20 @@ async function generateKundli(details) {
   kundliUrl=null;
   message(kundliMessage,language==='ta'?'Preparing your Tamil Kundli. This may take a few minutes…':language==='hi'?'Preparing your Hindi Kundli…':'Preparing your English Kundli…');
   try {
-    await saveActiveProfile(details);
     let result=await requestJson('/api/kundli-edition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,language})});
     const path=`/api/kundli-edition/${language}/${result.id}`;
     const deadline=Date.now()+13*60_000;
+    let connectionFailures=0;
     while(result.status==='running'&&Date.now()<deadline){
       await new Promise(resolve=>setTimeout(resolve,3500));
-      result=await requestJson(path);
+      try {
+        result=await requestJson(path);
+        if(connectionFailures)message(kundliMessage,'Preparing your Kundli…');
+        connectionFailures=0;
+      } catch(error) {
+        if(error.code!=='NETWORK_UNAVAILABLE'||++connectionFailures>5)throw error;
+        message(kundliMessage,'Connection interrupted. Reconnecting to your Kundli…');
+      }
     }
     if(result.status!=='ready')throw new Error(result.error||'Your Kundli is still being prepared. Try again to check its status.');
     kundliUrl=path+'/download';

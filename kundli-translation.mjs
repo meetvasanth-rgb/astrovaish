@@ -61,7 +61,8 @@ async function translate(text, key, fetchImpl, signal, schedule) {
   for(let attempt=0;attempt<3;attempt++){
     await schedule();
     const response=await fetchImpl('https://api.sarvam.ai/translate',{
-      method:'POST',signal,headers:{'Content-Type':'application/json','api-subscription-key':key},
+      method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)]),
+      headers:{'Content-Type':'application/json','api-subscription-key':key},
       body:JSON.stringify({input:text,source_language_code:'en-IN',target_language_code:'ta-IN',model:'sarvam-translate:v1',mode:'formal'})
     });
     lastStatus=response.status;

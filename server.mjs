@@ -267,11 +267,16 @@ async function savedNatalChart(userId, birth) {
   return result.data;
 }
 
-function childBirthDetails(input) {
+function birthWithLocalTime(input) {
   const date = validateBirth({ ...input, tzone:0 });
-  if (!date.place || typeof input.timeZone !== 'string') throw new Error('Choose the child’s birthplace from the list.');
+  if (!date.place || typeof input.timeZone !== 'string') throw new Error('Choose the birthplace from the suggestions.');
   const wallTime = Date.UTC(date.year, date.month - 1, date.day, date.hour, date.min);
-  const formatter = new Intl.DateTimeFormat('en', { timeZone:input.timeZone, timeZoneName:'longOffset' });
+  let formatter;
+  try {
+    formatter = new Intl.DateTimeFormat('en', { timeZone:input.timeZone, timeZoneName:'longOffset' });
+  } catch {
+    throw new Error('Choose a birthplace with a valid time zone.');
+  }
   const offsetAt = instant => {
     const label = formatter.formatToParts(instant).find(part => part.type === 'timeZoneName').value;
     const match = label.match(/([+-])(\d{2}):(\d{2})/);
@@ -281,7 +286,24 @@ function childBirthDetails(input) {
   const valid = [...candidates].filter(offset => offsetAt(wallTime - offset * 60_000) === offset);
   if (valid.length !== 1) throw new Error('The birth time falls during a clock change. Please check the local time and birthplace.');
   if (wallTime - valid[0] * 60_000 > Date.now()) throw new Error('Enter a birth date and time in the past.');
-  return { ...date, tzone:valid[0] / 60 };
+  return validateBirth({ ...date, tzone:valid[0] / 60 });
+}
+
+async function downloadPremiumSource(profile, sourceLanguage, signal) {
+  const {pdfUrl}=await createPremiumReport({...profile,language:sourceLanguage});
+  signal.throwIfAborted();
+  const download=await fetch(pdfUrl,{signal:AbortSignal.timeout(120000),redirect:'error'});
+  if(!download.ok)throw new Error('The Premium Kundli PDF could not be downloaded.');
+  const chunks=[];
+  let size=0;
+  for await(const chunk of download.body){
+    size+=chunk.byteLength;
+    if(size>32*1024*1024)throw new Error('The Premium Kundli PDF is too large.');
+    chunks.push(chunk);
+  }
+  const pdf=Buffer.concat(chunks);
+  if(pdf.subarray(0,5).toString()!=='%PDF-')throw new Error('The Premium Kundli response is not a PDF.');
+  return {pdf,pdfUrl};
 }
 
 async function childReadingChart(birth, question, now) {
@@ -410,6 +432,75 @@ const reportSources = new Set(['rishi-dev','meera','astro-chat','astrovaish','ta
 const reportReasons = new Set(['harmful','harassment','misleading','privacy','other']);
 const isJson = req => /^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '');
 
+async function serveAdminKundli(req, res, {pathname,searchParams}) {
+  const password = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+  const headers = {'X-Robots-Tag':'noindex, nofollow', 'Referrer-Policy':'no-referrer'};
+  if (!password || password.length < 24) return send(res,404,{error:'Not found.'},headers);
+  const expected = Buffer.from(`Basic ${Buffer.from(`astrovaish-admin:${password}`).toString('base64')}`);
+  const supplied = Buffer.from(req.headers?.authorization || '');
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) {
+    return send(res,401,{error:'Enter your Astrovaish admin credentials.'},{
+      ...headers, 'WWW-Authenticate':'Basic realm="Astrovaish Kundli admin", charset="UTF-8"'
+    });
+  }
+
+  const assets = {'/admin/kundli':'admin-kundli.html','/admin/kundli.js':'admin-kundli.js','/admin/kundli.css':'admin-kundli.css'};
+  if (req.method === 'GET' && assets[pathname]) {
+    const file = assets[pathname];
+    const data = await readFile(path.join(root,'public',file));
+    res.writeHead(200,{
+      ...headers, 'Content-Type':assetTypes[path.extname(file)], 'Cache-Control':'no-store',
+      'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      'X-Content-Type-Options':'nosniff'
+    });
+    return res.end(data);
+  }
+
+  const owner = 'admin-kundli';
+  if (req.method === 'GET' && pathname === '/admin/kundli/places') {
+    const places = await searchPlaces(searchParams.get('query'));
+    return send(res,200,{places:places.filter(place=>place.timeZone)});
+  }
+  if (req.method === 'POST' && pathname === '/admin/kundli/jobs') {
+    if (!isJson(req)) return send(res,415,{error:'Send the Kundli request as JSON.'});
+    if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') {
+      return send(res,403,{error:'Open the Astrovaish admin page to generate a Kundli.'});
+    }
+    const {name,gender,language,birth:details} = (await readJson(req,4096)) ?? {};
+    if (typeof name !== 'string' || !name.trim() || name.length > 80 || !['male','female'].includes(gender)) {
+      return send(res,400,{error:'Enter the person’s name and gender.'});
+    }
+    if (!['en','ta','hi'].includes(language)) return send(res,400,{error:'Select English, Tamil or Hindi.'});
+    if (language === 'ta' && !process.env.SARVAM_API_KEY) {
+      return send(res,503,{error:'Tamil Kundli generation is temporarily unavailable.'});
+    }
+    const profile = {name:name.trim(),gender,birth:birthWithLocalTime(details)};
+    const prior = findKundliJob(owner,language,kundliIdentity(profile));
+    if (prior && prior.status !== 'failed') {
+      return send(res,prior.status === 'ready' ? 200 : 202,{id:prior.id,status:prior.status,pages:prior.pages});
+    }
+    const job = startKundliJob(owner,language,profile,{
+      provider:providerCall,sarvamKey:process.env.SARVAM_API_KEY,
+      source:async signal => (await downloadPremiumSource(profile,language === 'hi' ? 'hi' : 'en',signal)).pdf
+    });
+    return send(res,202,{id:job.id,status:job.status});
+  }
+
+  const route = pathname.match(/^\/admin\/kundli\/jobs\/([a-f0-9-]{36})(\/download)?$/);
+  if (req.method === 'GET' && route) {
+    const [,id,download] = route;
+    const job = byKundliJobId(owner,id);
+    if (!job || (download && job.status !== 'ready')) return send(res,404,{error:'Report unavailable. Generate a new Kundli.'});
+    if (!download) return send(res,200,{status:job.status,pages:job.pages,error:job.error});
+    res.writeHead(200,{
+      ...headers, 'Content-Type':'application/pdf','Content-Length':job.pdf.length,'Cache-Control':'no-store',
+      'Content-Disposition':`attachment; filename="astrovaish-test-kundli-${job.language}.pdf"`
+    });
+    return res.end(job.pdf);
+  }
+  return send(res,404,{error:'Not found.'},headers);
+}
+
 function requestAddress(req) {
   const forwarded = req.headers?.['x-real-ip'];
   return process.env.RAILWAY_ENVIRONMENT && typeof forwarded === 'string' && isIP(forwarded)
@@ -421,6 +512,15 @@ export function createServer() {
   const replyReportRequests = new Map();
   let activeTarotReplies = 0;
   return http.createServer(async (req, res) => {
+    const requestUrl = new URL(req.url, 'http://localhost');
+    const pathname = requestUrl.pathname;
+    if (pathname === '/admin/kundli' || pathname.startsWith('/admin/kundli/') ||
+        pathname === '/admin/kundli.js' || pathname === '/admin/kundli.css') {
+      try { return await serveAdminKundli(req,res,requestUrl); }
+      catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Invalid Kundli request.' : error.message});
+      }
+    }
     const previewUser = process.env.PREVIEW_USER;
     const previewPassword = process.env.PREVIEW_PASSWORD;
     if (process.env.ENABLE_PREVIEW_AUTH === 'true' && previewUser && previewPassword) {
@@ -432,8 +532,6 @@ export function createServer() {
         return;
       }
     }
-    const requestUrl = new URL(req.url, 'http://localhost');
-    const pathname = requestUrl.pathname;
     if (req.method === 'POST' && pathname === '/api/reply-reports') {
       if (!isJson(req)) return send(res,415,{error:'Send the report as JSON.'});
       let payload;
@@ -664,7 +762,7 @@ export function createServer() {
         const userId = currentUser.id;
         if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
         if (payload.childBirth || childScope === 'parent') {
-          const birth = payload.childBirth ? childBirthDetails(payload.childBirth) : validateBirth(payload.birth);
+          const birth = payload.childBirth ? birthWithLocalTime(payload.childBirth) : validateBirth(payload.birth);
           const now = new Date();
           const readingPrompt = payload.childBirth ? childReadingPrompt : parentingReadingPrompt;
           const chart = payload.childBirth
@@ -854,18 +952,7 @@ export function createServer() {
               if(source)return source.pdf;
               signal.throwIfAborted();
               await consumeUsage(currentUser.id,'Premium Kundli',2);
-              const {pdfUrl}=await createPremiumReport({...profile,language:sourceLanguage});
-              const download=await fetch(pdfUrl,{signal:AbortSignal.timeout(120000),redirect:'error'});
-              if(!download.ok)throw new Error('The Premium Kundli PDF could not be downloaded.');
-              const chunks=[];
-              let size=0;
-              for await(const chunk of download.body){
-                size+=chunk.byteLength;
-                if(size>32*1024*1024)throw new Error('The Premium Kundli PDF is too large.');
-                chunks.push(chunk);
-              }
-              const pdf=Buffer.concat(chunks);
-              if(pdf.subarray(0,5).toString()!=='%PDF-')throw new Error('The Premium Kundli response is not a PDF.');
+              const {pdf,pdfUrl}=await downloadPremiumSource(profile,sourceLanguage,signal);
               if(!(await userFromRequest(req)))throw new Error('Sign in to continue.');
               await rememberProcessorReference(currentUser.id,'astrologyapi-pdf',pdfUrl);
               await saveKundli(currentUser.id,sourceSlot,{identity,id:randomUUID(),pdf,pages:0});

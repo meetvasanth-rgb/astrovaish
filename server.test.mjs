@@ -121,6 +121,44 @@ test('customer accounts create secure sessions and protect passwords', async () 
   await assert.rejects(() => consumeUsage(user.id,'test feature',1),/limit/);
 });
 
+test('Kundli admin requires its own credential on the page, generation and downloads', async () => {
+  const previous = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+  const password = 'local-test-password-24-characters';
+  const server = createServer();
+  const request = (url, {method='GET',headers={},body=''}={}) => new Promise(resolve=>{
+    const req = Object.assign(Readable.from([body]),{url,method,headers});
+    server.emit('request',req,{
+      writeHead(status,headers) { this.status=status; this.headers=headers; },
+      end(body) { resolve({status:this.status,headers:this.headers,body:String(body)}); }
+    });
+  });
+  try {
+    const page = '/admin/kundli';
+    const download = page + '/jobs/00000000-0000-0000-0000-000000000000/download';
+    delete process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+    assert.equal((await request(page)).status,404);
+    process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD = password;
+    const guest = await request(page);
+    assert.equal(guest.status,401);
+    assert.match(guest.headers['WWW-Authenticate'],/^Basic /);
+    assert.equal((await request(page+'/jobs',{method:'POST'})).status,401);
+    assert.equal((await request(download)).status,401);
+    const authorization = `Basic ${Buffer.from(`astrovaish-admin:${password}`).toString('base64')}`;
+    const headers = {authorization,'content-type':'application/json'};
+    const admin = await request(page,{headers});
+    assert.equal(admin.status,200);
+    assert.equal(admin.headers['Set-Cookie'],undefined);
+    assert.match(admin.body,/Kundli testing/);
+    assert.equal((await request(page+'/jobs',{method:'POST',headers:{...headers,'sec-fetch-site':'cross-site'}})).status,403);
+    assert.equal((await request(page+'/jobs',{method:'POST',headers,body:'{}'})).status,400);
+    assert.equal((await request(download,{headers})).status,404);
+    assert.equal((await request('/api/birth-profile',{headers})).status,401);
+  } finally {
+    if(previous===undefined)delete process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+    else process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD=previous;
+  }
+});
+
 test('Rahu–Ketu requests reach transit calculation after the old daily limit', async () => {
   const user = await registerUser({ name: 'Quota Test', email: 'rahu-quota@example.com', password: 'a-strong-password' });
   const session = await createSession(user.id);

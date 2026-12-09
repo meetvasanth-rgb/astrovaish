@@ -1,0 +1,7 @@
+main.shell { max-width: 740px; padding-top: 32px; padding-bottom: 48px; }
+.brand, #test-download { color: var(--teal); }
+h1 { font: 500 clamp(2rem, 6vw, 2.75rem)/1.1 Georgia, serif; margin: 4px 0 14px; }
+fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
+#place-status { margin: -10px 0 0; }
+#test-download:not([hidden]) { display: inline-block; margin-top: 6px; font-weight: 700; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }

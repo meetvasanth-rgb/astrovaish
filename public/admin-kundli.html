@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Astrovaish · Kundli testing</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin/kundli.css">
+  <script src="/admin/kundli.js" defer></script>
+</head>
+<body>
+  <header class="shell topbar"><a class="brand" href="/">Astrovaish</a></header>
+  <main class="shell">
+    <section class="panel" aria-labelledby="page-title">
+      <h1 id="page-title">Kundli testing</h1>
+      <p>Generate the same Kundli offered on Astrovaish for different people. Each report uses the birth details you enter here.</p>
+      <p class="hint">Use birth details you have permission to share. Report providers process these details, and generation uses your existing API credits. Download each report before starting another in the same language.</p>
+      <form id="test-kundli" autocomplete="off">
+        <fieldset class="field-grid">
+          <legend class="visually-hidden">Birth details</legend>
+          <label class="wide">Name <input name="name" maxlength="80" required></label>
+          <label>Date of birth <input name="date" type="date" min="1800-01-01" required></label>
+          <label>Local time of birth <input name="time" type="time" required></label>
+          <label class="wide">Place of birth <input name="place" list="birthplaces" maxlength="160" aria-describedby="place-status" required>
+            <datalist id="birthplaces"></datalist>
+          </label>
+          <p id="place-status" class="hint wide" role="status">Type a town or city, then select a match.</p>
+          <label>Gender
+            <select name="gender" required>
+              <option value="">Select</option><option value="male">Male</option><option value="female">Female</option>
+            </select>
+          </label>
+          <label>Report language
+            <select name="language"><option value="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option></select>
+          </label>
+          <button class="wide" type="submit">Generate Kundli</button>
+        </fieldset>
+      </form>
+      <p id="test-status" class="form-message" role="status"></p>
+      <a id="test-download" hidden>Download Kundli</a>
+    </section>
+  </main>
+</body>
+</html>

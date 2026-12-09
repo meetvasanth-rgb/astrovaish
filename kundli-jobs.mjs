@@ -62,7 +62,9 @@ export function startKundliJob(userId,language,profile,services){
       controller.signal.throwIfAborted();
       const {pdf,pages}=await renderPersonalKundli({language,name,birth,chart,schedule,providerPdf,translation,navamsa:navamsa?.ok?navamsa.data:null});
       controller.signal.throwIfAborted();
-      await services.save({identity,id:job.id,pdf,pages});
+      if(services.save)await services.save({identity,id:job.id,pdf,pages});
+      else job.pdf=pdf;
+      job.pages=pages;
       job.status='ready';
     }catch(error){
       job.status='failed';
