@@ -264,7 +264,7 @@ async function scheduleTranslation(signal) {
   signal.throwIfAborted();
 }
 
-export async function translateKundliPdf(bytes, profile, {key,signal,fetchImpl=fetch,schedule=scheduleTranslation}) {
+export async function translateKundliPdf(bytes, profile, {key,signal,fetchImpl=fetch,schedule=scheduleTranslation,chapterOnly=false}) {
   const {getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs');
   const pdfRoot=dirname(require.resolve('pdfjs-dist/package.json'));
   const task=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,useSystemFonts:false,
@@ -302,8 +302,12 @@ export async function translateKundliPdf(bytes, profile, {key,signal,fetchImpl=f
         blocks.push(...(text?[{text,planetNote:true}]:parts.map(input=>({input}))));
         pageBlocks=pageBlocks.slice(1);
       }
-      if(/^Foundation of Your/i.test(title))blocks.push({heading:'அத்தியாயம் 2 · ஜாதகத்தின் முக்கிய அம்சங்கள்',chapter:'ஜாதகத்தின் முக்கிய அம்சங்கள்'});
+      if(/^Foundation of Your/i.test(title)){
+        if(chapterOnly)break;
+        blocks.push({heading:'அத்தியாயம் 2 · ஜாதகத்தின் முக்கிய அம்சங்கள்',chapter:'ஜாதகத்தின் முக்கிய அம்சங்கள்'});
+      }
       const diagram=firstChapter && diagramPages.find(([pattern])=>pattern.test(title??''));
+      if(title==='Planetary Positions')pageBlocks[0]={heading:names.get(title)};
       if(diagram){
         blocks.push({heading:diagram[1],sourcePage:n-1});
         continue;

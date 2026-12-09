@@ -5,19 +5,18 @@ const placeList = document.querySelector('#birthplaces');
 const placeStatus = document.querySelector('#place-status');
 const status = document.querySelector('#test-status');
 const download = document.querySelector('#test-download');
-const permission = document.querySelector('#document-permission');
+const preview = document.querySelector('#chapter-preview');
 let places = [];
 let searchTimer;
 let searchRequest;
 
-function updateDocumentPermission() {
+function updateChapterPreview() {
   const tamil = form.elements.language.value === 'ta';
-  permission.hidden = !tamil;
-  form.elements.allowDocumentTranslation.required = tamil;
-  if (!tamil)form.elements.allowDocumentTranslation.checked = false;
+  preview.hidden = !tamil;
+  form.elements.chapterOnly.disabled = !tamil;
 }
-form.elements.language.addEventListener('change',updateDocumentPermission);
-updateDocumentPermission();
+form.elements.language.addEventListener('change',updateChapterPreview);
+updateChapterPreview();
 
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -75,7 +74,7 @@ form.addEventListener('submit', async event => {
     let result = await request('/admin/kundli/jobs', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name:person,gender:values.get('gender'),language:values.get('language'),
-        allowDocumentTranslation:values.has('allowDocumentTranslation'),birth:{...place,year,month,day,hour,min}})
+        chapterOnly:values.has('chapterOnly'),birth:{...place,year,month,day,hour,min}})
     });
     const job = `/admin/kundli/jobs/${result.id}`;
     const deadline = Date.now() + (values.get('language')==='ta'?26:13) * 60_000;
@@ -87,7 +86,8 @@ form.addEventListener('submit', async event => {
     download.href = job + '/download';
     download.hidden = false;
     status.className = 'form-message success';
-    status.textContent = `${person}’s Kundli is ready (${result.pages} pages).`;
+    const report = values.has('chapterOnly') ? 'Chapter 1 preview' : 'Kundli';
+    status.textContent = `${person}’s ${report} is ready (${result.pages} pages).`;
   } catch (error) {
     status.className = 'form-message error';
     status.textContent = error.message;

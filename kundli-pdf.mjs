@@ -10,7 +10,7 @@ const accents=['#326A50','#806020','#984C46'];
 const noteFills=['#FAF0DF','#F0EAF7','#F8E9E5','#EAF1E4','#E6F2EE'];
 const signs=['Pisces','Aries','Taurus','Gemini','Aquarius',null,null,'Cancer','Capricorn',null,null,'Leo','Sagittarius','Scorpio','Libra','Virgo'];
 
-function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
+function drawPages({language,name,birth,chart,schedule,translation,navamsa,chapterOnly,spacedLayout=chapterOnly}) {
   const ta=language==='ta', hi=language==='hi';
   const local=(english,tamil,hindi)=>hi?hindi:ta?tamil:english;
   const doc=new PDFKit({size:'A4',margin:0,autoFirstPage:false,bufferPages:true,info:{Title:`${name} · Astrovaish`}});
@@ -28,9 +28,10 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
     doc.registerFont('Hindi',asset('fonts/NotoSansDevanagari.ttf'));
   }
   const margin=55, width=595.28-2*margin;
+  const bodyGap=spacedLayout?5:3;
   const normal=local('Helvetica','Tamil','Hindi'), bold=local('Helvetica-Bold','TamilBold','Hindi');
   const small=(text,x,y,opts={})=>doc.font(opts.bold?bold:normal).fontSize(opts.size||10)
-    .fillColor(opts.color||ink).text(text,x,y,{width:opts.width||width,align:opts.align||'left',lineGap:3});
+    .fillColor(opts.color||ink).text(text,x,y,{width:opts.width||width,align:opts.align||'left',lineGap:opts.lineGap??3});
   const ruleAt=y=>doc.moveTo(margin,y).lineTo(margin+width,y).lineWidth(.65).stroke(rule);
   const format=(time)=>dateLabel(time,language);
   const pn=planet=>local(planet,planetNames[planet],hindiPlanets[planet]);
@@ -44,8 +45,9 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
     if(!title)return;
     small('ASTROVAISH',margin,42,{bold:true,color:gold});
     ruleAt(64);
-    small(title,margin,85,{size:25,bold:true});
-    if(subtitle)small(subtitle,margin,127,{color:muted});
+    const headingSize=spacedLayout&&subtitle?20:25;
+    small(title,margin,85,{size:headingSize,bold:true});
+    if(subtitle)small(subtitle,margin,spacedLayout?Math.max(127,doc.y+6):127,{color:muted});
     ruleAt(788);
     small(String(page+1),margin,800,{align:'right',color:muted,size:8});
   }
@@ -59,6 +61,7 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
   const born=Date.UTC(birth.year,birth.month-1,birth.day);
   const time=`${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`;
   small(`${format(born)} · ${time} · ${birth.place}`,margin,630,{size:11,align:'center',color:muted});
+  if(chapterOnly)small('அத்தியாயம் 1 · மாதிரி',margin,684,{size:13,align:'center',bold:true,color:gold});
 
   newPage(local('Your birth chart','பிறப்பு ராசிக் கட்டம்','आपकी जन्म कुंडली'),local('South Indian chart','தென்னிந்திய ராசிக் கட்டம்','दक्षिण भारतीय शैली'));
   const start=(595.28-4*107)/2, top=188, cell=107;
@@ -118,7 +121,8 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
     }
   }
 
-  contents.push({title:local('Full Premium Kundli','ஜாதகக் கணக்குகளும் பலன்களும்','संपूर्ण प्रीमियम कुंडली'),page:page+1});
+  contents.push({title:chapterOnly?'அத்தியாயம் 1 · ஜாதகக் கணக்குகள்':
+    local('Full Premium Kundli','ஜாதகக் கணக்குகளும் பலன்களும்','संपूर्ण प्रीमियम कुंडली'),page:page+1});
   if(ta){
     let y=0;
     let noteNumber=0;
@@ -144,9 +148,9 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
         const size=11;
         doc.font(normal).fontSize(size);
         let end=start+1;
-        while(end<tokens.length&&doc.heightOfString(tokens.slice(start,end+1).join(' '),{width,lineGap:3})<754-y)end++;
-        small(tokens.slice(start,end).join(' '),margin,y,{size});
-        y=doc.y+8;
+        while(end<tokens.length&&doc.heightOfString(tokens.slice(start,end+1).join(' '),{width,lineGap:bodyGap})<748-y)end++;
+        small(tokens.slice(start,end).join(' '),margin,y,{size,lineGap:bodyGap});
+        y=doc.y+(spacedLayout?11:8);
         start=end;
         if(start<tokens.length)readingPage();
       }
@@ -162,19 +166,24 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
         continue;
       }
       if(sourcePage!==undefined){
-        newPage(heading,'மூலக் கணக்கின் கட்டங்கள் மற்றும் அட்டவணைகள்');
-        diagrams.push({target:page,source:sourcePage});
+        if(spacedLayout&&y<=230){
+          flowing(heading,{title:true});
+          diagrams.push({target:page,source:sourcePage,top:y});
+        }else{
+          newPage(heading,'மூலக் கணக்கின் கட்டங்கள் மற்றும் அட்டவணைகள்');
+          diagrams.push({target:page,source:sourcePage,top:spacedLayout?165:162.89});
+        }
         y=Infinity;
         continue;
       }
       if(heading)flowing(heading,{title:true,feature});
       if(planetNote){
         doc.font(normal).fontSize(11);
-        const height=doc.heightOfString(text,{width:width-30,lineGap:3})+18;
+        const height=doc.heightOfString(text,{width:width-30,lineGap:bodyGap})+(spacedLayout?22:18);
         if(y+height>748)readingPage();
         doc.roundedRect(margin,y,width,height,6).fill(noteFills[noteNumber++%noteFills.length]);
-        small(text,margin+15,y+9,{size:11,width:width-30});
-        y+=height+8;
+        small(text,margin+15,y+(spacedLayout?10:9),{size:11,width:width-30,lineGap:bodyGap});
+        y+=height+(spacedLayout?10:8);
       } else if(text)for(const line of text.split(/\n+/))flowing(line,{title,feature});
       for(let offset=0;offset<(art?.length??0);offset+=6){
         if(y+120>748)readingPage();
@@ -193,12 +202,12 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa}) {
         const columns=proportions.map(fraction=>width*fraction);
         const padding=row.length===8?4:6;
         doc.font(normal).fontSize(9);
-        const height=Math.max(...row.map((cell,i)=>doc.heightOfString(cell,{width:columns[i]-2*padding,lineGap:3})))+12;
+        const height=Math.max(...row.map((cell,i)=>doc.heightOfString(cell,{width:columns[i]-2*padding,lineGap:bodyGap})))+(spacedLayout?14:12);
         if(y+height>748)readingPage();
         doc.roundedRect(margin,y,width,height,3).fill(cream);
         let x=margin;
         row.forEach((cell,i)=>{
-          small(cell,x+padding,y+5,{width:columns[i]-2*padding,size:9});
+          small(cell,x+padding,y+(spacedLayout?6:5),{width:columns[i]-2*padding,size:9,lineGap:bodyGap});
           x+=columns[i];
         });
         y+=height+3;
@@ -239,11 +248,12 @@ export async function renderPersonalKundli(options) {
   const output=await PDFDocument.load(await completed);
   if(diagrams.length){
     const source=await PDFDocument.load(options.providerPdf);
-    for(const {target,source:index} of diagrams){
+    for(const {target,source:index,top} of diagrams){
       const original=source.getPage(index);
       const graphic=await output.embedPage(original,{left:0,bottom:30,right:original.getWidth(),top:original.getHeight()-30});
-      const scale=Math.min(505/graphic.width,618/graphic.height);
-      output.getPage(target).drawPage(graphic,{x:(595.28-graphic.width*scale)/2,y:61,xScale:scale,yScale:scale});
+      const page=output.getPage(target);
+      const scale=Math.min(505/graphic.width,(760-top)/graphic.height);
+      page.drawPage(graphic,{x:(page.getWidth()-graphic.width*scale)/2,y:page.getHeight()-top-graphic.height*scale,xScale:scale,yScale:scale});
     }
   }
   if(options.language!=='ta'){

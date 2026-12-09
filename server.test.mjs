@@ -153,11 +153,7 @@ test('Kundli admin requires its own credential on the page, generation and downl
     assert.match(admin.body,/Kundli testing/);
     assert.equal((await request(page+'/jobs',{method:'POST',headers:{...headers,'sec-fetch-site':'cross-site'}})).status,403);
     assert.equal((await request(page+'/jobs',{method:'POST',headers,body:'{}'})).status,400);
-    const unapproved = await request(page+'/jobs',{
-      method:'POST',headers,body:JSON.stringify({name:'Sample Person',gender:'female',language:'ta'})
-    });
-    assert.equal(unapproved.status,400);
-    assert.match(unapproved.body,/permission to share the complete Kundli/);
+    assert.match(admin.body,/name="chapterOnly" checked/);
     assert.equal((await request(download,{headers})).status,404);
     assert.equal((await request('/api/birth-profile',{headers})).status,401);
   } finally {

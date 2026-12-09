@@ -5,6 +5,6 @@ fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
 #place-status { margin: -10px 0 0; }
 #test-download:not([hidden]) { display: inline-block; margin-top: 6px; font-weight: 700; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-.document-permission:not([hidden]) { display: flex; flex-direction: row; align-items: flex-start; }
-.document-permission[hidden] { display: none; }
-.document-permission input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; }
+.chapter-preview:not([hidden]) { display: flex; flex-direction: row; align-items: flex-start; }
+.chapter-preview[hidden] { display: none; }
+.chapter-preview input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; }

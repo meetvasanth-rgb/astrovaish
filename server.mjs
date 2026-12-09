@@ -1,6 +1,5 @@
 import http from 'node:http';
 import {byKundliJobId,cancelKundliJobs,findKundliJob,kundliIdentity,startKundliJob} from './kundli-jobs.mjs';
-import {buildTranslatedKundli} from './kundli-document-translation.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -467,25 +466,23 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') {
       return send(res,403,{error:'Open the Astrovaish admin page to generate a Kundli.'});
     }
-    const {name,gender,language,birth:details,allowDocumentTranslation} = (await readJson(req,4096)) ?? {};
+    const {name,gender,language,birth:details,chapterOnly} = (await readJson(req,4096)) ?? {};
     if (typeof name !== 'string' || !name.trim() || name.length > 80 || !['male','female'].includes(gender)) {
       return send(res,400,{error:'Enter the person’s name and gender.'});
     }
     if (!['en','ta','hi'].includes(language)) return send(res,400,{error:'Select English, Tamil or Hindi.'});
-    if (language === 'ta' && allowDocumentTranslation !== true) {
-      return send(res,400,{error:'Confirm that you have permission to share the complete Kundli for translation.'});
-    }
     if (language === 'ta' && !process.env.SARVAM_API_KEY) {
       return send(res,503,{error:'Tamil Kundli generation is temporarily unavailable.'});
     }
     const profile = {name:name.trim(),gender,birth:birthWithLocalTime(details)};
-    const prior = findKundliJob(owner,language,kundliIdentity(profile,language));
+    const edition = language==='ta' ? (chapterOnly===true ? 'chapter-1' : 'full') : undefined;
+    const prior = findKundliJob(owner,language,kundliIdentity(profile,language,edition));
     if (prior && prior.status !== 'failed') {
       return send(res,prior.status === 'ready' ? 200 : 202,{id:prior.id,status:prior.status,pages:prior.pages});
     }
     const job = startKundliJob(owner,language,profile,{
       provider:providerCall,sarvamKey:process.env.SARVAM_API_KEY,
-      translateDocument:language==='ta' ? (pdf,signal)=>buildTranslatedKundli(pdf,{signal}) : undefined,
+      edition,
       source:async signal => (await downloadPremiumSource(profile,language === 'hi' ? 'hi' : 'en',signal)).pdf
     });
     return send(res,202,{id:job.id,status:job.status});
@@ -499,7 +496,7 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (!download) return send(res,200,{status:job.status,pages:job.pages,error:job.error});
     res.writeHead(200,{
       ...headers, 'Content-Type':'application/pdf','Content-Length':job.pdf.length,'Cache-Control':'no-store',
-      'Content-Disposition':`attachment; filename="astrovaish-test-kundli-${job.language}.pdf"`
+      'Content-Disposition':`attachment; filename="astrovaish-test-kundli-${job.language}${job.chapterOnly?'-chapter-1':''}.pdf"`
     });
     return res.end(job.pdf);
   }
