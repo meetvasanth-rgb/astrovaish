@@ -32,12 +32,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.UUID;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class MainActivity extends Activity {
     private static final Uri SITE = Uri.parse("https://astrovaish.com");
     private static final String SESSION_COOKIE = "astrovaish_session=";
+    private static final String KUNDLI = "kundli-panel";
+    private static final String RAHU = "rahu-panel";
+    private static final String WEALTH = "wealth-panel";
+    private static final String FORECASTS = "forecast-panel";
+    private static final String CHAT = "ai-panel";
     private final Screen portal = new Screen("/", R.string.app_name);
     private final Screen tarot = new Screen("/tarot", R.string.open_tarot);
     private final Screen privacy = new Screen("/privacy", R.string.privacy_policy);
@@ -75,19 +82,28 @@ public final class MainActivity extends Activity {
 
         View root = findViewById(R.id.app_root);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            View navigation = findViewById(R.id.app_navigation);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                navigation.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
                 return insets;
             });
         }
 
-        findViewById(R.id.open_site).setOnClickListener(view -> show(portal, null));
-        findViewById(R.id.open_kundli).setOnClickListener(view -> show(portal, "kundli-panel"));
-        findViewById(R.id.open_astrologers).setOnClickListener(view -> show(portal, "ai-panel"));
+        findViewById(R.id.open_today).setOnClickListener(view -> show(portal, FORECASTS));
+        findViewById(R.id.open_kundli).setOnClickListener(view -> show(portal, KUNDLI));
+        findViewById(R.id.open_rahu).setOnClickListener(view -> show(portal, RAHU));
+        findViewById(R.id.open_wealth).setOnClickListener(view -> show(portal, WEALTH));
+        findViewById(R.id.open_astrologers).setOnClickListener(view -> show(portal, CHAT));
         findViewById(R.id.open_tarot).setOnClickListener(view -> show(tarot, null));
         findViewById(R.id.open_privacy).setOnClickListener(view -> show(privacy, null));
+        findViewById(R.id.nav_home).setOnClickListener(view -> showHome());
+        findViewById(R.id.nav_reports).setOnClickListener(view -> show(portal, KUNDLI));
+        findViewById(R.id.nav_chat).setOnClickListener(view -> show(portal, CHAT));
+        findViewById(R.id.nav_forecasts).setOnClickListener(view -> show(portal, FORECASTS));
+        findViewById(R.id.nav_tarot).setOnClickListener(view -> show(tarot, null));
         findViewById(R.id.back_home).setOnClickListener(view -> showHome());
         findViewById(R.id.home_sign_out).setOnClickListener(view -> signOut());
         findViewById(R.id.reader_sign_out).setOnClickListener(view -> signOut());
@@ -98,6 +114,14 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
+        selectDestination(R.id.nav_home);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        TextView date = findViewById(R.id.home_date);
+        date.setText(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()));
     }
 
     private void show(Screen screen, String panel) {
@@ -105,8 +129,19 @@ public final class MainActivity extends Activity {
         reader.setVisibility(View.VISIBLE);
         if (active != null && active != screen) active.web.setVisibility(View.GONE);
         active = screen;
-        title.setText(panel == null ? screen.title : panel.equals("ai-panel")
-            ? R.string.open_astrologers : R.string.open_kundli);
+        title.setText(panel == null ? screen.title : switch (panel) {
+            case RAHU -> R.string.open_rahu;
+            case WEALTH -> R.string.open_wealth;
+            case FORECASTS -> R.string.open_forecasts;
+            case CHAT -> R.string.open_astrologers;
+            default -> R.string.open_kundli;
+        });
+        int destination = panel == null ? (screen == tarot ? R.id.nav_tarot : View.NO_ID) : switch (panel) {
+            case CHAT -> R.id.nav_chat;
+            case FORECASTS -> R.id.nav_forecasts;
+            default -> R.id.nav_reports;
+        };
+        selectDestination(destination);
         screen.panel = panel;
         if (screen.web == null) {
             screen.web = createWebView(screen);
@@ -128,6 +163,17 @@ public final class MainActivity extends Activity {
         reader.setVisibility(View.GONE);
         home.setVisibility(View.VISIBLE);
         active = null;
+        selectDestination(R.id.nav_home);
+    }
+
+    private void selectDestination(int selectedId) {
+        for (int id : new int[] {R.id.nav_home, R.id.nav_reports, R.id.nav_chat, R.id.nav_forecasts, R.id.nav_tarot}) {
+            View destination = findViewById(id);
+            destination.setSelected(id == selectedId);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                destination.setStateDescription(id == selectedId ? getString(R.string.nav_selected) : null);
+            }
+        }
     }
 
     private void signOut() {
@@ -294,9 +340,10 @@ public final class MainActivity extends Activity {
         if (screen.panel == null || screen.web.getUrl() == null ||
             !isSite(Uri.parse(screen.web.getUrl()))) return;
         String selector = JSONObject.quote("button.service-tab[data-panel='" + screen.panel + "']");
+        String scrollTarget = JSONObject.quote(FORECASTS.equals(screen.panel) ? "#forecast-panel" : "#app-workspace");
         screen.web.evaluateJavascript("(() => { const tab = document.querySelector(" + selector
             + "); if (!tab) return false; tab.click();"
-            + " document.querySelector('#app-workspace').scrollIntoView(); return true; })()", null);
+            + " document.querySelector(" + scrollTarget + ")?.scrollIntoView(); return true; })()", null);
     }
 
     private void connectReports(Screen screen) {

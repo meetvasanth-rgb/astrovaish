@@ -1,8 +1,6 @@
 <resources>
     <string name="app_name">Astrovaish</string>
-    <string name="title">Vedic astrology, made personal.</string>
-    <string name="open_site">Open Astrovaish</string>
-    <string name="open_kundli">Kundli and reports</string>
+    <string name="open_kundli">Kundli report</string>
     <string name="open_astrologers">Astrologer chat</string>
     <string name="open_tarot">Tarot reading</string>
     <string name="back_home">‹ Home</string>
@@ -16,4 +14,18 @@
     <string name="retry_page">Try again</string>
     <string name="pdf_saved">Report saved.</string>
     <string name="pdf_failed">Couldn’t save the report. Please try downloading it again.</string>
+    <string name="today_forecast">Today’s forecast</string>
+    <string name="today_intro">Read today’s guidance using your birth chart.</string>
+    <string name="view_forecasts">View forecasts</string>
+    <string name="reports_heading">Your reports</string>
+    <string name="guidance_heading">Personal guidance</string>
+    <string name="open_forecasts">Forecasts</string>
+    <string name="open_rahu">Rahu–Ketu report</string>
+    <string name="open_wealth">Wealth report</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_tarot">Tarot</string>
+    <string name="nav_forecasts">Forecasts</string>
+    <string name="nav_selected">Selected</string>
 </resources>
