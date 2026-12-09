@@ -155,7 +155,7 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa,chapt
         if(start<tokens.length)readingPage();
       }
     }
-    for(const {heading,text,table,art,title,feature,chapter,sourcePage,planetNote} of translation){
+    for(const {heading,text,table,art,title,feature,chapter,sourcePage,planetNote,sourceText} of translation){
       if(chapter){
         readingTitle=chapter;
         if(y!==158){
@@ -177,6 +177,7 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa,chapt
         continue;
       }
       if(heading)flowing(heading,{title:true,feature});
+      if(sourceText)flowing('மூல ஆங்கில உரை');
       if(planetNote){
         doc.font(normal).fontSize(11);
         const height=doc.heightOfString(text,{width:width-30,lineGap:bodyGap})+(spacedLayout?22:18);

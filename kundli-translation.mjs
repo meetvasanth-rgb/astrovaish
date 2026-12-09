@@ -35,6 +35,7 @@ const names = new Map([
   ['Recommended','பரிந்துரைக்கப்படுகிறது'],['Not Recommended','பரிந்துரைக்கப்படவில்லை']
 ]);
 const date = /\b\d{1,2}[-/]\d{1,2}[-/]\d{4}\b/g;
+const tamilLetter = /[\u0b85-\u0bb9]/u;
 const zodiacTerms=new RegExp(`\\b(?:${Object.keys(signNames).join('|')})\\b`,'g');
 const medicalCancer=/\b(?:cancer\s+(?:risk|diagnosis|screening|treatment|patients?|cells?|research|symptoms|rates)|(?:lung|breast|colon|skin|prostate|stomach|throat)\s+cancer|cancer\s+of\s+the|(?:risk|history|symptoms)\s+of\s+cancer)\b/gi;
 const chartLabel=/^(?:ASC|Asc|Su|Mo|Ma|Me|Ju|Ve|Sa|Ra|Ke|Ne|Ur|Pl)$/;
@@ -243,7 +244,6 @@ async function translate(text, key, fetchImpl, signal, schedule) {
       let result=safeTamil(String((await response.json()).translated_text||''));
       if(prepareTamilProse(text)!==text && /\bCancer\b/.test(text) && !text.match(medicalCancer)?.length)
         result=result.replace(/புற்று\s*நோய்(?:யில்)?|\bCancer\b/g,'கடகம்');
-      if(!/[\u0b85-\u0bb9]/u.test(result))throw new Error('A section could not be translated into Tamil.');
       const originalDates=[...new Set(text.match(date)??[])];
       const resultDates=new Set(result.match(date)??[]);
       const missingDates=originalDates.filter(value=>!resultDates.has(value));
@@ -253,6 +253,28 @@ async function translate(text, key, fetchImpl, signal, schedule) {
     await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
   }
   throw new Error(lastStatus===402?'Tamil translation credits are unavailable.':'Tamil translation is temporarily unavailable.');
+}
+
+async function translateBlocks(batch,run) {
+  if(batch.length>1){
+    const combined=await run(batch.map(block=>block.input).join('\n||\n'));
+    const parts=combined.split(/\s*\|\s*\|\s*/);
+    if(parts.length===batch.length && parts.every((part,i)=>tamilLetter.test(part) &&
+      [...(batch[i].input.match(date)??[])].every(value=>part.includes(value)))){
+      batch.forEach((block,i)=>{block.text=parts[i];});
+      return;
+    }
+  }
+  for(const block of batch){
+    const local=tamilCells(block.input);
+    if(!/\p{Letter}/u.test(block.input) || (local!==block.input && !/[A-Za-z]/.test(local))){
+      block.text=local;
+      continue;
+    }
+    const translated=await run(block.input);
+    block.text=tamilLetter.test(translated)?translated:prepareTamilProse(local);
+    block.sourceText=!tamilLetter.test(translated);
+  }
 }
 
 let nextCall = 0;
@@ -366,15 +388,7 @@ export async function translateKundliPdf(bytes, profile, {key,signal,fetchImpl=f
       signal.throwIfAborted();
       const batch=batches[index++].blocks;
       const run=text=>translate(text,key,fetchImpl,signal,()=>schedule(signal));
-      if(batch.length===1){batch[0].text=await run(batch[0].input);continue;}
-      const translation=await run(batch.map(block=>block.input).join('\n||\n'));
-      const parts=translation.split(/\s*\|\s*\|\s*/);
-      if(parts.length===batch.length && parts.every((part,i)=>/[\u0b85-\u0bb9]/u.test(part) &&
-        [...(batch[i].input.match(date)??[])].every(value=>part.includes(value)))){
-        batch.forEach((block,i)=>{block.text=parts[i];});
-      } else {
-        for(const block of batch)block.text=await run(block.input);
-      }
+      await translateBlocks(batch,run);
     }
   };
   await Promise.all(Array.from({length:4},work));
