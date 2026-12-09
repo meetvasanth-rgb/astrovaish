@@ -123,7 +123,7 @@ test('customer accounts create secure sessions and protect passwords', async () 
 
 test('Kundli admin requires its own credential on the page, generation and downloads', async () => {
   const previous = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
-  const password = 'local-test-password-24-characters';
+  const password = 'test-admin12';
   const server = createServer();
   const request = (url, {method='GET',headers={},body=''}={}) => new Promise(resolve=>{
     const req = Object.assign(Readable.from([body]),{url,method,headers});
@@ -136,6 +136,8 @@ test('Kundli admin requires its own credential on the page, generation and downl
     const page = '/admin/kundli';
     const download = page + '/jobs/00000000-0000-0000-0000-000000000000/download';
     delete process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+    assert.equal((await request(page)).status,404);
+    process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD = password.slice(1);
     assert.equal((await request(page)).status,404);
     process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD = password;
     const guest = await request(page);

@@ -435,7 +435,7 @@ const isJson = req => /^application\/json(?:\s*;|$)/i.test(req.headers?.['conten
 async function serveAdminKundli(req, res, {pathname,searchParams}) {
   const password = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
   const headers = {'X-Robots-Tag':'noindex, nofollow', 'Referrer-Policy':'no-referrer'};
-  if (!password || password.length < 24) return send(res,404,{error:'Not found.'},headers);
+  if (!password || password.length < 12) return send(res,404,{error:'Not found.'},headers);
   const expected = Buffer.from(`Basic ${Buffer.from(`astrovaish-admin:${password}`).toString('base64')}`);
   const supplied = Buffer.from(req.headers?.authorization || '');
   if (supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) {
