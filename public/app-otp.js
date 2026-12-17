@@ -172,6 +172,7 @@ function showUser(user, preferences = null) {
   if (currentUser?.id !== user.id) {
     aiThreads.clear();
     savedBirthProfile = undefined;
+    currentPrices = null;
   }
   currentUser = user;
   applyAccountPreferences(preferences);
@@ -183,6 +184,7 @@ function showUser(user, preferences = null) {
   settingsSession.hidden = false;
   saveBirthButton.hidden = false;
   beginBirthProfileLoad();
+  if (location.pathname === '/reports') loadCatalogPricing(true);
   document.dispatchEvent(new Event('predictions-account'));
   loadAiHistory();
 }
@@ -315,6 +317,9 @@ async function openProfile() {
 function showSignedOut() {
   const hadAccount = Boolean(currentUser);
   currentUser = null;
+  currentPrices = null;
+  resetCatalogDownload();
+  if (location.pathname === '/reports') loadCatalogPricing(true);
   savedBirthProfile = null;
   accountPreferences = null;
   afterOnboarding = null;
@@ -1619,6 +1624,7 @@ const partnerStatus = document.querySelector('[data-partner-place-status]');
 let currentPrices;
 let priceRequest;
 let pendingReport;
+let razorpayScript;
 let partnerMatches = [];
 let partnerTimer;
 let partnerRequest;
@@ -1662,23 +1668,29 @@ function updateSelectedReportPrice() {
     ['kundli-price',kundliButton,currentPrices?.kundli,'Generate My Kundli']
   ]) {
     showReportPrice(document.getElementById(id),offer);
-    button.textContent = appLanguage.t(offer?.amount > 0 ? 'Checkout unavailable' : label);
-    if (offer?.amount > 0) button.setAttribute('aria-disabled','true');
+    button.textContent = appLanguage.t(offer?.testCheckout ? 'Test checkout' : offer?.amount > 0 ? 'Checkout unavailable' : label);
+    if (offer?.amount > 0 && !offer.testCheckout) button.setAttribute('aria-disabled','true');
     else button.removeAttribute('aria-disabled');
   }
 }
 
 function loadCatalogPricing(refresh) {
   updateSelectedReportPrice();
-  if ((!refresh && currentPrices) || priceRequest) return;
-  priceRequest = requestJson('/api/report-catalog').then(result => {
+  if (priceRequest) return priceRequest;
+  if (!refresh && currentPrices) return;
+  const owner = currentUser;
+  return priceRequest = requestJson('/api/report-catalog').then(result => {
+    if (currentUser !== owner) return;
     currentPrices = result;
     for (const card of serviceTabs) {
       showReportPrice(card.querySelector('[data-report-price]'),result[card.dataset.reportType]);
     }
     applyReportAvailability();
     updateSelectedReportPrice();
-  }).catch(() => {}).finally(() => { priceRequest = null; });
+  }).catch(() => {}).finally(() => {
+    priceRequest = null;
+    if (currentUser !== owner && location.pathname === '/reports') return loadCatalogPricing(true);
+  });
 }
 
 function resetCatalogDownload() {
@@ -1751,9 +1763,23 @@ async function generateCatalogReport(input) {
   catalogGenerate.disabled = true;
   pendingReport = true;
   try {
+    const testCheckout = Boolean(currentPrices?.[input.report]?.testCheckout);
     let result = await requestJson('/api/birth-reports',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:signature
+      method:'POST',headers:{'Content-Type':'application/json'},body:testCheckout ? JSON.stringify({...input,testCheckout:true}) : signature
     });
+    if (testCheckout) {
+      if (result.status==='checkout') result = await openRazorpayCheckout(result);
+      if (currentUser !== owner || !result) return;
+      if (result.status==='payment_pending') {
+        message(catalogStatus,'Payment confirmation is pending. Select Test checkout again to check the same order.');
+        return;
+      }
+      if (result.status!=='ready' || !result.download) throw new Error('Test payment is still being checked. Try again to resume.');
+      catalogDownload.href = result.download;
+      catalogDownload.hidden = false;
+      message(catalogStatus,'Test payment confirmed. Your sample PDF is ready.','success');
+      return;
+    }
     const path = '/api/birth-reports/' + result.id;
     const translating = input.report === 'horoscope-2027' && input.language !== 'en';
     const deadline = Date.now() + (translating ? 12 * 60_000 : 290_000);
@@ -1775,9 +1801,47 @@ async function generateCatalogReport(input) {
   }
 }
 
+async function openRazorpayCheckout(order) {
+  if (!window.Razorpay) {
+    razorpayScript ??= new Promise((resolve,reject)=>{
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Razorpay could not load. Try again to resume your order.'));
+      };
+      document.head.append(script);
+    }).catch(error=>{ razorpayScript = null; throw error; });
+    await razorpayScript;
+  }
+  message(catalogStatus,'Complete the simulated payment in Razorpay Test Mode.');
+  return new Promise((resolve,reject)=>{
+    let isVerifying = false;
+    const checkout = new window.Razorpay({
+      key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,
+      name:'Astrovaish',description:order.title+' · Test Mode',theme:{color:'#79501e'},
+      modal:{ondismiss:()=>{
+        if (isVerifying) return;
+        message(catalogStatus,'Checkout closed. You can reopen the same test order.');
+        resolve(null);
+      }},
+      handler:payment=>{
+        isVerifying = true;
+        message(catalogStatus,'Confirming your test payment…');
+        requestJson('/api/birth-reports/purchases/'+order.purchaseId,{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payment)
+        }).then(resolve,reject);
+      }
+    });
+    checkout.on('payment.failed',()=>message(catalogStatus,'The test payment failed. You can retry the same order.','error'));
+    checkout.open();
+  });
+}
+
 catalogGenerate.addEventListener('click', async () => {
   if (catalogGenerate.disabled) return;
-  if (catalogGenerate.getAttribute('aria-disabled') === 'true') {
+  if (catalogGenerate.getAttribute('aria-disabled') === 'true' && currentUser) {
     message(catalogStatus,'Online purchase is not available for this report yet.');
     return;
   }
@@ -1790,9 +1854,10 @@ catalogGenerate.addEventListener('click', async () => {
     const profile = await catalogPerson(birthForm,selected);
     if (report==='matching') profile.partner = await catalogPerson(partnerForm,
       partnerMatches.find(place=>place.place===partnerPlace.value.trim()));
-    await withVerifiedAccount(() => generateCatalogReport({
-      ...profile,report,language:catalogLanguage.value,chartLayout:catalogChartLayout.value
-    }));
+    await withVerifiedAccount(async () => {
+      await loadCatalogPricing(true);
+      return generateCatalogReport({...profile,report,language:catalogLanguage.value,chartLayout:catalogChartLayout.value});
+    });
   } catch (error) {
     message(catalogStatus,error.message,'error');
   } finally {

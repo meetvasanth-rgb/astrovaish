@@ -18,7 +18,9 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, loadKundli, loadPreferences, saveKundli, registerUser, rememberProcessorReference, saveBirthProfile, saveOnboarding, savePreferences, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
-import { appDisplayLanguages, loadDoshaScreening, loadPrices, saveDoshaScreening, savePrice } from './auth.mjs';
+import { appDisplayLanguages, loadDoshaScreening, loadPrices, reportPurchases, saveDoshaScreening, savePrice } from './auth.mjs';
+import { applyReportPayment, checkoutSamplePdf, openReportPurchase } from './report-checkout.mjs';
+import { checkoutForBrowser, fetchCheckoutPayment, findOrderPayment, paymentMatches, razorpayTestConfig, validRazorpaySignature, verifyCheckoutSignature } from './razorpay.mjs';
 import { forgetOtpAccount, initialiseOtpAccounts, requestContactChangeCode, requestDeletionCode, requestOtp, verifyContactChange, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
 import { asksForDashaTiming, astrovaishAstrologers, isAiSpecialist, isAstrovaishAstrologer, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraFollowups, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isMeeraVoiceAstrology, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, meeraYearWindow, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
@@ -97,12 +99,20 @@ function send(res, status, data, extraHeaders = {}) {
 }
 
 async function readJson(req, limit = 16_384) {
-  let raw = '';
+  const raw = await readBody(req,limit);
+  return JSON.parse(raw.toString('utf8') || '{}');
+}
+
+async function readBody(req,limit) {
+  const chunks = [];
+  let bytes = 0;
   for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > limit) throw new Error('Request is too large.');
+    const buffer = Buffer.from(chunk);
+    bytes += buffer.length;
+    if (bytes > limit) throw new Error('Request is too large.');
+    chunks.push(buffer);
   }
-  return JSON.parse(raw || '{}');
+  return Buffer.concat(chunks,bytes);
 }
 
 export async function geocodePlace(place, fetchImpl = fetch) {
@@ -511,13 +521,19 @@ const pricingItems = {
   ...Object.fromEntries(Object.entries(pricedReports).map(([report,{titles}]) => [report,{title:titles[0],unit:'report'}])),
   ...pricedAstrologerSessions
 };
+const testPricingItems = Object.fromEntries(Object.entries(birthReportTypes).map(([report,{titles}])=>[
+  `test:${report}`,{title:titles[0],unit:'test-report'}
+]));
 const maxPricePaise = 2_147_483_647;
 const inr = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const checkoutUnavailable = 'Online purchase is not available for this report yet.';
 
 function itemPrice(item, saved) {
   if (saved) return saved;
-  const price = Object.hasOwn(pricedReports,item) ? Number(process.env['REPORT_PRICE_' + item.toUpperCase().replaceAll('-','_')]) : 0;
+  const test = Object.hasOwn(testPricingItems,item);
+  const name = test ? item.slice(5) : item;
+  const prefix = test ? 'RAZORPAY_TEST_PRICE_' : 'REPORT_PRICE_';
+  const price = Object.hasOwn(pricedReports,name) ? Number(process.env[prefix+name.toUpperCase().replaceAll('-','_')]) : 0;
   const paise = Math.round(price * 100);
   return {regularPaise:paise > 0 && paise <= maxPricePaise ? paise : 0,offerPaise:null};
 }
@@ -596,6 +612,36 @@ function sendIllustratedJob(res, job, download=false) {
   return res.end(job.pdf);
 }
 
+function sendReportPurchase(res,purchase) {
+  if (purchase.refunded) return send(res,409,{error:'This test payment was refunded.'});
+  if (purchase.paymentId) return send(res,200,{status:'ready',download:'/api/birth-reports/purchases/'+purchase.id+'/download'});
+  if (!purchase.orderId || purchase.paymentPending) return send(res,202,{status:'payment_pending',purchaseId:purchase.id});
+  return send(res,200,{status:'checkout',purchaseId:purchase.id,keyId:purchase.keyId,orderId:purchase.orderId,
+    amount:purchase.amount,currency:'INR',title:birthReportTypes[purchase.report].titles[0]});
+}
+
+async function serveRazorpayWebhook(req,res) {
+  const config = razorpayTestConfig();
+  if (!config?.webhookSecret) return send(res,404,{error:'Not found.'});
+  let event;
+  try {
+    const body = await readBody(req,128_000);
+    if (!validRazorpaySignature(config.webhookSecret,body,req.headers?.['x-razorpay-signature'])) {
+      return send(res,401,{error:'Invalid webhook signature.'});
+    }
+    event = JSON.parse(body);
+  } catch {
+    return send(res,400,{error:'Invalid webhook payload.'});
+  }
+  const payment = event?.payload?.payment?.entity;
+  if (['payment.captured','refund.processed'].includes(event?.event) && payment?.order_id) {
+    const purchase = await reportPurchases.forOrder(payment.order_id,config.keyId);
+    // Repeated delivery updates the same payment row, and a refund is never reversed by an older capture.
+    if (purchase) await applyReportPayment(purchase,payment);
+  }
+  return send(res,200,{received:true});
+}
+
 async function serveAdminKundli(req, res, {pathname,searchParams}) {
   const password = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
   const headers = {'X-Robots-Tag':'noindex, nofollow', 'Referrer-Policy':'no-referrer'};
@@ -625,7 +671,7 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
 
   if (pathname === '/admin/report-pricing/catalog' && req.method === 'GET') {
     const saved = await loadPrices();
-    return send(res,200,{items:Object.entries(pricingItems).map(([item,{title,unit}]) => ({
+    return send(res,200,{items:Object.entries({...pricingItems,...testPricingItems}).map(([item,{title,unit}]) => ({
       item,title,unit,...itemPrice(item,saved[item])
     }))},headers);
   }
@@ -635,7 +681,7 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
       return send(res,403,{error:'Open the Astrovaish admin page to save prices.'},headers);
     }
     const {item,regularPaise,offerPaise} = await readJson(req,1024) ?? {};
-    if (typeof item !== 'string' || !Object.hasOwn(pricingItems,item)) {
+    if (typeof item !== 'string' || (!Object.hasOwn(pricingItems,item) && !Object.hasOwn(testPricingItems,item))) {
       return send(res,400,{error:'Choose a report or an astrologer service.'},headers);
     }
     if (!Number.isInteger(regularPaise) || regularPaise < 0 || regularPaise > maxPricePaise) {
@@ -759,6 +805,10 @@ export function createServer() {
           {error:error instanceof SyntaxError ? 'Invalid pricing request.' : 'Pricing is temporarily unavailable. Try again.'});
         return send(res,400,{error:error instanceof SyntaxError ? 'Invalid Kundli request.' : error.message});
       }
+    }
+    if (req.method==='POST' && pathname==='/api/razorpay/test-webhook') {
+      try { return await serveRazorpayWebhook(req,res); }
+      catch { return send(res,503,{error:'Payment processing is temporarily unavailable.'}); }
     }
     const previewUser = process.env.PREVIEW_USER;
     const previewPassword = process.env.PREVIEW_PASSWORD;
@@ -1424,7 +1474,16 @@ export function createServer() {
     if(req.method==='GET' && pathname==='/api/report-catalog') {
       try {
         const saved = await loadPrices();
-        return send(res,200,Object.fromEntries(Object.keys(pricedReports).map(report=>[report,catalogOffer(report,saved[report])])));
+        const catalog = Object.fromEntries(Object.keys(pricedReports).map(report=>[report,catalogOffer(report,saved[report])]));
+        const config = razorpayTestConfig();
+        if (config && checkoutForBrowser(req,await userFromRequest(req),config)) {
+          for (const report of Object.keys(birthReportTypes)) {
+            const test = saved['test:'+report] ?? itemPrice('test:'+report);
+            const offer = test.regularPaise>0 || saved['test:'+report] ? catalogOffer(report,test) : catalog[report];
+            if (offer.amount>0) catalog[report] = {...offer,testCheckout:true};
+          }
+        }
+        return send(res,200,catalog);
       } catch {
         return send(res,503,{error:'Report prices are temporarily unavailable.'});
       }
@@ -1443,11 +1502,29 @@ export function createServer() {
         const chartLayout = input.chartLayout === '' ? preferences?.chartLayout : input.chartLayout ?? preferences?.chartLayout;
         const profile=illustratedProfile({...input,chartLayout},report);
         const prior=findKundliJob(currentUser.id,language,kundliIdentity(profile,language,'illustrated-'+report));
-        if(prior?.edition==='illustrated-'+report && prior.status!=='failed') {
+        if(!input.testCheckout && prior?.edition==='illustrated-'+report && prior.status!=='failed') {
           return send(res,prior.status==='ready'?200:202,{id:prior.id,status:prior.status});
         }
-        if (await requiresReportPayment(report)) {
-          return send(res,402,{error:checkoutUnavailable});
+        const {regularPaise,offerPaise} = itemPrice(report,await loadPrices(report));
+        let amount = offerPaise ?? regularPaise;
+        if (amount>0 && !input.testCheckout) return send(res,402,{error:checkoutUnavailable});
+        if (input.testCheckout) {
+          const config = razorpayTestConfig();
+          if (!checkoutForBrowser(req,currentUser,config) || req.headers?.['sec-fetch-site']==='cross-site') {
+            return send(res,403,{error:'Test checkout is available only to authorised website test accounts.'});
+          }
+          const savedTestPrice = await loadPrices('test:'+report);
+          const testPrice = itemPrice('test:'+report,savedTestPrice);
+          if (savedTestPrice || testPrice.regularPaise>0) amount = testPrice.offerPaise ?? testPrice.regularPaise;
+          if (!amount) return send(res,409,{error:'The report price changed. Refresh the page to continue.'});
+          try {
+            const purchase = await openReportPurchase(config,{userId:currentUser.id,report,language,amount,
+              chartLayout:profile.chartLayout,identity:kundliIdentity(profile,language,'illustrated-'+report)});
+            return sendReportPurchase(res,purchase);
+          } catch (error) {
+            console.error('Report test order failed:',error.name);
+            return send(res,503,{error:'Test checkout could not load. Try again to resume the same order.'});
+          }
         }
         if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
         if(findKundliJob(currentUser.id,language)?.status==='running') {
@@ -1459,6 +1536,44 @@ export function createServer() {
         return send(res,job.status==='ready'?200:202,{id:job.id,status:job.status});
       } catch(error) {
         return send(res,400,{error:error instanceof SyntaxError?'Invalid report request.':error.message});
+      }
+    }
+    const purchasePath = pathname.match(/^\/api\/birth-reports\/purchases\/([a-f0-9-]{36})(\/download)?$/i);
+    if (purchasePath && ['GET','POST'].includes(req.method)) {
+      const config = razorpayTestConfig();
+      if (!checkoutForBrowser(req,currentUser,config) || req.headers?.['sec-fetch-site']==='cross-site') {
+        return send(res,404,{error:'Report purchase unavailable.'});
+      }
+      try {
+        let purchase = await reportPurchases.owned(purchasePath[1],currentUser.id);
+        if (purchase?.keyId!==config.keyId) return send(res,404,{error:'Report purchase unavailable.'});
+        if (purchasePath[2]) {
+          if (req.method!=='GET' || !purchase.paymentId || purchase.refunded) {
+            return send(res,404,{error:'Report purchase unavailable.'});
+          }
+          const pdf = await reportPurchases.loadPdf(purchase.id,currentUser.id) ??
+            await reportPurchases.savePdf(purchase.id,currentUser.id,await checkoutSamplePdf(purchase,birthReportTypes[purchase.report].titles[0]));
+          if (!pdf) return send(res,404,{error:'Report purchase unavailable.'});
+          res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Cache-Control':'no-store',
+            'Content-Disposition':`attachment; filename="astrovaish-test-${purchase.report}-${purchase.language}.pdf"`});
+          return res.end(pdf);
+        }
+        if (req.method==='POST') {
+          if (!isJson(req)) return send(res,415,{error:'Send the payment result as JSON.'});
+          const paymentResult = await readJson(req,2048);
+          if (!verifyCheckoutSignature(config,purchase,paymentResult)) return send(res,400,{error:'The payment signature could not be verified.'});
+          const payment = await fetchCheckoutPayment(config,paymentResult.razorpay_payment_id);
+          if (payment.id!==paymentResult.razorpay_payment_id || !paymentMatches(purchase,payment)) {
+            return send(res,409,{error:'The payment could not be matched to this report.'});
+          }
+          purchase = await applyReportPayment(purchase,payment);
+        } else if (purchase.orderId && !purchase.paymentId && !purchase.refunded) {
+          const payment = await findOrderPayment(config,purchase);
+          if (payment) purchase = await applyReportPayment(purchase,payment);
+        }
+        return sendReportPurchase(res,purchase);
+      } catch (error) {
+        return send(res,error instanceof SyntaxError ? 400 : 503,{error:'Test payment status could not be checked. Try again to resume the same order.'});
       }
     }
     const birthReportDownload=pathname.match(/^\/api\/birth-reports\/([a-f0-9-]{36})(\/download)?$/i);

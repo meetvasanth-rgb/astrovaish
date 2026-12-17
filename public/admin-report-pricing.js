@@ -75,7 +75,7 @@ function editor(entry) {
 const loadStatus = document.querySelector('#pricing-status');
 request().then(({items}) => {
   for (const entry of items) {
-    const list = entry.unit === 'minute' ? '#session-prices' : '#report-prices';
+    const list = {minute:'#session-prices','test-report':'#test-report-prices',report:'#report-prices'}[entry.unit];
     document.querySelector(list).append(editor(entry));
   }
   loadStatus.hidden = true;

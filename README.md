@@ -24,6 +24,14 @@ The homepage and birth-details form remain open to every visitor. When a visitor
 
 The old preview Basic Authentication gate is optional. Set `ENABLE_PREVIEW_AUTH=true` only when you deliberately want the entire website hidden behind `PREVIEW_USER` and `PREVIEW_PASSWORD`.
 
+## Razorpay Test Mode for Birth Reports
+
+Set `ASTROVAISH_RAZORPAY_TEST_MODE=true` and provide `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, and a comma-separated `RAZORPAY_TEST_CUSTOMERS` list of signed-in account emails. The key ID must start with `rzp_test_`. Store the secrets in Railway variables. Test checkout is for the website and produces a marked sample PDF with fictional birth details.
+
+Use the **Razorpay Test Mode prices** section in `/admin/report-pricing` to set the regular or offer price for a test. When a test price is absent, checkout uses the price already configured for the report. Existing unpaid orders retain the price shown when the order was created. Purchases and PDF downloads use the existing PostgreSQL connection.
+
+For webhook testing, configure `/api/razorpay/test-webhook` in the Razorpay Test Mode dashboard and set the same secret in `RAZORPAY_TEST_WEBHOOK_SECRET`. Subscribe to `payment.captured` and `refund.processed`. The website can also recover the payment status directly from Razorpay when the customer reopens checkout.
+
 ## Account and credit protection
 
 Existing password accounts remain compatible, while new customers use MSG91 OTP and do not need a password. Browser sessions use random, hashed, HTTP-only cookies with a 30-day expiry. Production sessions are stored in PostgreSQL. Per-account daily limits protect the AstrologyAPI wallet:

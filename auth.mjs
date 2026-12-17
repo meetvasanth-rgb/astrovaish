@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import { createReportPurchaseStore, reportPurchaseSchema } from './report-purchases.mjs';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_DAYS = 30;
@@ -15,6 +16,7 @@ const memoryDoshaScreenings = new Map();
 const memoryReplyReports = new Map();
 const memoryPrices = new Map();
 let pool = null;
+export const reportPurchases = createReportPurchaseStore(() => pool);
 
 export function rememberPasswordlessUser(user) {
   memoryUsers.set(user.email || `phone:${user.phone}`, { ...user, passwordHash: null, passwordSalt: null });
@@ -136,6 +138,7 @@ export async function initialiseAccounts(env = process.env) {
       regular_paise integer NOT NULL CHECK (regular_paise >= 0),
       offer_paise integer CHECK (offer_paise >= 0 AND offer_paise < regular_paise)
     );
+    ${reportPurchaseSchema}
     CREATE TABLE IF NOT EXISTS astrovaish_dosha_screenings (
       user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
       birth_hash text NOT NULL,
@@ -247,6 +250,7 @@ export async function deleteAccount(user) {
   memoryBirthProfiles.delete(user.id);
   memoryPreferences.delete(user.id);
   memoryKundlis.delete(user.id);
+  reportPurchases.forget(user.id);
   memoryDoshaScreenings.delete(user.id);
 }
 

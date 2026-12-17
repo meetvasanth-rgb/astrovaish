@@ -305,6 +305,19 @@ async function insertCharts(output, charts, layout, language) {
   pages.forEach((page,index)=>output.insertPage(1+index,page));
 }
 
+export async function createIllustratedReportSample(type,language,layout) {
+  const name = 'Sample Reader';
+  const birth = {day:12,month:3,year:1985,hour:9,min:40,place:'Chennai, India'};
+  const output = await PDFDocument.load(await illustratedPages(type,{name,birth},language));
+  const placements = [
+    ['Ascendant','Taurus'],['Sun','Aquarius'],['Moon','Libra'],['Mars','Aries'],['Mercury','Pisces'],
+    ['Jupiter','Capricorn'],['Venus','Pisces'],['Saturn','Scorpio'],['Rahu','Aries'],['Ketu','Libra']
+  ];
+  const rows = placements.map(([planet,sign])=>({name:planet,sign}));
+  await insertCharts(output,[{name,ascendant:'Taurus',rows}],layout,language);
+  return output;
+}
+
 export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource}={}) {
   const request = (url,options={}) => fetchImpl(url,{
     ...options,signal:AbortSignal.any([signal,options.signal??AbortSignal.timeout(20_000)].filter(Boolean))
