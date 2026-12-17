@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Astrovaish</string>
+    <string name="app_name" translatable="false">Astrovaish</string>
     <string name="home_full_horoscope">Full Horoscope</string>
     <string name="home_annual_intro">Your year in work, money and relationships</string>
     <string name="home_previous_report">Previous report</string>
@@ -39,7 +39,7 @@
     <string name="nav_home">Home</string>
     <string name="nav_reports">Birth Reports</string>
     <string name="nav_predictions">Predictions</string>
-    <string name="predictions_intro">Daily reading, local Panchang and upcoming festivals.</string>
+    <string name="predictions_intro">Local timings and your daily reading.</string>
     <string name="nav_profile">Profile</string>
     <string name="nav_chat">Chat</string>
     <string name="nav_selected">Selected</string>

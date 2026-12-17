@@ -32,7 +32,7 @@
                     style="@android:style/Widget.Material.Button.Borderless"
                     android:layout_width="wrap_content"
                     android:layout_height="48dp"
-                    android:text="@string/back_home"
+                    android:text="@string/back_home" android:tag="back_home"
                     android:textAllCaps="false"
                     android:textColor="@color/accent" />
 
@@ -82,14 +82,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:gravity="center"
-                        android:text="@string/page_failed"
+                        android:text="@string/page_failed" android:tag="page_failed"
                         android:textColor="@color/ink" />
 
                     <Button
                         android:id="@+id/retry_page"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/retry_page"
+                        android:text="@string/retry_page" android:tag="retry_page"
                         android:textAllCaps="false" />
                 </LinearLayout>
             </FrameLayout>
@@ -112,20 +112,20 @@
         android:paddingBottom="4dp">
 
         <Button android:id="@+id/nav_home" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_home" android:text="@string/nav_home" />
+            android:drawableTop="@drawable/ic_nav_home" android:text="@string/nav_home" android:tag="nav_home" />
 
         <Button android:id="@+id/nav_reports" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_reports" android:text="@string/nav_reports" />
+            android:drawableTop="@drawable/ic_nav_reports" android:text="@string/nav_reports" android:tag="nav_reports" />
 
         <Button android:id="@+id/nav_chat" style="@style/BottomDestination"
             android:drawableTop="@drawable/nav_meera" android:paddingTop="2dp"
-            android:paddingBottom="4dp" android:text="@string/nav_chat" />
+            android:paddingBottom="4dp" android:text="@string/nav_chat" android:tag="nav_chat" />
 
         <Button android:id="@+id/nav_predictions" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_calendar" android:text="@string/nav_predictions" />
+            android:drawableTop="@drawable/ic_nav_calendar" android:text="@string/nav_predictions" android:tag="nav_predictions" />
 
         <Button android:id="@+id/nav_profile" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_profile" android:text="@string/nav_profile" />
+            android:drawableTop="@drawable/ic_nav_profile" android:text="@string/nav_profile" android:tag="nav_profile" />
 
     </LinearLayout>
 </LinearLayout>

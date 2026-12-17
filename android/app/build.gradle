@@ -18,8 +18,15 @@ android {
         applicationId 'com.astrovaish.app'
         minSdk 28
         targetSdk 36
-        versionCode 33
-        versionName '0.6.27'
+        versionCode 36
+        versionName '0.6.30'
+    }
+
+    bundle {
+        language {
+            // The app's language is independent of the phone's system language.
+            enableSplit = false
+        }
     }
 
     compileOptions {

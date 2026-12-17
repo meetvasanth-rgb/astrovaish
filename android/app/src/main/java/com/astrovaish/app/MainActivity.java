@@ -4,12 +4,15 @@ import android.annotation.SuppressLint;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -35,6 +38,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.UUID;
 
 public final class MainActivity extends Activity {
@@ -51,6 +55,7 @@ public final class MainActivity extends Activity {
     private boolean needsOnboarding = true;
     private boolean inForeground;
     private Screen active;
+    private Screen homeLanguageSource;
     private WebMessagePort pendingChatMicPort;
     private String pendingChatMicId;
     private boolean pendingChatSpeechDetection;
@@ -64,6 +69,10 @@ public final class MainActivity extends Activity {
     private TextView title;
     private PdfSaver pdf;
     private String downloadScript;
+    private String displayLanguage = "en";
+    private Resources displayResources;
+    private int reportPosition;
+    private int reportCount;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,6 +85,7 @@ public final class MainActivity extends Activity {
         progress = findViewById(R.id.page_progress);
         retry = findViewById(R.id.page_retry);
         title = findViewById(R.id.page_title);
+        setDisplayLanguage(getPreferences(MODE_PRIVATE).getString("display-language", "en"));
         pdf = new PdfSaver(this);
         chatRecorder = new ChatRecorder(this);
 
@@ -108,7 +118,7 @@ public final class MainActivity extends Activity {
         findViewById(R.id.nav_home).setOnClickListener(view -> showHome());
         findViewById(R.id.nav_reports).setOnClickListener(view -> show(reports));
         findViewById(R.id.nav_predictions).setOnClickListener(view -> show(predictions));
-        findViewById(R.id.open_predictions).setOnClickListener(view -> show(predictions, "day=today"));
+        findViewById(R.id.open_predictions).setOnClickListener(view -> show(predictions));
         findViewById(R.id.nav_chat).setOnClickListener(view -> show(chat));
         findViewById(R.id.nav_profile).setOnClickListener(view -> show(profile));
         findViewById(R.id.back_home).setOnClickListener(view -> showHome());
@@ -149,16 +159,22 @@ public final class MainActivity extends Activity {
 
         View previous = findViewById(R.id.home_previous_report);
         View next = findViewById(R.id.home_next_report);
-        TextView position = findViewById(R.id.home_report_position);
         previous.setOnClickListener(view -> stack.moveBy(-1));
         next.setOnClickListener(view -> stack.moveBy(1));
         stack.setPageListener((index, count) -> {
-            position.setText(getString(R.string.home_report_position, index + 1, count));
+            reportPosition = index + 1;
+            reportCount = count;
+            updateReportPosition();
             previous.setEnabled(index > 0);
             next.setEnabled(index < count - 1);
             previous.setAlpha(previous.isEnabled() ? 1f : 0.42f);
             next.setAlpha(next.isEnabled() ? 1f : 0.42f);
         });
+    }
+
+    private void updateReportPosition() {
+        TextView position = findViewById(R.id.home_report_position);
+        position.setText(displayResources.getString(R.string.home_report_position, reportPosition, reportCount));
     }
 
     private void wireGalleryPlayback(HomeGallery gallery, int playbackId) {
@@ -168,7 +184,8 @@ public final class MainActivity extends Activity {
             boolean enabled = !gallery.isRotationEnabled();
             gallery.setRotationEnabled(enabled);
             playback.setImageResource(enabled ? R.drawable.ic_home_pause : R.drawable.ic_home_play);
-            playback.setContentDescription(getString(enabled ? R.string.home_pause_rotation : R.string.home_start_rotation));
+            playback.setTag(enabled ? "home_pause_rotation" : "home_start_rotation");
+            localizeView(playback);
         });
     }
 
@@ -182,7 +199,8 @@ public final class MainActivity extends Activity {
         readerToolbar.setVisibility(screen == privacy ? View.VISIBLE : View.GONE);
         if (active != null && active != screen) hideActiveScreen();
         active = screen;
-        title.setText(screen.title);
+        homeLanguageSource = null;
+        title.setText(displayResources.getString(screen.title));
         selectDestination(screen.destination);
         String url = SITE.toString() + screen.path + (query == null ? "" : "?" + query);
         if (screen.web == null) {
@@ -190,11 +208,14 @@ public final class MainActivity extends Activity {
             pages.addView(screen.web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             screen.web.loadUrl(url);
-        } else if (query != null || screen == profile || (screen.web.getUrl() != null &&
+        } else if (query != null || screen == profile || screen == settingsScreen || (screen.web.getUrl() != null &&
             !screen.path.equals(Uri.parse(screen.web.getUrl()).getPath()))) {
             screen.web.loadUrl(url);
         }
         screen.web.setVisibility(View.VISIBLE);
+        if (!screen.loading) {
+            screen.web.evaluateJavascript("if (typeof appLanguage !== 'undefined') appLanguage.apply(appLanguage.saved())", null);
+        }
         if (screen == predictions && query == null && !screen.loading) {
             screen.web.evaluateJavascript("window.dispatchEvent(new Event('astrovaish-predictions-foreground'))", null);
         } else if (screen == chat && query == null && !screen.loading) {
@@ -213,12 +234,42 @@ public final class MainActivity extends Activity {
         active.web.setVisibility(View.GONE);
     }
 
+    private void setDisplayLanguage(String language) {
+        if (language == null || !language.matches("en|ta|hi|ml|te")) return;
+        if (displayResources != null && displayLanguage.equals(language)) return;
+        displayLanguage = language;
+        getPreferences(MODE_PRIVATE).edit().putString("display-language", language).apply();
+        Configuration configuration = new Configuration(getResources().getConfiguration());
+        configuration.setLocale(Locale.forLanguageTag(language));
+        displayResources = createConfigurationContext(configuration).getResources();
+        localizeView(findViewById(R.id.app_root));
+        if (reportCount > 0) updateReportPosition();
+        selectDestination(active == null ? R.id.nav_home : active.destination);
+        if (active != null) title.setText(displayResources.getString(active.title));
+    }
+
+    private void localizeView(View view) {
+        if (view.getTag() instanceof String key) {
+            int resource = displayResources.getIdentifier(key, "string", getPackageName());
+            if (resource != 0) {
+                if (view instanceof TextView text) text.setText(displayResources.getString(resource));
+                else view.setContentDescription(displayResources.getString(resource));
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int index = 0; index < group.getChildCount(); index++) localizeView(group.getChildAt(index));
+        }
+    }
+
     private void showHome() {
         if (needsOnboarding) {
             show(onboarding);
             return;
         }
-        if (active != null) hideActiveScreen();
+        if (active != null) {
+            homeLanguageSource = active;
+            hideActiveScreen();
+        }
         reader.setVisibility(View.GONE);
         home.setVisibility(View.VISIBLE);
         active = null;
@@ -230,7 +281,7 @@ public final class MainActivity extends Activity {
             View destination = findViewById(id);
             destination.setSelected(id == selectedId);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                destination.setStateDescription(id == selectedId ? getString(R.string.nav_selected) : null);
+                destination.setStateDescription(id == selectedId ? displayResources.getString(R.string.nav_selected) : null);
             }
         }
     }
@@ -255,7 +306,7 @@ public final class MainActivity extends Activity {
         destroyScreen(profile);
         destroyScreen(settingsScreen);
         pdf.onDestination(null);
-        Toast.makeText(this, notice, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, displayResources.getString(notice), Toast.LENGTH_SHORT).show();
     }
 
     private void back() {
@@ -312,11 +363,18 @@ public final class MainActivity extends Activity {
                     if (screen == onboarding && "/".equals(path)
                             && "complete".equals(request.getUrl().getQueryParameter("onboarding"))
                             && sessionCookie(CookieManager.getInstance().getCookie(SITE.toString())) != null) {
-                        needsOnboarding = false;
-                        findViewById(R.id.app_navigation).setVisibility(View.VISIBLE);
-                        findViewById(R.id.app_root).requestApplyInsets();
-                        showHome();
-                        destroyScreen(onboarding);
+                        // Onboarding can redirect before onPageFinished connects the language channel.
+                        view.evaluateJavascript("typeof appLanguage === 'undefined' ? null : appLanguage.saved()", language -> {
+                            if (onboarding.web != view || active != onboarding || !needsOnboarding) return;
+                            if (language != null && language.matches("\"(en|ta|hi|ml|te)\"")) {
+                                setDisplayLanguage(language.substring(1, language.length() - 1));
+                            }
+                            needsOnboarding = false;
+                            findViewById(R.id.app_navigation).setVisibility(View.VISIBLE);
+                            findViewById(R.id.app_root).requestApplyInsets();
+                            showHome();
+                            destroyScreen(onboarding);
+                        });
                         return true;
                     }
                     return !"/onboarding".equals(path) && !"/privacy".equals(path);
@@ -339,6 +397,7 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if (screen.web != view) return;
+                disconnectDisplayLanguage(screen);
                 disconnectReports(screen);
                 Uri page = Uri.parse(url);
                 if (isSite(page) && ("1".equals(page.getQueryParameter("signed-out")) ||
@@ -367,6 +426,7 @@ public final class MainActivity extends Activity {
                 screen.loading = false;
                 showStatus(screen);
                 if (screen.failed) return;
+                connectDisplayLanguage(screen, view);
                 if (screen == reports || screen == chat) connectReports(screen);
             }
 
@@ -484,6 +544,60 @@ public final class MainActivity extends Activity {
         progress.setVisibility(screen.loading ? View.VISIBLE : View.GONE);
     }
 
+    private void connectDisplayLanguage(Screen screen, WebView view) {
+        disconnectDisplayLanguage(screen);
+        WebMessagePort[] channel = view.createWebMessageChannel();
+        screen.languagePort = channel[0];
+        channel[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override
+            public void onMessage(WebMessagePort port, WebMessage message) {
+                if ((active == screen || homeLanguageSource == screen) && screen.web == view && screen.languagePort == port
+                        && view.getUrl() != null && isSite(Uri.parse(view.getUrl()))) {
+                    setDisplayLanguage(message.getData());
+                }
+            }
+        });
+
+        String token = UUID.randomUUID().toString();
+        view.evaluateJavascript(String.format("""
+            ((token) => {
+              if (location.origin !== 'https://astrovaish.com' || typeof appLanguage === 'undefined') return;
+              window.addEventListener('message', function connect(event) {
+                if (event.data !== token || event.ports.length !== 1) return;
+                window.removeEventListener('message', connect);
+                window.astrovaishDetachLanguage?.();
+                const port = event.ports[0];
+                const publish = () => port.postMessage(appLanguage.current);
+                window.astrovaishDetachLanguage = () => {
+                  document.removeEventListener('astrovaish-display-language', publish);
+                  port.close();
+                };
+                document.addEventListener('astrovaish-display-language', publish);
+                publish();
+              });
+              if (location.pathname === '/settings') {
+                const picker = document.querySelector('#settings-language');
+                const profile = document.querySelector('#settings-profile');
+                const languageSection = picker?.closest('section');
+                if (languageSection && profile) profile.before(languageSection);
+              }
+            })(%s)
+            """, JSONObject.quote(token)), result -> {
+                if (screen.web == view && screen.languagePort == channel[0] && view.getUrl() != null
+                        && isSite(Uri.parse(view.getUrl()))) {
+                    view.postWebMessage(new WebMessage(token, new WebMessagePort[] {channel[1]}), SITE);
+                } else {
+                    channel[1].close();
+                }
+            });
+    }
+
+    private void disconnectDisplayLanguage(Screen screen) {
+        if (screen.languagePort == null) return;
+        screen.languagePort.close();
+        screen.languagePort = null;
+    }
+
     private void connectReports(Screen screen) {
         disconnectReports(screen);
         String session = UUID.randomUUID().toString();
@@ -564,6 +678,7 @@ public final class MainActivity extends Activity {
 
     private void destroyScreen(Screen screen) {
         if (screen.web == null) return;
+        disconnectDisplayLanguage(screen);
         disconnectReports(screen);
         pages.removeView(screen.web);
         screen.web.destroy();
@@ -576,6 +691,7 @@ public final class MainActivity extends Activity {
         final String path;
         final int title;
         WebView web;
+        WebMessagePort languagePort;
         WebMessagePort reportPort;
         final int destination;
         boolean loading = true;

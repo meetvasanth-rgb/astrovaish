@@ -43,7 +43,7 @@
                 android:layout_height="48dp"
                 android:background="@drawable/button_outline"
                 android:foreground="?android:attr/selectableItemBackground"
-                android:contentDescription="@string/settings"
+                android:contentDescription="@string/settings" android:tag="settings"
                 android:src="@drawable/ic_settings" />
         </LinearLayout>
 
@@ -58,28 +58,28 @@
                         android:backgroundTint="@color/home_sand">
                         <ImageView style="@style/HomeArtworkImage" android:layout_height="176dp"
                             android:src="@drawable/home_perumal" />
-                        <TextView style="@style/HomeArtworkTitle" android:text="@string/home_full_horoscope" />
-                        <TextView style="@style/HomeBannerAction" android:text="@string/home_generate_kundli" />
+                        <TextView style="@style/HomeArtworkTitle" android:text="@string/home_full_horoscope" android:tag="home_full_horoscope" />
+                        <TextView style="@style/HomeBannerAction" android:text="@string/home_generate_kundli" android:tag="home_generate_kundli" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/open_hero_meera" style="@style/HomeArtworkCard"
                         android:backgroundTint="@color/home_rose">
                         <ImageView style="@style/HomeArtworkImage" android:layout_height="176dp"
                             android:src="@drawable/home_devotional_shiva" />
-                        <TextView style="@style/HomeArtworkTitle" android:text="@string/home_meera_banner" />
-                        <TextView style="@style/HomeBannerAction" android:text="@string/home_hero_meera_intro" />
+                        <TextView style="@style/HomeArtworkTitle" android:text="@string/home_meera_banner" android:tag="home_meera_banner" />
+                        <TextView style="@style/HomeBannerAction" android:text="@string/home_hero_meera_intro" android:tag="home_hero_meera_intro" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/open_hero_annual" style="@style/HomeArtworkCard"
                         android:backgroundTint="@color/home_jade">
                         <ImageView style="@style/HomeArtworkImage" android:layout_height="176dp"
                             android:src="@drawable/home_devotional_ganesha" />
-                        <TextView style="@style/HomeArtworkTitle" android:text="@string/home_annual" />
-                        <TextView style="@style/HomeBannerAction" android:text="@string/home_annual_intro" />
+                        <TextView style="@style/HomeArtworkTitle" android:text="@string/home_annual" android:tag="home_annual" />
+                        <TextView style="@style/HomeBannerAction" android:text="@string/home_annual_intro" android:tag="home_annual_intro" />
                     </LinearLayout>
                 </LinearLayout>
             </com.astrovaish.app.HomeGallery>
             <ImageButton android:id="@+id/home_banner_playback" style="@style/HomeStackButton"
                 android:layout_gravity="top|end" android:layout_margin="8dp"
-                android:contentDescription="@string/home_pause_rotation"
+                android:contentDescription="@string/home_pause_rotation" android:tag="home_pause_rotation"
                 android:src="@drawable/ic_home_pause" />
         </FrameLayout>
 
@@ -90,13 +90,13 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/home_astrologers"
+                android:text="@string/home_astrologers" android:tag="home_astrologers"
                 android:textColor="@color/accent"
                 android:textSize="19sp"
                 android:fontFamily="sans-serif-medium"
                 android:accessibilityHeading="true" />
             <ImageButton android:id="@+id/home_astrologer_playback" style="@style/HomeStackButton"
-                android:contentDescription="@string/home_pause_rotation"
+                android:contentDescription="@string/home_pause_rotation" android:tag="home_pause_rotation"
                 android:src="@drawable/ic_home_pause" />
         </LinearLayout>
 
@@ -107,32 +107,32 @@
                 <LinearLayout android:id="@+id/home_chat_meera" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_sand">
                     <ImageView style="@style/HomeAstrologerImage" android:src="@drawable/home_feature_meera" />
-                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_meera" />
-                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_meera" />
+                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_meera" android:tag="home_name_meera" />
+                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_meera" android:tag="home_specialty_meera" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/home_chat_arjun" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_sand">
                     <ImageView style="@style/HomeAstrologerImage" android:src="@drawable/home_astrologer_arjun" />
-                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_arjun" />
-                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_arjun" />
+                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_arjun" android:tag="home_name_arjun" />
+                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_arjun" android:tag="home_specialty_arjun" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/home_chat_lakshmi" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_sand">
                     <ImageView style="@style/HomeAstrologerImage" android:src="@drawable/home_astrologer_lakshmi" />
-                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_lakshmi" />
-                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_lakshmi" />
+                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_lakshmi" android:tag="home_name_lakshmi" />
+                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_lakshmi" android:tag="home_specialty_lakshmi" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/home_chat_ananya" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_sand">
                     <ImageView style="@style/HomeAstrologerImage" android:src="@drawable/home_astrologer_ananya" />
-                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_ananya" />
-                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_ananya" />
+                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_ananya" android:tag="home_name_ananya" />
+                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_ananya" android:tag="home_specialty_ananya" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/home_chat_rishi" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_sand">
                     <ImageView style="@style/HomeAstrologerImage" android:src="@drawable/home_astrologer_rishi" />
-                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_rishi" />
-                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_rishi" />
+                    <TextView style="@style/HomeAstrologerName" android:text="@string/home_name_rishi" android:tag="home_name_rishi" />
+                    <TextView style="@style/HomeAstrologerSpecialty" android:text="@string/home_specialty_rishi" android:tag="home_specialty_rishi" />
                 </LinearLayout>
             </LinearLayout>
         </com.astrovaish.app.HomeGallery>
@@ -148,7 +148,7 @@
                 style="@style/HomeHeading"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:text="@string/nav_reports" />
+                android:text="@string/nav_reports" android:tag="nav_reports" />
 
             <Button
                 android:id="@+id/open_reports"
@@ -156,7 +156,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
-                android:text="@string/home_view_reports"
+                android:text="@string/home_view_reports" android:tag="home_view_reports"
                 android:textAllCaps="false"
                 android:textColor="@color/accent" />
         </LinearLayout>
@@ -174,25 +174,25 @@
                 <LinearLayout android:id="@+id/open_wealth" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_sand">
                     <ImageView style="@style/HomeArtworkImage" android:src="@drawable/home_report_wealth" />
-                    <TextView style="@style/HomeReportTitle" android:text="@string/home_wealth" />
+                    <TextView style="@style/HomeReportTitle" android:text="@string/home_wealth" android:tag="home_wealth" />
                 </LinearLayout>
 
                 <LinearLayout android:id="@+id/open_marriage" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_rose">
                     <ImageView style="@style/HomeArtworkImage" android:src="@drawable/home_report_marriage" />
-                    <TextView style="@style/HomeReportTitle" android:text="@string/home_marriage" />
+                    <TextView style="@style/HomeReportTitle" android:text="@string/home_marriage" android:tag="home_marriage" />
                 </LinearLayout>
 
                 <LinearLayout android:id="@+id/open_matching" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_jade">
                     <ImageView style="@style/HomeArtworkImage" android:src="@drawable/home_report_matching" />
-                    <TextView style="@style/HomeReportTitle" android:text="@string/home_matching" />
+                    <TextView style="@style/HomeReportTitle" android:text="@string/home_matching" android:tag="home_matching" />
                 </LinearLayout>
 
                 <LinearLayout android:id="@+id/open_annual" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_blue">
                     <ImageView style="@style/HomeArtworkImage" android:src="@drawable/home_report_annual" />
-                    <TextView style="@style/HomeReportTitle" android:text="@string/home_annual" />
+                    <TextView style="@style/HomeReportTitle" android:text="@string/home_annual" android:tag="home_annual" />
                 </LinearLayout>
             </LinearLayout>
         </com.astrovaish.app.HomeGallery>
@@ -200,18 +200,19 @@
         <LinearLayout style="@style/HomeTileRow" android:gravity="center">
 
             <ImageButton android:id="@+id/home_previous_report" style="@style/HomeStackButton"
-                android:contentDescription="@string/home_previous_report"
+                android:contentDescription="@string/home_previous_report" android:tag="home_previous_report"
                 android:rotation="180"
                 android:src="@drawable/ic_home_arrow" />
 
             <TextView
                 android:id="@+id/home_report_position"
-                android:layout_width="70dp" android:layout_height="wrap_content"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minWidth="70dp" android:paddingHorizontal="6dp"
                 android:gravity="center"
                 android:textColor="@color/soft" android:textSize="13sp" />
 
             <ImageButton android:id="@+id/home_next_report" style="@style/HomeStackButton"
-                android:contentDescription="@string/home_next_report"
+                android:contentDescription="@string/home_next_report" android:tag="home_next_report"
                 android:src="@drawable/ic_home_arrow" />
         </LinearLayout>
 
@@ -219,12 +220,12 @@
             <ImageView style="@style/HomeCardIcon" android:src="@drawable/ic_nav_calendar"
                 android:importantForAccessibility="no" />
             <LinearLayout style="@style/HomeCardContent">
-                <TextView style="@style/HomeHeading" android:text="@string/home_panchang" />
-                <TextView style="@style/HomeCardDescription" android:text="@string/predictions_intro" />
+                <TextView style="@style/HomeHeading" android:text="@string/home_panchang" android:tag="home_panchang" />
+                <TextView style="@style/HomeCardDescription" android:text="@string/predictions_intro" android:tag="predictions_intro" />
                 <LinearLayout style="@style/HomeTileRow">
                     <Button android:id="@+id/open_predictions" style="@style/ServiceButton"
                         android:layout_width="0dp" android:layout_weight="1"
-                        android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/home_today" />
+                        android:paddingStart="4dp" android:paddingEnd="4dp" android:text="@string/home_today" android:tag="home_today" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
