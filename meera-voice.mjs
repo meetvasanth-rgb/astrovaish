@@ -18,8 +18,41 @@ const specialistSpeakers = Object.freeze({
   rishi:{en:'rohan',ta:'vijay_ta_narration',hi:'ratan_hi_latenight_warm',ml:'gokul_ta_narration',te:'tarun_te_narration'}
 });
 
+const tamilUnits = ['', 'ஒன்று', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐந்து', 'ஆறு', 'ஏழு', 'எட்டு', 'ஒன்பது'];
+const tamilTeens = ['பத்து', 'பதினொன்று', 'பன்னிரண்டு', 'பதின்மூன்று', 'பதினான்கு', 'பதினைந்து',
+  'பதினாறு', 'பதினேழு', 'பதினெட்டு', 'பத்தொன்பது'];
+const tamilTens = ['', '', 'இருபது', 'முப்பது', 'நாற்பது', 'ஐம்பது', 'அறுபது', 'எழுபது', 'எண்பது', 'தொண்ணூறு'];
+const tamilTensWithUnits = ['', '', 'இருபத்தி', 'முப்பத்தி', 'நாற்பத்தி', 'ஐம்பத்தி', 'அறுபத்தி',
+  'எழுபத்தி', 'எண்பத்தி', 'தொண்ணூற்றி'];
+
+function tamilNumberBelow100(number) {
+  if (number < 10) return tamilUnits[number];
+  if (number < 20) return tamilTeens[number - 10];
+  const tens = Math.floor(number / 10);
+  const units = number % 10;
+  return units ? `${tamilTensWithUnits[tens]} ${tamilUnits[units]}` : tamilTens[tens];
+}
+
+function prepareSpeech(text, language) {
+  const cleaned = text.replace(/[*#`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
+  if (language !== 'ta') return cleaned;
+  const withJoinedEndings = cleaned.replace(/(?<!\p{Nd})(20\d{2}|[1-9]\d?)[ \t]*[-–‑]?[ \t]*(இல்|ல்|il|ஆம்)(?![\p{L}\p{M}\p{Nd}])/giu,
+    (match, digits, ending) => {
+      const number = Number(digits);
+      const ordinal = ending === 'ஆம்';
+      if (number === 2000) return ordinal ? 'இரண்டாயிரமாம்' : 'இரண்டாயிரத்தில்';
+      const prefix = number > 2000 ? 'இரண்டாயிரத்து ' : '';
+      const spoken = tamilNumberBelow100(number % 100);
+      return prefix + spoken.replace(/ு$/u,ordinal ? 'ாம்' : 'ில்');
+    });
+  return withJoinedEndings.replace(/(?<!\p{Nd})20(\d{2})(?!\p{Nd})/gu, (_, ending) => Number(ending)
+    ? `இரண்டாயிரத்து ${tamilNumberBelow100(Number(ending))}` : 'இரண்டாயிரம்');
+}
+
 export function astrologerVoiceKey(specialist, language) {
-  return Object.hasOwn(specialistSpeakers,specialist) ? specialistSpeakers[specialist][language] ?? `elevenlabs-${language}` : null;
+  if (!Object.hasOwn(specialistSpeakers,specialist)) return null;
+  const voice = specialistSpeakers[specialist][language] ?? `elevenlabs-${language}`;
+  return language === 'ta' ? `${voice}:spoken-numbers-v1` : voice;
 }
 
 export function meeraVoiceConfigured(env = process.env) {
@@ -137,7 +170,7 @@ async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId) {
 }
 
 export async function speakMeeraReply(text, env = process.env, fetchImpl = fetch, language = 'ta') {
-  const cleaned = text.replace(/[*#`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
+  const cleaned = prepareSpeech(text,language);
   if (!cleaned) throw new Error(VOICE_UNAVAILABLE);
   const englishVoice = language==='en' && env.MEERA_ENGLISH_VOICE_ID?.trim();
   if (englishVoice) {
@@ -168,7 +201,7 @@ export async function speakMeeraReply(text, env = process.env, fetchImpl = fetch
 export async function speakAstrologerReply(text, specialist, env = process.env, fetchImpl = fetch, language = 'ta') {
   if (specialist === 'meera' && ['ta','en'].includes(language)) return speakMeeraReply(text,env,fetchImpl,language);
   const speaker = Object.hasOwn(specialistSpeakers,specialist) && specialistSpeakers[specialist][language];
-  const cleaned = text.replace(/[*#`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
+  const cleaned = prepareSpeech(text,language);
   if (!speaker || !cleaned || !Object.hasOwn(meeraVoiceLanguages,language)) {
     throw new Error('This astrologer’s voice is temporarily unavailable.');
   }

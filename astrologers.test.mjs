@@ -2,8 +2,33 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { astrovaishAstrologers } from './ai-chat.mjs';
+import { speakAstrologerReply } from './meera-voice.mjs';
 import { createSession, registerUser } from './auth.mjs';
 import { createServer } from './server.mjs';
+
+test('Tamil calls verbalise years and join date endings before sending audio to either provider', async () => {
+  const text = '2027 எப்படி இருக்கும்? 16-il தொடங்கி, 16-இல் மீண்டும் பார்ப்போம். 2027-ல் முடியும்.';
+  const spoken = 'இரண்டாயிரத்து இருபத்தி ஏழு எப்படி இருக்கும்? பதினாறில் தொடங்கி, பதினாறில் மீண்டும் பார்ப்போம். இரண்டாயிரத்து இருபத்தி ஏழில் முடியும்.';
+  const settings = {ELEVENLABS_API_KEY:'test',MEERA_VOICE_ID:'test-voice',SARVAM_API_KEY:'test'};
+  const providers = [];
+  async function synthesize(url, options) {
+    const endpoint = String(url);
+    const body = JSON.parse(options.body);
+    if (endpoint.includes('elevenlabs.io')) {
+      providers.push('elevenlabs');
+      assert.equal(body.text,spoken);
+      return new Response('ID3 fixture',{headers:{'Content-Type':'audio/mpeg'}});
+    }
+    providers.push('sarvam');
+    assert.equal(body.text,body.language_code === 'ta-IN' ? spoken : 'What happens in 2027?');
+    return Response.json({audios:[Buffer.from('ID3 fixture').toString('base64')]});
+  }
+  for (const specialist of Object.keys(astrovaishAstrologers)) {
+    assert.equal(String(await speakAstrologerReply(text,specialist,settings,synthesize,'ta')),'ID3 fixture');
+  }
+  assert.equal(String(await speakAstrologerReply('What happens in 2027?','arjun',settings,synthesize,'en')),'ID3 fixture');
+  assert.deepEqual(providers,['elevenlabs','sarvam','sarvam','sarvam','sarvam','sarvam']);
+});
 
 test('each astrologer answers using the verified chart and keeps a separate history and voice', async t => {
   const configuration = {
