@@ -100,6 +100,7 @@ const appLanguage = (() => {
     'Verify and continue':['சரிபார்த்துத் தொடரவும்','सत्यापित करें और आगे बढ़ें','സ്ഥിരീകരിച്ച് തുടരുക','ధృవీకరించి కొనసాగించండి'],
     'Set up Astrovaish':['Astrovaish அமைப்பு','Astrovaish सेट अप करें','Astrovaish സജ്ജമാക്കുക','Astrovaish సెటప్ చేయండి']
   };
+  const compactTamil = { 'Birth Reports':'ஜாதகம்' };
   let current = 'en';
   function t(message, values = {}) {
     const translated = strings[message]?.[supported.indexOf(current) - 1] ?? message;
@@ -126,7 +127,10 @@ const appLanguage = (() => {
     const changed = current !== next;
     current = next;
     document.documentElement.lang = current;
-    for (const [node, source, original] of staticText) node.nodeValue = original.replace(source,t(source));
+    for (const [node, source, original] of staticText) {
+      const compact = current === 'ta' && node.parentElement?.hasAttribute('data-compact-label');
+      node.nodeValue = original.replace(source, (compact ? compactTamil[source] : null) ?? t(source));
+    }
     for (const [node, attribute, source] of staticAttributes) node.setAttribute(attribute,t(source));
     if (changed) document.dispatchEvent(new Event('astrovaish-display-language'));
   }

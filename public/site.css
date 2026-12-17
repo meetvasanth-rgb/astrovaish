@@ -5,7 +5,7 @@
   color: var(--ink);
 }
 html:not(.astrovaish-android):not(.app-onboarding) .product-site {
-  padding-bottom: calc(75px + env(safe-area-inset-bottom));
+  padding-bottom: calc(60px + 2.25rem + env(safe-area-inset-bottom));
 }
 .product-site .shell { max-width: 1800px; padding-inline: var(--site-gutter); }
 .site-header { background: var(--paper); border-bottom: 1px solid var(--line); }
@@ -206,6 +206,8 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 }
 .home-section-heading a { flex: none; color: var(--accent); font-weight: 700; font-size: .89rem; text-decoration: none; }
 .home-section-heading a:hover { text-decoration: underline; }
+.home-explore .home-section-heading { flex-wrap: wrap; row-gap: 4px; overflow-wrap: anywhere; }
+.home-explore .home-section-heading a { max-inline-size: 100%; }
 .home-report-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(10px, 1.3vw, 19px); }
 .home-report {
   display: grid;
@@ -319,20 +321,25 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   margin-inline: auto;
 }
 .site-bottom-destinations a {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-rows: 34px auto;
+  justify-items: center;
+  align-content: start;
+  min-inline-size: 0;
   min-height: 62px;
-  padding: 4px 1px;
+  padding: 5px 2px;
   gap: 3px;
   border-radius: 12px;
   color: var(--accent);
   text-align: center;
   text-decoration: none;
-  font-size: clamp(.67rem, 2.9vw, .79rem);
+  font-size: clamp(.625rem, 2.9vw, .79rem);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.25;
+}
+.site-bottom-destinations a > span:last-child {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 .site-bottom-destinations a:hover { background: var(--paper-soft); }
 .site-bottom-destinations a[aria-current="page"] { background: var(--accent-soft); }
@@ -340,8 +347,9 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   display: grid;
   place-items: center;
   width: 38px;
+  max-inline-size: 100%;
   height: 32px;
-  flex: none;
+  align-self: center;
 }
 .site-bottom-icon svg {
   width: 22px;
