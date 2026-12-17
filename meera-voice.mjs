@@ -24,6 +24,11 @@ const tamilTeens = ['பத்து', 'பதினொன்று', 'பன்
 const tamilTens = ['', '', 'இருபது', 'முப்பது', 'நாற்பது', 'ஐம்பது', 'அறுபது', 'எழுபது', 'எண்பது', 'தொண்ணூறு'];
 const tamilTensWithUnits = ['', '', 'இருபத்தி', 'முப்பத்தி', 'நாற்பத்தி', 'ஐம்பத்தி', 'அறுபத்தி',
   'எழுபத்தி', 'எண்பத்தி', 'தொண்ணூற்றி'];
+const tamilHundreds = ['', 'நூறு', 'இருநூறு', 'முந்நூறு', 'நானூறு', 'ஐந்நூறு',
+  'அறுநூறு', 'எழுநூறு', 'எண்ணூறு', 'தொள்ளாயிரம்'];
+const tamilThousands = ['', 'ஆயிரம்', 'இரண்டாயிரம்', 'மூவாயிரம்', 'நாலாயிரம்', 'ஐந்தாயிரம்',
+  'ஆறாயிரம்', 'ஏழாயிரம்', 'எட்டாயிரம்', 'ஒன்பதாயிரம்'];
+const tamilMonth = new Intl.DateTimeFormat('ta-IN',{month:'long',timeZone:'UTC'});
 
 function tamilNumberBelow100(number) {
   if (number < 10) return tamilUnits[number];
@@ -33,26 +38,46 @@ function tamilNumberBelow100(number) {
   return units ? `${tamilTensWithUnits[tens]} ${tamilUnits[units]}` : tamilTens[tens];
 }
 
+function tamilYear(year) {
+  const thousands = tamilThousands[Math.floor(year / 1000)];
+  const remainder = year % 1000;
+  if (!remainder) return thousands;
+  const hundreds = tamilHundreds[Math.floor(remainder / 100)];
+  const tail = tamilNumberBelow100(remainder % 100);
+  const hundredsPart = hundreds && tail
+    ? hundreds.replace(/று$/u,'ற்றி').replace(/ம்$/u,'த்து') : hundreds;
+  return [thousands.replace(/ம்$/u,'த்து'),hundredsPart,tail].filter(Boolean).join(' ');
+}
+
+function tamilNumberWithEnding(spoken, ending) {
+  if (!ending) return spoken;
+  if (ending === 'ஆம்') return spoken.endsWith('ம்') ? spoken.replace(/ம்$/u,'மாம்') : spoken.replace(/ு$/u,'ாம்');
+  return spoken.replace(/ு$/u,'ில்').replace(/ம்$/u,'த்தில்');
+}
+
 function prepareSpeech(text, language) {
   const cleaned = text.replace(/[*#`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
   if (language !== 'ta') return cleaned;
-  const withJoinedEndings = cleaned.replace(/(?<!\p{Nd})(20\d{2}|[1-9]\d?)[ \t]*[-–‑]?[ \t]*(இல்|ல்|il|ஆம்)(?![\p{L}\p{M}\p{Nd}])/giu,
-    (match, digits, ending) => {
-      const number = Number(digits);
-      const ordinal = ending === 'ஆம்';
-      if (number === 2000) return ordinal ? 'இரண்டாயிரமாம்' : 'இரண்டாயிரத்தில்';
-      const prefix = number > 2000 ? 'இரண்டாயிரத்து ' : '';
-      const spoken = tamilNumberBelow100(number % 100);
-      return prefix + spoken.replace(/ு$/u,ordinal ? 'ாம்' : 'ில்');
+  return cleaned.replace(
+    /(?<!\p{Nd})(?:(?<date>(?:[1-9]\d{3}(?<isoSeparator>[-–‑/])\d{1,2}\k<isoSeparator>\d{1,2}|\d{1,2}(?<daySeparator>[-–‑/])\d{1,2}\k<daySeparator>[1-9]\d{3}))(?!\p{Nd})(?:[ \t]*[-–‑]?[ \t]*(?<dateEnding>இல்|ல்|il|ஆம்)(?![\p{L}\p{M}\p{Nd}]))?|(?<number>20\d{2}|[1-9]\d?)[ \t]*[-–‑]?[ \t]*(?<ending>இல்|ல்|il|ஆம்)(?![\p{L}\p{M}\p{Nd}])|(?<year>20\d{2})(?!\p{Nd}))/giu,
+    (match, ...parts) => {
+      const {date,dateEnding,number,ending,year} = parts.at(-1);
+      if (date) {
+        const fields = date.split(/[-–‑/]/u);
+        const [day,month,fullYear] = (fields[0].length === 4 ? [fields[2],fields[1],fields[0]] : fields).map(Number);
+        const calendarDate = new Date(Date.UTC(fullYear,month - 1,day));
+        if (calendarDate.getUTCMonth() !== month - 1 || calendarDate.getUTCDate() !== day) return match;
+        return `${tamilNumberBelow100(day)} ${tamilMonth.format(calendarDate)} ${tamilNumberWithEnding(tamilYear(fullYear),dateEnding)}`;
+      }
+      if (year) return tamilYear(Number(year));
+      return tamilNumberWithEnding(number.length === 4 ? tamilYear(Number(number)) : tamilNumberBelow100(Number(number)),ending);
     });
-  return withJoinedEndings.replace(/(?<!\p{Nd})20(\d{2})(?!\p{Nd})/gu, (_, ending) => Number(ending)
-    ? `இரண்டாயிரத்து ${tamilNumberBelow100(Number(ending))}` : 'இரண்டாயிரம்');
 }
 
 export function astrologerVoiceKey(specialist, language) {
   if (!Object.hasOwn(specialistSpeakers,specialist)) return null;
   const voice = specialistSpeakers[specialist][language] ?? `elevenlabs-${language}`;
-  return language === 'ta' ? `${voice}:spoken-numbers-v1` : voice;
+  return language === 'ta' ? `${voice}:spoken-numbers-v2` : voice;
 }
 
 export function meeraVoiceConfigured(env = process.env) {

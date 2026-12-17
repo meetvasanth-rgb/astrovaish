@@ -6,9 +6,9 @@ import { speakAstrologerReply } from './meera-voice.mjs';
 import { createSession, registerUser } from './auth.mjs';
 import { createServer } from './server.mjs';
 
-test('Tamil calls verbalise years and join date endings before sending audio to either provider', async () => {
-  const text = '2027 எப்படி இருக்கும்? 16-il தொடங்கி, 16-இல் மீண்டும் பார்ப்போம். 2027-ல் முடியும்.';
-  const spoken = 'இரண்டாயிரத்து இருபத்தி ஏழு எப்படி இருக்கும்? பதினாறில் தொடங்கி, பதினாறில் மீண்டும் பார்ப்போம். இரண்டாயிரத்து இருபத்தி ஏழில் முடியும்.';
+test('Tamil calls verbalise full dates, standalone years and joined endings before speech synthesis', async () => {
+  const text = '2027 எப்படி இருக்கும்? 16-il தொடங்கி 16-இல் பார்ப்போம். 16-12-2027, 2027-12-16-இல், 1/1/2028. 31-2-2027 சரியான தேதி இல்லை.';
+  const spoken = 'இரண்டாயிரத்து இருபத்தி ஏழு எப்படி இருக்கும்? பதினாறில் தொடங்கி பதினாறில் பார்ப்போம். பதினாறு டிசம்பர் இரண்டாயிரத்து இருபத்தி ஏழு, பதினாறு டிசம்பர் இரண்டாயிரத்து இருபத்தி ஏழில், ஒன்று ஜனவரி இரண்டாயிரத்து இருபத்தி எட்டு. 31-2-2027 சரியான தேதி இல்லை.';
   const settings = {ELEVENLABS_API_KEY:'test',MEERA_VOICE_ID:'test-voice',SARVAM_API_KEY:'test'};
   const providers = [];
   async function synthesize(url, options) {
@@ -20,13 +20,13 @@ test('Tamil calls verbalise years and join date endings before sending audio to 
       return new Response('ID3 fixture',{headers:{'Content-Type':'audio/mpeg'}});
     }
     providers.push('sarvam');
-    assert.equal(body.text,body.language_code === 'ta-IN' ? spoken : 'What happens in 2027?');
+    assert.equal(body.text,body.language_code === 'ta-IN' ? spoken : 'What happens on 16-12-2027?');
     return Response.json({audios:[Buffer.from('ID3 fixture').toString('base64')]});
   }
   for (const specialist of Object.keys(astrovaishAstrologers)) {
     assert.equal(String(await speakAstrologerReply(text,specialist,settings,synthesize,'ta')),'ID3 fixture');
   }
-  assert.equal(String(await speakAstrologerReply('What happens in 2027?','arjun',settings,synthesize,'en')),'ID3 fixture');
+  assert.equal(String(await speakAstrologerReply('What happens on 16-12-2027?','arjun',settings,synthesize,'en')),'ID3 fixture');
   assert.deepEqual(providers,['elevenlabs','sarvam','sarvam','sarvam','sarvam','sarvam']);
 });
 
