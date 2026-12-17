@@ -115,7 +115,7 @@
             android:drawableTop="@drawable/ic_nav_home" android:text="@string/nav_home" android:tag="nav_home" />
 
         <Button android:id="@+id/nav_reports" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_reports" android:text="@string/nav_reports" android:tag="nav_reports" />
+            android:drawableTop="@drawable/ic_nav_reports" android:text="@string/nav_reports_short" android:tag="nav_reports_short" />
 
         <Button android:id="@+id/nav_chat" style="@style/BottomDestination"
             android:drawableTop="@drawable/nav_meera" android:paddingTop="2dp"

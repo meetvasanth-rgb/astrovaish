@@ -38,6 +38,7 @@
     <string name="nav_predictions">പ്രവചനങ്ങൾ</string>
     <string name="nav_profile">പ്രൊഫൈൽ</string>
     <string name="nav_reports">ജനന റിപ്പോർട്ടുകൾ</string>
+    <string name="nav_reports_short">@string/nav_reports</string>
     <string name="nav_selected">തിരഞ്ഞെടുത്തു</string>
     <string name="predictions_intro">പ്രാദേശിക സമയങ്ങളും നിങ്ങളുടെ ദൈനംദിന ഫലവും.</string>
     <string name="privacy_policy">സ്വകാര്യതാ നയം</string>

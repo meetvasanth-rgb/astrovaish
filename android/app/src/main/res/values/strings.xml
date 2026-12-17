@@ -38,6 +38,7 @@
     <string name="pdf_failed">Couldn’t save the report. Please try downloading it again.</string>
     <string name="nav_home">Home</string>
     <string name="nav_reports">Birth Reports</string>
+    <string name="nav_reports_short">@string/nav_reports</string>
     <string name="nav_predictions">Predictions</string>
     <string name="predictions_intro">Local timings and your daily reading.</string>
     <string name="nav_profile">Profile</string>

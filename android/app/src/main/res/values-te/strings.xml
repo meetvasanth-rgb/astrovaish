@@ -38,6 +38,7 @@
     <string name="nav_predictions">ఫలితాలు</string>
     <string name="nav_profile">ప్రొఫైల్</string>
     <string name="nav_reports">జన్మ నివేదికలు</string>
+    <string name="nav_reports_short">@string/nav_reports</string>
     <string name="nav_selected">ఎంచుకోబడింది</string>
     <string name="predictions_intro">స్థానిక సమయాలు మరియు మీ రోజువారీ ఫలితం.</string>
     <string name="privacy_policy">గోప్యతా విధానం</string>

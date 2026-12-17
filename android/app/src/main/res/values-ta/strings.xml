@@ -31,13 +31,14 @@
     <string name="home_specialty_meera">பொது ஜோதிடம்</string>
     <string name="home_specialty_rishi">தசையும் பரிகாரங்களும்</string>
     <string name="home_today">இன்று</string>
-    <string name="home_view_reports">அனைத்தையும் பார்க்கவும்</string>
+    <string name="home_view_reports">அனைத்தும்</string>
     <string name="home_wealth">செல்வமும் நிதியும்</string>
     <string name="nav_chat">உரையாடல்</string>
     <string name="nav_home">முகப்பு</string>
     <string name="nav_predictions">பலன்கள்</string>
     <string name="nav_profile">சுயவிவரம்</string>
     <string name="nav_reports">ஜாதக அறிக்கைகள்</string>
+    <string name="nav_reports_short">அறிக்கை</string>
     <string name="nav_selected">தேர்ந்தெடுக்கப்பட்டது</string>
     <string name="predictions_intro">உள்ளூர் நேரங்களும் இன்றைய பலனும்.</string>
     <string name="privacy_policy">தனியுரிமைக் கொள்கை</string>

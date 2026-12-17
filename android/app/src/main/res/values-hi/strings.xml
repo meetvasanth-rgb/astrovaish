@@ -38,6 +38,7 @@
     <string name="nav_predictions">भविष्यफल</string>
     <string name="nav_profile">प्रोफ़ाइल</string>
     <string name="nav_reports">जन्म रिपोर्ट</string>
+    <string name="nav_reports_short">@string/nav_reports</string>
     <string name="nav_selected">चुना गया</string>
     <string name="predictions_intro">स्थानीय समय और आपका दैनिक भविष्यफल।</string>
     <string name="privacy_policy">गोपनीयता नीति</string>

@@ -148,6 +148,7 @@
                 style="@style/HomeHeading"
                 android:layout_width="0dp"
                 android:layout_weight="1"
+                android:layout_marginEnd="8dp"
                 android:text="@string/nav_reports" android:tag="nav_reports" />
 
             <Button
@@ -155,7 +156,11 @@
                 style="@android:style/Widget.Material.Button.Borderless"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:maxWidth="120dp"
                 android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:text="@string/home_view_reports" android:tag="home_view_reports"
                 android:textAllCaps="false"
                 android:textColor="@color/accent" />
@@ -191,7 +196,7 @@
 
                 <LinearLayout android:id="@+id/open_annual" style="@style/HomeArtworkCard"
                     android:backgroundTint="@color/home_blue">
-                    <ImageView style="@style/HomeArtworkImage" android:src="@drawable/home_report_annual" />
+                    <ImageView style="@style/HomeArtworkImage" android:src="@drawable/home_devotional_ganesha" />
                     <TextView style="@style/HomeReportTitle" android:text="@string/home_annual" android:tag="home_annual" />
                 </LinearLayout>
             </LinearLayout>

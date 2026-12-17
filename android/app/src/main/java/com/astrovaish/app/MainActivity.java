@@ -243,6 +243,7 @@ public final class MainActivity extends Activity {
         configuration.setLocale(Locale.forLanguageTag(language));
         displayResources = createConfigurationContext(configuration).getResources();
         localizeView(findViewById(R.id.app_root));
+        findViewById(R.id.nav_reports).setContentDescription(displayResources.getString(R.string.nav_reports));
         if (reportCount > 0) updateReportPosition();
         selectDestination(active == null ? R.id.nav_home : active.destination);
         if (active != null) title.setText(displayResources.getString(active.title));
