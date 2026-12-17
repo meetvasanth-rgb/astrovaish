@@ -1,6 +1,6 @@
 # Vedic Life report illustrations
 
-The JPEGs were resized and adjusted for brightness, contrast and colour from the archival originals.
+The archival images were resized and adjusted for brightness, contrast and colour.
 
 | Asset | Original | Rights |
 | --- | --- | --- |
@@ -10,3 +10,5 @@ The JPEGs were resized and adjusted for brightness, contrast and colour from the
 | relationships.jpg | [Couple Seated Under a Tree, Brooklyn Museum](https://commons.wikimedia.org/wiki/File:Brooklyn_Museum_-_Couple_Seated_Under_a_Tree.jpg) | Public domain |
 | ishta-deivam-gemstone.jpg | [Shiva and Parvati on a mountain, Rijksmuseum](https://commons.wikimedia.org/wiki/File:Shiva_en_Parvati_op_berg,_RP-T-1993-314.jpg) | CC0 |
 | wealth-stars.jpg | [Celestial Atlas, plate 1, Alexander Jamieson, 1822](https://commons.wikimedia.org/wiki/File:Alexander_Jamieson_Celestial_Atlas-Plate_1.jpg) | Public domain |
+| full-horoscope.jpg | Astrovaish artwork generated with ImageGen. A brass South Indian chart by a Deepam under a blue night sky. | |
+| wealth-perumal.jpg | Astrovaish artwork generated with ImageGen. A golden Perumal idol in a temple shrine with red and emerald silk. | |

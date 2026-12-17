@@ -45,7 +45,7 @@ const sitePages = new Map([
   ...['privacy', 'delete-account'].map(page => [`/${page}`, `${page}.html`])
 ]);
 for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
-  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp']) {
+  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp']) {
   siteArtwork.add(asset);
 }
 const speechAssets = new Map([['/vendor/fvad.js','text/javascript; charset=utf-8'],['/vendor/fvad.wasm','application/wasm'],['/vendor/fvad-LICENSE.txt','text/plain; charset=utf-8']]);

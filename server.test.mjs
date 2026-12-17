@@ -75,7 +75,10 @@ test('server serves the page and requests credentials before an upstream call', 
     const page = await request('GET', '/');
     assert.equal(page.status, 200);
     assert.match(page.body, /<title>Astrovaish/);
-    assert.match(page.body, /src="\/site-celestial-atlas\.webp"/);
+    for (const artwork of ['/site-full-horoscope.webp', '/site-wealth-perumal.webp']) {
+      assert.ok(page.body.includes(`src="${artwork}"`));
+      assert.equal((await request('GET', artwork)).status, 200);
+    }
     assert.match(page.body, /src="\/astrovaish-deepam-logo\.webp"/);
     assert.match(page.body, /rel="apple-touch-icon" sizes="180x180" href="\/astrovaish-apple-touch-icon\.png"/);
     for (const route of ['/reports', '/chat', '/profile', '/settings', '/privacy']) {

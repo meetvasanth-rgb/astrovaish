@@ -15,10 +15,10 @@ import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha
 const file = path => fileURLToPath(new URL('./assets/' + path, import.meta.url));
 const standardLanguages = ['en','ta','hi'];
 export const birthReportTypes = Object.freeze({
-  'vedic-life': { titles:['Full Horoscope','முழுமையான ஜாதகம்','संपूर्ण जन्म कुंडली'], art:'perumal-portrait', start:startDivineLife },
+  'vedic-life': { titles:['Full Horoscope','முழுமையான ஜாதகம்','संपूर्ण जन्म कुंडली'], art:'full-horoscope', start:startDivineLife },
   [annualReport]: { titles:['Personalized Horoscope 2027','2027 தனிப்பட்ட ஜாதகப் பலன்','2027 व्यक्तिगत वार्षिक राशिफल'], art:'ganesha-annual-cover' },
   [doshaReportType]: { titles:['Doshas & Remedies','தோஷங்களும் பரிகாரங்களும்','दोष और उपाय'], art:'shiva-annual' },
-  wealth: { titles:['Wealth & Finance','செல்வமும் நிதியும்','धन और वित्त'], art:'wealth', start:startDivineWealth },
+  wealth: { titles:['Wealth & Finance','செல்வமும் நிதியும்','धन और वित्त'], art:'wealth-perumal', start:startDivineWealth },
   marriage: { titles:['Marriage & Family','திருமணமும் குடும்பமும்','विवाह और परिवार'], art:'relationships', start:startDivineMarriage },
   matching: { titles:['Kundli Matching','ஜாதகப் பொருத்தம்','कुंडली मिलान'], art:'relationships' }
 });
@@ -45,8 +45,6 @@ const poruthamFactors = [
 ];
 const artCredits = {
   'career-wealth':'A Tantee or Indian Weavers · Charles D’Oyly · 1827',
-  'wealth-stars':'Celestial Atlas · Alexander Jamieson · 1822',
-  wealth:'Coins of Indo-Greeks and Indians · 1916',
   relationships:'Couple Seated Under a Tree · Brooklyn Museum'
 };
 const annualMethodLabel = {

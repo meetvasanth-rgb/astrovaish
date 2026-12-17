@@ -12,7 +12,7 @@ const starsHindi = ['अश्विनी','भरणी','कृत्ति�
 const artFolder = new URL('./assets/report/vedic-life/',import.meta.url);
 const headingPattern = /^(?:Financial Personality|Dhana Yogas|Career Income|Investment & Speculation|Jaimini Wealth|Property, Real Estate|Ancestral Karma|Saturn, Sadhe Sati|Sources of Income)/i;
 const artwork = {
-  overview:['wealth-stars.jpg','Alexander Jamieson · Celestial Atlas · 1822'],
+  overview:['wealth-perumal.jpg','Golden Perumal · Astrovaish artwork'],
   work:['career-wealth.jpg','Indian weavers · Charles D’Oyly · 1827'],
   home:['relationships.jpg','Couple Seated Under a Tree · Brooklyn Museum']
 };

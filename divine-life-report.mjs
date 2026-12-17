@@ -170,8 +170,6 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
       'Rameshwaram-_inner_view_of_the_long_temple_corridors._Wellcome_V0046021.jpg'],
     'career-wealth':['Indian weavers · Charles D’Oyly · 1827',
       'A_Tantee_or_Indian_weavers.jpg'],
-    wealth:['Coins of Indo-Greeks and Indians · 1916',
-      'Coins_of_Indo-Greeks_and_Indians_(1916)_(14782800622).jpg'],
     relationships:['Couple Seated Under a Tree · Brooklyn Museum',
       'Brooklyn_Museum_-_Couple_Seated_Under_a_Tree.jpg'],
     'ishta-deivam-gemstone':['Shiva and Parvati · Rijksmuseum',
@@ -276,7 +274,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   doc.addPage();
   doc.roundedRect(24,24,width-48,height-48,10).lineWidth(0.8).strokeColor('#E8DCCB').stroke();
   const bannerWidth=Math.min(334,bodyWidth-56);
-  addArt('perumal-banner',56,bannerWidth,149);
+  addArt('full-horoscope',56,bannerWidth,149);
   doc.font('Times-Bold').fontSize(23).fillColor(brown).text('Astrovaish Full Horoscope',left,doc.y+18,{width:bodyWidth,align:'center'});
   doc.font('Bold').fontSize(16).fillColor(brown).text(profile.name,left+18,doc.y+18,{width:bodyWidth-36,align:'center',lineGap:4});
   doc.font('Tamil').fontSize(10).fillColor(ink)
@@ -320,7 +318,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   const illustrations=[];
   for(const [type,title,file] of [
     ['career','தொழிலும் பணிவாழ்க்கையும்','career-wealth'],
-    ['wealth','செல்வமும் நிதியும்','wealth'],
+    ['wealth','செல்வமும் நிதியும்','wealth-perumal'],
     ['relationships','திருமணமும் உறவுகளும்','relationships']
   ]){
     const index=findLifeSection(pages,type);
