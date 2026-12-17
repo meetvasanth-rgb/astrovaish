@@ -1,6 +1,15 @@
+import { astrologerVoiceAvailable, astrologerVoiceKey, meeraVoiceLanguages, speakAstrologerReply, transcribeMeeraAudio } from './meera-voice.mjs';
 import http from 'node:http';
 import {byKundliJobId,cancelKundliJobs,findKundliJob,kundliIdentity,startKundliJob} from './kundli-jobs.mjs';
-import { readFile } from 'node:fs/promises';
+import {createProkeralaTamilKundli} from './prokerala-kundli.mjs';
+import { vedicChartLayouts } from './vedic-chart-addon.mjs';
+import { birthReportTypes, createIllustratedReport, supportsBirthReportLanguage } from './illustrated-reports.mjs';
+import { annualReport, annualUnavailable, annualHoroscopeEnabled } from './annual-horoscope.mjs';
+import { doshaReportType } from './dosha-remedies.mjs';
+import { doshaChatReply, doshaCheckEndpoint, doshaCheckStatus, doshaLocationReply, doshaLocationTurn, doshaRemedyRequest, isDoshaLocationPrompt } from './dosha-chat.mjs';
+import { createReadStream } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
@@ -8,11 +17,14 @@ import { isIP } from 'node:net';
 import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
-import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, loadKundli, saveKundli, registerUser, rememberProcessorReference, saveBirthProfile, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
-import { forgetOtpAccount, initialiseOtpAccounts, requestDeletionCode, requestOtp, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
-import { asksForDashaTiming, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
+import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, loadKundli, loadPreferences, saveKundli, registerUser, rememberProcessorReference, saveBirthProfile, saveOnboarding, savePreferences, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
+import { appDisplayLanguages, loadDoshaScreening, saveDoshaScreening } from './auth.mjs';
+import { forgetOtpAccount, initialiseOtpAccounts, requestContactChangeCode, requestDeletionCode, requestOtp, verifyContactChange, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
+import { asksForDashaTiming, astrovaishAstrologers, isAiSpecialist, isAstrovaishAstrologer, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraFollowups, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isMeeraVoiceAstrology, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, meeraYearWindow, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
+import { dashaDate, meeraCalendarDay } from './ai-chat.mjs';
+import { predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { divineWealthConfigured, downloadDivineWealth, refreshDivineWealth, startDivineWealth } from './wealth-report.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
@@ -26,14 +38,24 @@ const endpointNames = [
   'current_vdasha', 'major_vdasha', 'shadbala', 'bhavabala', 'sarvashtak',
   'kp_planets', 'kp_house_cusps', 'major_yogini_dasha', 'simple_manglik', 'kalsarpa_details'
 ];
-const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp' };
-const siteArtwork = new Set(['/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp']);
+const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.svg':'image/svg+xml' };
+const siteArtwork = new Set(['/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
+const sitePages = new Map([
+  ...['/', '/index.html', '/onboarding', '/reports', '/chat', '/predictions', '/profile', '/settings'].map(route => [route, 'index.html']),
+  ...['privacy', 'delete-account'].map(page => [`/${page}`, `${page}.html`])
+]);
+for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
+  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp']) {
+  siteArtwork.add(asset);
+}
+const speechAssets = new Map([['/vendor/fvad.js','text/javascript; charset=utf-8'],['/vendor/fvad.wasm','application/wasm'],['/vendor/fvad-LICENSE.txt','text/plain; charset=utf-8']]);
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const kundliSources = new Map();
 const forecastCache = new Map();
 const savedForecastCache = new Map();
 const wealthReportCache = new Map();
+const gowriTimingCache = new Map();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 const FORECAST_TTL = 6 * 60 * 60 * 1000;
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
@@ -105,7 +127,11 @@ export async function geocodePlace(place, fetchImpl = fetch) {
   const preferredTypes = new Set(['city', 'town', 'village', 'hamlet', 'municipality', 'locality']);
   const match = Array.isArray(matches) ? matches.find(item => item?.category === 'place' && preferredTypes.has(item?.type)) || matches[0] : null;
   const lat = Number(match?.lat), lon = Number(match?.lon);
-  if (!match || !Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('That place could not be found. Add the district, state or country and try again.');
+  if (!match || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    const error = new Error('That place could not be found. Add the district, state or country and try again.');
+    error.code = 'PLACE_NOT_FOUND';
+    throw error;
+  }
   return { place: String(match.display_name || query).slice(0, 160), lat, lon };
 }
 
@@ -130,7 +156,7 @@ export async function searchPlaces(query, fetchImpl = fetch) {
   });
 }
 
-export async function createPremiumReport({ name, gender, birth, language = 'en' }, fetchImpl = fetch, env = process.env) {
+export async function createPremiumReport({ name, gender, birth, language = 'en', chartLayout = 'south' }, fetchImpl = fetch, env = process.env) {
   const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : 'Astrovaish Client';
   if (!['male', 'female'].includes(gender)) throw new Error('Select male or female for the premium Kundli.');
   if (!['en','hi'].includes(language)) throw new Error('Unsupported Premium Kundli language.');
@@ -141,7 +167,7 @@ export async function createPremiumReport({ name, gender, birth, language = 'en'
     day: String(details.day), month: String(details.month), year: String(details.year),
     hour: String(details.hour), min: String(details.min),
     latitude: String(details.lat), longitude: String(details.lon), timezone: String(details.tzone),
-    language, place: details.place, chart_style: 'SOUTH_INDIAN',
+    language, place: details.place, chart_style: validatedChartLayout(chartLayout)==='north' ? 'NORTH_INDIAN' : 'SOUTH_INDIAN',
     footer_link: 'https://astrovaish.com',
     logo_url: 'https://astrovaish.com/assets/report/ganesha-cover.png',
     company_name: 'Astrovaish',
@@ -255,6 +281,36 @@ async function cachedSavedForecast(key, run, cache = savedForecastCache) {
   }
 }
 
+async function chatDoshaStatuses(userId,birth,keys,checkedOn) {
+  const saved = await loadDoshaScreening(userId,birth).catch(()=>null);
+  const results = await Promise.all(keys.map(async key=>{
+    const savedStatus = saved?.statuses?.[key];
+    if (savedStatus && (key!=='sadeSati' || saved.checkedOn===checkedOn)) return [key,savedStatus];
+    const status = await cachedSavedForecast(`chat-dosha|${userId}|${cacheKey(birth)}|${key}|${key==='sadeSati' ? checkedOn : ''}`,async () => {
+      if (!process.env.ASTROLOGY_ACCESS_TOKEN && !(process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY)) throw new Error('Dosha calculation unavailable.');
+      const result = await providerCall(doshaCheckEndpoint(key),birth,
+        (url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(6000)}));
+      const checked = result.ok && doshaCheckStatus(key,result.data,checkedOn);
+      if (!checked) throw new Error('Dosha calculation unavailable.');
+      return checked;
+    }).then(({data})=>data).catch(()=>null);
+    return [key,status];
+  }));
+  return Object.fromEntries(results);
+}
+
+function predictionLocation(requested, saved) {
+  const birthplaceZone = saved?.timeZone || (/(?:^|,\s*)India$/i.test(saved?.place || '') ? 'Asia/Kolkata' : null);
+  const location = requested ?? (birthplaceZone ? {...saved,timeZone:birthplaceZone}
+    : {place:'Chennai, India',lat:13.08,lon:80.27,timeZone:'Asia/Kolkata'});
+  if (!Number.isFinite(location.lat) || Math.abs(location.lat) > 90 ||
+      !Number.isFinite(location.lon) || Math.abs(location.lon) > 180 ||
+      (requested && (typeof location.place !== 'string' || !location.place.trim() || location.place.length > 160))) {
+    throw new Error('Choose a city from the place suggestions.');
+  }
+  return location;
+}
+
 async function savedNatalChart(userId, birth) {
   const result = await cachedSavedForecast(`natal|${userId}|${cacheKey(birth)}`, async () => {
     const known = await loadAiProfile(userId, birth);
@@ -325,7 +381,7 @@ async function childReadingChart(birth, question, now) {
   return chart;
 }
 
-async function rahuKetuCalculations(userId,birth,now) {
+async function rahuKetuCalculations(userId,birth,now,includeBhukti=false) {
   const profileKey=`${userId}|${cacheKey(birth)}`;
   let primaryUnavailable;
   if (process.env.ASTROVAISH_RAHU_KETU_PROVIDER === 'prokerala' && prokeralaConfigured()) {
@@ -335,7 +391,9 @@ async function rahuKetuCalculations(userId,birth,now) {
         prokeralaPlanetRows(await prokeralaGet('astrology/planet-position',params)));
       const [cycle,{data:dasha}]=await Promise.all([
         prokeralaNodeCycle({birth,referenceDate:now}),
-        cachedSavedForecast(`rahu-primary-dasha|${profileKey}`,()=>prokeralaGet('astrology/dasha-periods',params))
+        includeBhukti
+          ? cachedSavedForecast(`rahu-primary-bhukti|${profileKey}`,()=>prokeralaGet('astrology/dasa-periods',{...params,antardasha:'all'}))
+          : cachedSavedForecast(`rahu-primary-dasha|${profileKey}`,()=>prokeralaGet('astrology/dasha-periods',params))
       ]);
       return {natalPlanets,cycle,dasha};
     } catch(error) {
@@ -350,7 +408,7 @@ async function rahuKetuCalculations(userId,birth,now) {
     const cyclePhase=publishedCycle ? (now.getTime()<Date.parse(publishedCycle.start) ? 'upcoming' : 'current') : 'calculated';
     const [natal,{data:cycle}]=await Promise.all([
       savedNatalChart(userId,birth),
-      cachedSavedForecast(`rahu-astrologyapi-cycle|${now.toISOString().slice(0,10)}|${birth.tzone}|${cyclePhase}`,()=>
+      cachedSavedForecast(`rahu-astrologyapi-cycle-v2|${now.toISOString().slice(0,10)}|${birth.tzone}|${cyclePhase}`,()=>
         fallbackRahuKetuCycle(birth,now,async input=>{
           const result=await providerCall('planets',input);
           if(!result.ok)throw new Error('Transit calculations are temporarily unavailable.');
@@ -366,7 +424,19 @@ async function rahuKetuCalculations(userId,birth,now) {
       if (!value) throw new Error('Dasha details are temporarily unavailable.');
       return value;
     }).then(result=>result.data).catch(()=>null);
-    return {natalPlanets,cycle,dasha};
+    if(!includeBhukti||!dasha?.data?.dasha_periods?.[0]?.antardasha?.length) return {natalPlanets,cycle,dasha};
+    const {data:schedule}=await cachedSavedForecast(`rahu-backup-bhukti|${profileKey}|${start}`,async ()=>{
+      const {data:major}=await providerCall('major_vdasha',birth);
+      if(!Array.isArray(major))throw new Error('Dasha schedule unavailable.');
+      const overlapping=major.filter(row=>dashaDate(row.end)>Date.parse(start)&&dashaDate(row.start)<Date.parse(cycle.selected.end));
+      const dasha_periods=await Promise.all(overlapping.map(async row=>{
+        const result=await providerCall(`sub_vdasha/${row.planet.toLowerCase()}`,birth);
+        if(!result.ok||!Array.isArray(result.data))throw new Error('Bhukti schedule unavailable.');
+        return {name:row.planet,start:row.start,end:row.end,antardasha:result.data.map(minor=>({...minor,name:minor.planet}))};
+      }));
+      return {data:{dasha_periods}};
+    }).catch(()=>({data:null}));
+    return {natalPlanets,cycle,dasha,schedule};
   } catch {
     throw primaryUnavailable??new TransitProviderUnavailable(60);
   }
@@ -432,6 +502,74 @@ const reportSources = new Set(['rishi-dev','meera','astro-chat','astrovaish','ta
 const reportReasons = new Set(['harmful','harassment','misleading','privacy','other']);
 const isJson = req => /^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '');
 
+function catalogOffer(report) {
+  if (report===annualReport && !annualHoroscopeEnabled()) return {available:false,label:'Temporarily unavailable'};
+  if (report===doshaReportType && !reportCalculationsAvailable(report)) return {available:false,label:'Temporarily unavailable'};
+  const price = Number(process.env['REPORT_PRICE_' + report.toUpperCase().replaceAll('-','_')]);
+  const languages = report===annualReport ? {languages:['en','ta','hi']} : {};
+  if (!Number.isFinite(price) || price <= 0) return {amount:0,currency:'INR',label:'Free',...languages};
+  return {amount:price,currency:'INR',label:new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(price),...languages};
+}
+
+function validatedChartLayout(value) {
+  const layout = value == null || value === '' ? 'south' : value;
+  if (!vedicChartLayouts.includes(layout)) throw new Error('Choose a North or South Indian chart layout.');
+  return layout;
+}
+
+function reportCalculationsAvailable(report) {
+  if (report===doshaReportType) return divineWealthConfigured();
+  return prokeralaConfigured() && (['matching',annualReport].includes(report) || divineWealthConfigured());
+}
+
+function illustratedProfile(input, type) {
+  function person(details) {
+    if (typeof details?.name !== 'string' || !details.name.trim() || details.name.length > 80 ||
+        !['male','female'].includes(details.gender)) throw new Error('Enter the name and gender for each person.');
+    return {name:details.name.trim(),gender:details.gender,birth:birthWithLocalTime(details.birth)};
+  }
+  const profile = person(input);
+  profile.chartLayout = validatedChartLayout(input.chartLayout);
+  if(type === 'matching') {
+    profile.partner = person(input.partner);
+    if(profile.gender===profile.partner.gender) throw new Error('Tamil Porutham needs one bride and one groom.');
+  }
+  return profile;
+}
+
+function beginIllustratedReport(owner, report, language, profile, {onSource}={}) {
+  const edition = 'illustrated-' + report;
+  const prior = findKundliJob(owner,language,kundliIdentity(profile,language,edition));
+  if(prior?.edition===edition && prior.status!=='failed')return prior;
+  if(!reportCalculationsAvailable(report)) throw new Error('The report service is temporarily unavailable.');
+  if(findKundliJob(owner,language)?.status==='running') throw new Error('A report is already being prepared in this language.');
+  return startKundliJob(owner,language,profile,{
+    edition,generate:async signal=>{
+      const result = await createIllustratedReport(report,profile,language,{signal,onSource});
+      signal.throwIfAborted();
+      if (result.doshaStatuses && onSource) {
+        const saved = await loadBirthProfile(owner).catch(()=>null);
+        if (saved?.birth && cacheKey(saved.birth)===cacheKey(profile.birth)) {
+          await saveDoshaScreening(owner,profile.birth,result.doshaStatuses,meeraCalendarDay(new Date())).catch(()=>{});
+        }
+      }
+      return result;
+    }
+  });
+}
+
+function sendIllustratedJob(res, job, download=false) {
+  if (!job?.edition?.startsWith('illustrated-') || (download && job.status!=='ready')) {
+    return send(res,404,{error:'Report unavailable. Start a new report.'});
+  }
+  if (!download) return send(res,200,{id:job.id,status:job.status,error:job.error,pages:job.pages});
+  const report=job.edition.slice('illustrated-'.length);
+  const type=report==='vedic-life'?'full-horoscope':report;
+  res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':job.pdf.length,'Cache-Control':'no-store',
+    'Content-Disposition':`attachment; filename="astrovaish-${type}-${job.language}.pdf"`});
+  return res.end(job.pdf);
+}
+
 async function serveAdminKundli(req, res, {pathname,searchParams}) {
   const password = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
   const headers = {'X-Robots-Tag':'noindex, nofollow', 'Referrer-Policy':'no-referrer'};
@@ -466,23 +604,36 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') {
       return send(res,403,{error:'Open the Astrovaish admin page to generate a Kundli.'});
     }
-    const {name,gender,language,birth:details,chapterOnly} = (await readJson(req,4096)) ?? {};
+    const {name,gender,language,birth:details,partner,chartLayout,report='kundli'} = (await readJson(req,4096)) ?? {};
     if (typeof name !== 'string' || !name.trim() || name.length > 80 || !['male','female'].includes(gender)) {
       return send(res,400,{error:'Enter the person’s name and gender.'});
     }
     if (!['en','ta','hi'].includes(language)) return send(res,400,{error:'Select English, Tamil or Hindi.'});
-    if (language === 'ta' && !process.env.SARVAM_API_KEY) {
-      return send(res,503,{error:'Tamil Kundli generation is temporarily unavailable.'});
+    if (Object.hasOwn(birthReportTypes,report)) {
+      if (!supportsBirthReportLanguage(report,language)) return send(res,400,{error:'Choose a report and a supported language.'});
+      if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
+      if (!reportCalculationsAvailable(report)) return send(res,503,{error:'The report service is temporarily unavailable.'});
+      const profile = illustratedProfile({name,gender,birth:details,partner,chartLayout},report);
+      const job = beginIllustratedReport(owner,report,language,profile);
+      return send(res,job.status==='ready'?200:202,{id:job.id,status:job.status,pages:job.pages});
     }
-    const profile = {name:name.trim(),gender,birth:birthWithLocalTime(details)};
-    const edition = language==='ta' ? (chapterOnly===true ? 'chapter-1' : 'full') : undefined;
+    if (report!=='kundli') return send(res,400,{error:'Select a report type.'});
+    const prokerala = language === 'ta';
+    if (prokerala && !prokeralaConfigured())
+      return send(res,503,{error:'Tamil Kundli generation is temporarily unavailable.'});
+    const profile = {name:name.trim(),gender,birth:birthWithLocalTime(details),chartLayout:validatedChartLayout(chartLayout)};
+    const edition = prokerala ? 'prokerala-premium' : undefined;
     const prior = findKundliJob(owner,language,kundliIdentity(profile,language,edition));
     if (prior && prior.status !== 'failed') {
       return send(res,prior.status === 'ready' ? 200 : 202,{id:prior.id,status:prior.status,pages:prior.pages});
     }
-    const job = startKundliJob(owner,language,profile,{
-      provider:providerCall,sarvamKey:process.env.SARVAM_API_KEY,
+    const job = startKundliJob(owner,language,profile,prokerala?{
       edition,
+      generate:signal=>createProkeralaTamilKundli(profile,{
+        signal,numerology:(payload,request)=>forecastProviderCall('numero_table',payload,request)
+      })
+    }:{
+      provider:providerCall,
       source:async signal => (await downloadPremiumSource(profile,language === 'hi' ? 'hi' : 'en',signal)).pdf
     });
     return send(res,202,{id:job.id,status:job.status});
@@ -492,11 +643,12 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
   if (req.method === 'GET' && route) {
     const [,id,download] = route;
     const job = byKundliJobId(owner,id);
+    if(job?.edition?.startsWith('illustrated-')) return sendIllustratedJob(res,job,download);
     if (!job || (download && job.status !== 'ready')) return send(res,404,{error:'Report unavailable. Generate a new Kundli.'});
     if (!download) return send(res,200,{status:job.status,pages:job.pages,error:job.error});
     res.writeHead(200,{
       ...headers, 'Content-Type':'application/pdf','Content-Length':job.pdf.length,'Cache-Control':'no-store',
-      'Content-Disposition':`attachment; filename="astrovaish-test-kundli-${job.language}${job.chapterOnly?'-chapter-1':''}.pdf"`
+      'Content-Disposition':`attachment; filename="${job.edition==='divine-vedic-life'?'astrovaish-full-horoscope-ta':`astrovaish-test-kundli-${job.language}${job.edition==='prokerala-premium'?'-prokerala-premium':job.chapterOnly?'-chapter-1':''}`}.pdf"`
     });
     return res.end(job.pdf);
   }
@@ -507,6 +659,33 @@ function requestAddress(req) {
   const forwarded = req.headers?.['x-real-ip'];
   return process.env.RAILWAY_ENVIRONMENT && typeof forwarded === 'string' && isIP(forwarded)
     ? forwarded : (req.socket?.remoteAddress || 'local');
+}
+
+async function streamMantra(req, res, pathname) {
+  const file = path.join(root,'public',pathname.slice(1));
+  const info = await stat(file).catch(() => null);
+  if (!info?.isFile()) return send(res,404,{error:'Not found.'});
+  const {size} = info;
+  const headers = {
+    'Content-Type':'audio/mpeg',
+    'Accept-Ranges':'bytes',
+    'Cache-Control':'public, max-age=86400'
+  };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+  let start = 0;
+  let end = size - 1;
+  if (range && (range[1] || range[2])) {
+    start = range[1] ? Number(range[1]) : Math.max(0,size-Number(range[2]));
+    if (range[1] && range[2]) end = Math.min(end,Number(range[2]));
+    if (start >= size || start > end) {
+      res.writeHead(416,{...headers,'Content-Range':`bytes */${size}`});
+      return res.end();
+    }
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  }
+  res.writeHead(headers['Content-Range'] ? 206 : 200,{...headers,'Content-Length':end-start+1});
+  if (req.method === 'HEAD') return res.end();
+  await pipeline(createReadStream(file,{start,end}),res).catch(() => res.destroy());
 }
 
 export function createServer() {
@@ -618,9 +797,13 @@ export function createServer() {
     }
     if (req.method === 'POST' && pathname === '/api/auth/otp/verify') {
       try {
-        const user = await verifyOtp(await readJson(req));
+        const userAgent = req.headers['user-agent'] ?? '';
+        const user = await verifyOtp(await readJson(req),process.env,fetch,{
+          existingEmailOnly:/\b(?:AstrovaishAndroid\/[5-9]\d*|AstrovaishIOS\/\d+)\b/.test(userAgent)
+        });
+        const preferences = await loadPreferences(user.id);
         const session = await createSession(user.id);
-        return send(res, 200, { user }, { 'Set-Cookie':sessionCookie(session.token, session.expiresAt, Boolean(process.env.RAILWAY_ENVIRONMENT)) });
+        return send(res, 200, { user, preferences }, { 'Set-Cookie':sessionCookie(session.token, session.expiresAt, Boolean(process.env.RAILWAY_ENVIRONMENT)) });
       } catch (error) { return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid verification request.' : error.message }); }
     }
     if (req.method === 'POST' && pathname === '/api/auth/logout') {
@@ -631,11 +814,63 @@ export function createServer() {
       const user = await userFromRequest(req);
       if (!user) return send(res, 401, { error:'Sign in to continue.' });
       const { id, name, email = null, phone = null } = user;
-      return send(res, 200, { user:{ id, name, email, phone } });
+      const preferences = await loadPreferences(id).catch(()=>null);
+      return send(res, 200, { user:{ id, name, email, phone }, ...(preferences ? {preferences} : {}) });
     }
-    const protectedApi = ['/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/ai-chat','/api/birth-profile','/api/account'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/birth-reports','/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/predictions','/api/ai-chat','/api/birth-profile','/api/account'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
+    if (req.method === 'PUT' && pathname === '/api/account/onboarding') {
+      if (!currentUser.phone) return send(res,403,{error:'Verify your mobile number to set up your account.'});
+      if (!isJson(req)) return send(res,415,{error:'Submit the setup form again.'});
+      try {
+        const {name,gender,birth:details,chartLayout,language} = await readJson(req,4096) ?? {};
+        if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80 || !['male','female'].includes(gender)) {
+          return send(res,400,{error:'Enter your name and select a gender.'});
+        }
+        if (!vedicChartLayouts.includes(chartLayout) || !appDisplayLanguages.includes(language)) {
+          return send(res,400,{error:'Choose a chart style and display language.'});
+        }
+        const birth = {...birthWithLocalTime(details),timeZone:details.timeZone};
+        const preferences = {chartLayout,language};
+        await saveOnboarding(currentUser.id,{name:name.trim(),gender,birth},preferences);
+        return send(res,200,{preferences});
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Invalid setup details.' : error.message});
+      }
+    }
+    if (req.method === 'PUT' && pathname === '/api/account/preferences') {
+      try {
+        const {chartLayout,language} = await readJson(req,1024);
+        if (!vedicChartLayouts.includes(chartLayout) || !appDisplayLanguages.includes(language)) {
+          return send(res,400,{error:'Choose a chart style and display language.'});
+        }
+        return send(res,200,{preferences:await savePreferences(currentUser.id,{chartLayout,language})});
+      } catch {
+        return send(res,503,{error:'Your preferences could not be saved. Try again.'});
+      }
+    }
+    if (req.method === 'GET' && pathname === '/api/account/preferences') {
+      return send(res,200,{preferences:await loadPreferences(currentUser.id)});
+    }
+    if (req.method === 'POST' && pathname === '/api/account/contact-code') {
+      if (!isJson(req)) return send(res,415,{error:'Send the verification request as JSON.'});
+      try {
+        const {challengeId,destination} = await requestContactChangeCode(currentUser, await readJson(req,1024) ?? {});
+        return send(res,200,{challengeId,destination});
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Invalid verification request.' : error.message});
+      }
+    }
+    if (req.method === 'PUT' && pathname === '/api/account/contact') {
+      if (!isJson(req)) return send(res,415,{error:'Send the verification request as JSON.'});
+      try {
+        const user = await verifyContactChange(currentUser, await readJson(req,1024) ?? {});
+        return send(res,200,{user});
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Invalid verification request.' : error.message});
+      }
+    }
     if (req.method === 'POST' && pathname === '/api/account/deletion-code') {
       if (!isJson(req)) return send(res,415,{error:'Send the verification request as JSON.'});
       try {
@@ -693,7 +928,9 @@ export function createServer() {
     if (req.method === 'PUT' && pathname === '/api/birth-profile') {
       try {
         const payload=await readJson(req);
-        const birth=validateBirth(payload.birth);
+        const birth=payload.birth?.timeZone
+          ? {...birthWithLocalTime(payload.birth),timeZone:payload.birth.timeZone}
+          : validateBirth(payload.birth);
         const name=typeof payload.name==='string'&&payload.name.trim()?payload.name.trim().slice(0,80):currentUser.name;
         const gender=['male','female'].includes(payload.gender)?payload.gender:'';
         return send(res,200,{profile:await saveBirthProfile(currentUser.id,{name,gender,birth})});
@@ -727,9 +964,100 @@ export function createServer() {
         reportType: '150-page Premium Kundli'
       });
     }
+    if (pathname === '/api/ai-chat/voice' || pathname.startsWith('/api/ai-chat/voice/')) {
+      const specialist = requestUrl.searchParams.get('specialist') ?? 'meera';
+      if (!isAstrovaishAstrologer(specialist)) return send(res,400,{error:'Choose an astrologer.'});
+      const {name} = astrovaishAstrologers[specialist];
+      const enabled = astrologerVoiceAvailable(currentUser.id,specialist) && meeraConfigured();
+      const unavailable = {error:`${name}’s voice is temporarily unavailable. You can continue in text.`};
+      if (req.method === 'GET' && pathname === '/api/ai-chat/voice') return send(res,200,{enabled});
+      const sendAudio = (audio, cache = 'no-store') => {
+        res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':audio.length,'Cache-Control':cache});
+        return res.end(audio);
+      };
+      if (req.method === 'GET' && ['/api/ai-chat/voice/greeting','/api/ai-chat/voice/checking'].includes(pathname)) {
+        if (!enabled) return send(res,503,unavailable);
+        const requestedLanguage = requestUrl.searchParams.get('language');
+        const language = Object.hasOwn(meeraVoiceLanguages,requestedLanguage) ? requestedLanguage : 'ta';
+        const line = pathname.endsWith('/checking') ? 'checking' : 'greeting';
+        try {
+          if (specialist === 'meera' && language!=='hi') {
+            const audio = await readFile(path.join(root,'public','audio',`meera-${line}-${language}.mp3`));
+            return sendAudio(audio,'private, max-age=3600');
+          }
+          const tamilName = {arjun:'அர்ஜுன்',lakshmi:'லட்சுமி',ananya:'அனன்யா',rishi:'ரிஷி'}[specialist];
+          const hindiName = {meera:'मीरा',arjun:'अर्जुन',lakshmi:'लक्ष्मी',ananya:'अनन्या',rishi:'ऋषि'}[specialist];
+          const text = {
+            en:{checking:'Give me a moment to check your birth chart.',greeting:`Hello, I’m ${name}. What would you like to explore in your birth chart?`},
+            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பார்த்துச் சொல்றேன்.',greeting:`வணக்கம், நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
+            hi:{checking:'एक पल रुकिए, ज़रा आपकी कुंडली देख लूँ।',greeting:`नमस्ते, मैं ${hindiName} हूँ। आप अपनी कुंडली के बारे में क्या जानना चाहेंगे?`}
+          }[language][line];
+          const {data:audio} = await cachedSavedForecast(`astrologer-opening-v2|${specialist}|${language}|${astrologerVoiceKey(specialist,language)}|${line}`,
+            () => speakAstrologerReply(text,specialist,process.env,fetch,language));
+          return sendAudio(audio,'private, max-age=3600');
+        } catch {
+          return send(res,503,unavailable);
+        }
+      }
+      if (req.method === 'POST' && pathname === '/api/ai-chat/voice/transcribe') {
+        if (!enabled) return send(res,503,unavailable);
+        try {
+          return send(res,200,{question:cleanAiQuestion(await transcribeMeeraAudio(req),2)});
+        } catch (error) {
+          return send(res,400,{error:error instanceof TypeError ? 'Couldn’t process the recording. Please try again.' : error.message});
+        }
+      }
+      if (req.method === 'POST' && pathname === '/api/ai-chat/voice/reply') {
+        if (!enabled) return send(res,503,unavailable);
+        if (!isJson(req)) return send(res,415,{error:'Send the reply request as JSON.'});
+        try {
+          const {question,reply,language} = await readJson(req,16_384);
+          const voiceLanguage = Object.hasOwn(meeraVoiceLanguages,language) ? language : 'ta';
+          const [previous,last] = await loadAiHistory(currentUser.id,2,specialist,{raw:true});
+          if (last?.role !== 'assistant' || previous?.role !== 'user' || last.content !== reply || previous.content !== question) {
+            return send(res,409,{error:'Only the latest reply from this astrologer can be played.'});
+          }
+          const {data:audio} = await cachedSavedForecast(`astrologer-voice|${specialist}|${currentUser.id}|${JSON.stringify([voiceLanguage,astrologerVoiceKey(specialist,voiceLanguage),question,reply])}`,
+            () => speakAstrologerReply(last.content,specialist,process.env,fetch,voiceLanguage));
+          return sendAudio(audio);
+        } catch {
+          return send(res,503,unavailable);
+        }
+      }
+    }
+    if (req.method === 'GET' && pathname === '/api/ai-chat/followups') {
+      try {
+        const specialist = requestUrl.searchParams.get('specialist') ?? 'meera';
+        if (!isAstrovaishAstrologer(specialist)) return send(res,400,{error:'Choose an astrologer.'});
+        const history = await loadAiHistory(currentUser.id, 6, specialist);
+        const reply = history.at(-1);
+        const question = history.at(-2);
+        if (question?.role !== 'user' || reply?.role !== 'assistant') return send(res,200,{ questions:[] });
+        if (isDoshaLocationPrompt(reply.content)) return send(res,200,{questions:[]});
+        if (childQuestionScope(question.content)==='child') return send(res,200,{questions:[]});
+        const language = chatLanguage(requestUrl.searchParams.get('language'), question.content);
+        const asOf = new Date();
+        const key = `astrologer-followups-v4|${specialist}|${currentUser.id}|${language}|${meeraCalendarDay(asOf)}|${JSON.stringify(history.map(item=>item.content))}`;
+        const {data:questions} = await cachedSavedForecast(key, async () => {
+          const result = await createMeeraFollowups({
+            question:question.content,
+            reply:reply.content.slice(0,3000),
+            context:history.slice(0,-2).map(({role,content})=>({role,content:content.slice(0,900)})),
+            language,
+            asOf,
+            specialist
+          });
+          if (!result.length) throw new Error('No follow-up suggestions available.');
+          return result;
+        });
+        return send(res,200,{ question:question.content, questions });
+      } catch {
+        return send(res,200,{ questions:[] });
+      }
+    }
     if (req.method === 'GET' && pathname === '/api/ai-chat/history') {
       const specialist = requestUrl.searchParams.get('specialist') ?? 'rishi-dev';
-      if (!['rishi-dev', 'meera', 'astro-chat'].includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
+      if (!isAiSpecialist(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
       try {
         return send(res, 200, { specialist, messages:await loadAiHistory(currentUser.id, 10, specialist) });
       } catch {
@@ -737,14 +1065,47 @@ export function createServer() {
       }
     }
     if (req.method === 'POST' && pathname === '/api/ai-chat') {
+      let voiceStage;
       try {
         const payload = await readJson(req, 24_000);
-        const question = cleanAiQuestion(payload.question);
-        const language = chatLanguage(payload.language, question);
         const specialist = payload.specialist ?? 'rishi-dev';
+        if (specialist !== 'compare' && !isAiSpecialist(specialist)) return send(res,400,{error:'Choose an astrologer.'});
+        const sharedAstrologer = isAstrovaishAstrologer(specialist);
+        const voice = sharedAstrologer && payload.voice === true;
+        const question = cleanAiQuestion(payload.question,voice ? 2 : 3);
+        const language = chatLanguage(payload.language, question);
+        const spokenTamil = voice && language === 'ta';
+        const userId = currentUser.id;
+        const remedyRequest = doshaRemedyRequest(question);
+        if (sharedAstrologer && payload.childBirth) {
+          return send(res,400,{error:'This conversation uses your own birth chart. Reopen Chat to continue.'});
+        }
+        const recent = specialist==='compare' ? [] : await loadAiHistory(userId,10,specialist);
+        const remedyLocation = remedyRequest ? null : doshaLocationTurn(question,recent);
+        let voiceHistory;
+        if (voice) {
+          voiceStage = 'scope';
+          if (!astrologerVoiceAvailable(currentUser.id,specialist) || !meeraConfigured()) {
+            return send(res,503,{error:'This astrologer’s voice is temporarily unavailable.'});
+          }
+          if (!Object.hasOwn(meeraVoiceLanguages,language)) {
+            return send(res,400,{error:'Choose English, Tamil or Hindi for voice chat.'});
+          }
+          voiceHistory = recent;
+          if (!remedyRequest && !remedyLocation && !await isMeeraVoiceAstrology(question,voiceHistory)) {
+            const reply = {
+              en:'I’m here for astrology. What would you like to explore in your birth chart?',
+              ta:'நான் ஜோதிடம் பற்றி பேசத்தான் இங்க இருக்கேன். உங்கள் ஜாதகத்தில எதைப் பத்தித் தெரிஞ்சுக்கணும்?',
+              hi:'मैं यहाँ ज्योतिष पर बात करने के लिए हूँ। आप अपनी कुंडली के बारे में क्या जानना चाहेंगे?'
+            }[language];
+            await saveAiMessage(currentUser.id,'user',question,specialist);
+            await saveAiMessage(currentUser.id,'assistant',reply,specialist);
+            return send(res,200,{specialist,reply});
+          }
+          voiceStage = 'chart preparation';
+        }
         const astrologers = ['rishi-dev', 'meera', 'astro-chat'];
-        if (specialist !== 'compare' && !astrologers.includes(specialist)) return send(res, 400, { error:'Choose an astrologer.' });
-        const practicalReply = practicalRelationshipReply(question, language);
+        const practicalReply = voice ? null : practicalRelationshipReply(question, language);
         if (practicalReply) {
           if (specialist === 'compare') return send(res, 200, { specialist, answers:[{ specialist:'astrovaish', reply:practicalReply }] });
           await saveAiMessage(currentUser.id, 'user', question, specialist);
@@ -752,17 +1113,54 @@ export function createServer() {
           return send(res, 200, { specialist, reply:practicalReply });
         }
         const childScope = childQuestionScope(question);
+        if (sharedAstrologer && childScope==='child') {
+          const reply = {
+            en:'I can use your chart to discuss your role as a parent and your relationship with your child. What would you like to explore about that?',
+            ta:'உங்க ஜாதகத்தை வைத்து, பெற்றோராக உங்க பங்கையும் குழந்தையோட உங்க உறவையும் பற்றிப் பேசலாம். அதில் என்ன தெரிஞ்சுக்கணும்?',
+            hi:'मैं आपकी कुंडली के आधार पर माता-पिता के रूप में आपकी भूमिका और बच्चे के साथ आपके रिश्ते पर बात कर सकती हूँ। आप किस बारे में जानना चाहेंगे?'
+          }[language];
+          await saveAiMessage(currentUser.id,'user',question,specialist);
+          await saveAiMessage(currentUser.id,'assistant',reply,specialist);
+          return send(res,200,{specialist,reply});
+        }
         if (childScope === 'child' && !payload.childBirth) {
           const reply = childChartRequest(language);
+          if (voice) {
+            await saveAiMessage(currentUser.id,'user',question,specialist);
+            await saveAiMessage(currentUser.id,'assistant',reply,specialist);
+          }
           return send(res, 200, { specialist, needsChildChart:true, reply,
             ...(specialist === 'compare' ? { answers:[{ specialist:'rishi-dev', reply }] } : {}) });
         }
+        if (!payload.childBirth && !childScope && (remedyRequest || remedyLocation)) {
+          const profile = await loadBirthProfile(userId);
+          let reply;
+          if (!profile?.birth && !payload.birth) {
+            reply = doshaLocationReply('birth',language);
+          } else if (!remedyLocation) {
+            reply = doshaLocationReply(specialist==='compare' ? 'compare' : 'ask',language);
+          } else {
+            const birth = validateBirth(profile?.birth ?? payload.birth);
+            const location = await geocodePlace(remedyLocation.place,
+              (url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(5500)})).catch(error=>error);
+            if (location instanceof Error) {
+              reply = doshaLocationReply(location.code==='PLACE_NOT_FOUND' ? 'again' : 'locationDown',language);
+            } else {
+              const keys = remedyLocation.keys;
+              const statuses = await chatDoshaStatuses(userId,birth,keys,meeraCalendarDay(new Date()));
+              reply = doshaChatReply({keys,statuses,location,language,voice});
+            }
+          }
+          if (specialist==='compare') return send(res,200,{specialist,answers:[{specialist:'astrovaish',reply}]});
+          await saveAiMessage(userId,'user',question,specialist);
+          await saveAiMessage(userId,'assistant',reply,specialist);
+          return send(res,200,{specialist,reply});
+        }
         const templeVisit = isTempleVisitQuestion(question);
-        if (specialist === 'meera' && !meeraConfigured()) throw new Error('Meera is not configured yet.');
+        if (sharedAstrologer && !meeraConfigured()) throw new Error(`${astrovaishAstrologers[specialist].name} is temporarily unavailable.`);
         const configuredLimit = Number(process.env.ASTROVAISH_AI_DAILY_LIMIT);
         const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : null;
-        const userId = currentUser.id;
-        if (limit) await consumeUsage(userId, 'AI astrologer questions', limit);
+        if (limit && !voice) await consumeUsage(userId, 'AI astrologer questions', limit);
         if (payload.childBirth || childScope === 'parent') {
           const birth = payload.childBirth ? birthWithLocalTime(payload.childBirth) : validateBirth(payload.birth);
           const now = new Date();
@@ -770,10 +1168,10 @@ export function createServer() {
           const chart = payload.childBirth
             ? await childReadingChart(birth, question, now)
             : chartContext(await savedNatalChart(userId, birth));
-          const input = { question, chart, language, asOf:now, readingPrompt };
+          const input = { question, chart, history:voiceHistory, language, asOf:now, readingPrompt, spokenTamil, voice };
           const read = name => {
             if (name === 'rishi-dev') return createRishiReply(input);
-            if (name === 'meera') return createMeeraReply(input);
+            if (isAstrovaishAstrologer(name)) return createMeeraReply({...input,specialist:name});
             return createAstroChatReply({ ...input, birth, gender:payload.gender, readingChart:chart });
           };
           if (specialist === 'compare') {
@@ -807,7 +1205,7 @@ export function createServer() {
           const readGemstones = async name => {
             if (!gemstoneOptions.length) return gemstoneReply(null,gemstoneOptions,language);
             if (name === 'rishi-dev') return gemstoneReply(rishiGemstoneChoice(gemstoneOptions,question),gemstoneOptions,language);
-            if (name === 'meera') return createMeeraReply(gemInput);
+            if (isAstrovaishAstrologer(name)) return createMeeraReply({...gemInput,specialist:name});
             return createAstroChatReply({ ...gemInput,birth,gender:payload.gender });
           };
           if (specialist === 'compare') {
@@ -825,13 +1223,31 @@ export function createServer() {
         }
         const now = new Date();
         const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
+        const yearWindow = sharedAstrologer && !nodeRequest && !templeVisit ? meeraYearWindow(question, now) : null;
         const businessTimeline = !nodeRequest && !templeVisit && businessTimelineQuestion(question);
         const dashaTiming = !nodeRequest && !templeVisit && asksForDashaTiming(question);
         const relationshipReading = !nodeRequest && !templeVisit && !businessTimeline && isRelationshipReading(question);
         const meanNodeCycle = verifiedMeanNodeCycle(nodeRequest);
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
-        const history = specialist === 'compare' || specialist === 'astro-chat' || templeVisit ? [] : await loadAiHistory(userId, 10, specialist);
-        const personalReply = meanNodeCycle || templeVisit || businessTimeline ? null : personalRelationshipReply(question, history);
+        const history = voiceHistory ?? (specialist === 'compare' || specialist === 'astro-chat' || templeVisit ? [] : recent);
+        const personalReply = voice || meanNodeCycle || templeVisit || businessTimeline ? null : personalRelationshipReply(question, history);
+        const loadYearSchedule = async () => {
+          const major = await providerCall('major_vdasha', birth).catch(() => null);
+          const overlapping = forecastAntardashas(major?.ok ? major.data : [], yearWindow.start, yearWindow.end)
+            .filter(period => /^(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu)$/i.test(period.planet) &&
+              dashaDate(period.end) > +yearWindow.start);
+          const schedules = await Promise.all(overlapping.map(async period => {
+            const response = await providerCall(`sub_vdasha/${period.planet.toLowerCase()}`, birth);
+            if (!response.ok || !Array.isArray(response.data)) throw new Error('The yearly Dasha schedule is unavailable.');
+            return forecastAntardashas(response.data, yearWindow.start, yearWindow.end)
+              .filter(row => dashaDate(row.start) >= dashaDate(period.start) && dashaDate(row.end) <= dashaDate(period.end) &&
+                dashaDate(row.end) > +yearWindow.start)
+              .map(row => ({...row,major:period.planet}));
+          }));
+          const periods = schedules.flat();
+          if (!periods.length) throw new Error('The yearly Dasha schedule is unavailable.');
+          return periods;
+        };
         const buildChart = async () => {
           if (personalReply) return null;
           const needsNodeCalculation = nodeRequest && !meanNodeCycle;
@@ -839,17 +1255,28 @@ export function createServer() {
           const savedNatal = templeVisit ? null : await loadAiProfile(userId, birth);
           const outlookDates = nodeRequest || templeVisit ? [] : forecastTransitDates(question, now);
           const usesDashaSchedule = dashaTiming && !/\btransits?\b|கோச்சாரம்|பெயர்ச்சி|गोचर/iu.test(question);
-          const transitDates = businessTimeline || usesDashaSchedule ? [] : outlookDates;
+          const transitDates = yearWindow && !usesDashaSchedule && /\btransits?\b|கோச்சாரம்|பெயர்ச்சி|गोचर/iu.test(question)
+            ? [yearWindow.start, new Date(Date.UTC(yearWindow.year,6,1)), yearWindow.end]
+            : yearWindow || businessTimeline || usesDashaSchedule ? [] : outlookDates;
           const requiresDasha = !nodeRequest && !templeVisit;
           const canUseDasha = meanNodeCycle || (templeVisit && specialist !== 'rishi-dev');
-          const dashaRequest = requiresDasha ? providerCall('current_vdasha', birth)
+          const currentDasha = () => providerCall('current_vdasha', birth);
+          const dashaRequest = requiresDasha ? (voice
+            ? cachedSavedForecast(`meera-current-dasha|${userId}|${cacheKey(birth)}|${meeraCalendarDay(now)}`,async () => {
+              const dasha = await currentDasha();
+              if (!dasha.ok) throw new Error(dasha.error);
+              return dasha;
+            }).then(({data})=>data)
+            : currentDasha())
             : canUseDasha ? providerCall('current_vdasha', birth).catch(() => null) : null;
-          const [planets, dasha, transitResults, nodeCycle] = await Promise.all([
+          const [planets, dasha, transitResults, nodeCycle, yearSchedule] = await Promise.all([
             templeVisit ? savedNatalChart(userId, birth).then(data => ({ ok:true, data }))
               : savedNatal ? { ok:true, data:savedNatal } : providerCall('planets', birth),
             dashaRequest,
             Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
-            needsNodeCalculation ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null
+            needsNodeCalculation ? prokeralaNodeCycle({ birth, ...nodeRequest }) : null,
+            yearWindow ? cachedSavedForecast(`meera-year|${userId}|${cacheKey(birth)}|${yearWindow.year}`,loadYearSchedule)
+              .then(({data})=>data).catch(()=>[]) : null
           ]);
           if (!planets.ok) throw new Error(planets.error);
           if (requiresDasha && !dasha.ok) throw new Error(dasha.error);
@@ -869,7 +1296,9 @@ export function createServer() {
               ...(nodeCycle.useUpcoming ? { previousRahuSign:nodeCycle.current.rahu.sign, previousKetuSign:nodeCycle.current.ketu.sign } : {})
             };
           }
-          if (meanNodeCycle || dashaTiming || outlookDates.length > 1) {
+          if (yearWindow) {
+            chart.forecast_antardashas = yearSchedule;
+          } else if (meanNodeCycle || dashaTiming || outlookDates.length > 1) {
             const major = chart.current_vimshottari_dasha_levels.find(period => period.level.startsWith('Mahadasha'))?.planet?.toLowerCase();
             if (['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'].includes(major)) {
               const schedule = await providerCall(`sub_vdasha/${major}`, birth).catch(() => null);
@@ -910,7 +1339,8 @@ export function createServer() {
           return send(res, 200, { specialist, answers });
         }
         const chart = await buildChart();
-        const replyInput = { question, chart, history, language, asOf:now };
+        if (voice) voiceStage = 'answer';
+        const replyInput = { question, chart, history, language, asOf:now, spokenTamil, voice, yearWindow, specialist };
         const reply = specialist === 'rishi-dev'
           ? await createRishiReply(replyInput)
           : await createMeeraReply({ ...replyInput, readingPrompt:interpretationPrompt(chart) });
@@ -918,9 +1348,50 @@ export function createServer() {
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
         return send(res, 200, { specialist, reply });
       } catch (error) {
+        if (voiceStage) console.warn('Astrologer call failed',{stage:voiceStage});
         return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid AI astrologer request.' : error.message });
       }
     }
+    if(req.method==='GET' && pathname==='/api/report-catalog') {
+      return send(res,200,Object.fromEntries(Object.keys(birthReportTypes).map(report=>[report,catalogOffer(report)])));
+    }
+    if (req.method==='POST' && pathname==='/api/birth-reports') {
+      if (!isJson(req)) return send(res,415,{error:'Send the report request as JSON.'});
+      try {
+        const input=await readJson(req,4096);
+        const preferences=await loadPreferences(currentUser.id);
+        const report=input?.report;
+        const language=input?.language ?? preferences?.language ?? 'en';
+        if (!supportsBirthReportLanguage(report,language)) {
+          return send(res,400,{error:'Choose a report and a supported language.'});
+        }
+        if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
+        const chartLayout = input.chartLayout === '' ? preferences?.chartLayout : input.chartLayout ?? preferences?.chartLayout;
+        const profile=illustratedProfile({...input,chartLayout},report);
+        const prior=findKundliJob(currentUser.id,language,kundliIdentity(profile,language,'illustrated-'+report));
+        if(prior?.edition==='illustrated-'+report && prior.status!=='failed') {
+          return send(res,prior.status==='ready'?200:202,{id:prior.id,status:prior.status});
+        }
+        if (catalogOffer(report).amount>0) {
+          return send(res,402,{error:'Online purchase is not available for this report yet.'});
+        }
+        if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
+        if(findKundliJob(currentUser.id,language)?.status==='running') {
+          return send(res,409,{error:'A report is already being prepared in this language.'});
+        }
+        const job=beginIllustratedReport(currentUser.id,report,language,profile,{
+          onSource:url=>rememberProcessorReference(currentUser.id,'divineapi-pdf',url)
+        });
+        return send(res,job.status==='ready'?200:202,{id:job.id,status:job.status});
+      } catch(error) {
+        return send(res,400,{error:error instanceof SyntaxError?'Invalid report request.':error.message});
+      }
+    }
+    const birthReportDownload=pathname.match(/^\/api\/birth-reports\/([a-f0-9-]{36})(\/download)?$/i);
+    if(req.method==='GET' && birthReportDownload){
+      return sendIllustratedJob(res,byKundliJobId(currentUser.id,birthReportDownload[1]),birthReportDownload[2]);
+    }
+
     if (req.method==='POST' && pathname==='/api/kundli-edition') {
       try {
         const payload=await readJson(req);
@@ -933,7 +1404,9 @@ export function createServer() {
         if(!birth.place || !['male','female'].includes(input.gender))return send(res,400,{error:'Enter your birthplace and gender.'});
         const born=Date.UTC(birth.year,birth.month-1,birth.day,birth.hour,birth.min)-birth.tzone*3600000;
         if(born>Date.now())return send(res,400,{error:'Enter a birth date and time in the past.'});
-        const profile={name:String(input.name||currentUser.name).trim().slice(0,80)||'Astrovaish Client',gender:input.gender,birth};
+        const preferences=await loadPreferences(currentUser.id);
+        const chartLayout=validatedChartLayout(payload.chartLayout ?? preferences?.chartLayout);
+        const profile={name:String(input.name||currentUser.name).trim().slice(0,80)||'Astrovaish Client',gender:input.gender,birth,chartLayout};
         const identity=kundliIdentity(profile,language);
         const completed=await loadKundli(currentUser.id,language,{identity,metadata:true});
         if(completed)return send(res,200,{id:completed.id,status:'ready',pages:completed.pages});
@@ -998,7 +1471,9 @@ export function createServer() {
         const birth=validateBirth(payload.birth);
         await saveBirthProfile(currentUser.id,{name:payload.name||currentUser.name,gender:payload.gender||'',birth});
         payload.birth=birth;
-        const report = await createPremiumReport(payload);
+        const preferences = await loadPreferences(currentUser.id);
+        const chartLayout = validatedChartLayout(payload.chartLayout ?? preferences?.chartLayout);
+        const report = await createPremiumReport({...payload,chartLayout});
         const id = randomUUID();
         const safeName = report.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
         if (!(await userFromRequest(req))) return send(res,401,{error:'Sign in to continue.'});
@@ -1017,12 +1492,12 @@ export function createServer() {
         if (!['astrovaish','claude'].includes(interpretation)) return send(res,400,{error:'Choose a report interpretation.'});
         if (interpretation === 'claude' && !meeraConfigured()) return send(res,503,{error:'Claude reports are temporarily unavailable.'});
         const now = new Date();
-        const {natalPlanets,cycle,dasha}=await rahuKetuCalculations(currentUser.id,birth,now);
+        const language=payload.language==='ta'?'ta':'en';
+        const {natalPlanets,cycle,dasha,schedule}=await rahuKetuCalculations(currentUser.id,birth,now,language==='ta');
         const transitPlanets=[cycle.selected.rahu,cycle.selected.ketu];
         const source='Verified Vedic calculations';
-        const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, cycle, dasha, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
+        const analysis = analyseRahuKetu({ natalPlanets, transitPlanets, cycle, dasha, schedule, source, asOf:now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'}) });
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0,80) : 'Astrovaish Client';
-        const language=payload.language==='ta'?'ta':'en';
         await saveBirthProfile(currentUser.id,{name,gender:payload.gender||'',birth});
         let claude = null;
         if (interpretation === 'claude') {
@@ -1084,6 +1559,108 @@ export function createServer() {
           return send(res,503,{error:'The Wealth Report service is temporarily unavailable. Please try again.'});
         }
         return send(res,502,{error:error.message});
+      }
+    }
+    if (req.method === 'POST' && pathname === '/api/predictions/timings') {
+      let window, location, system;
+      try {
+        const payload = await readJson(req,4096);
+        const profile = payload.location ? null : await loadBirthProfile(currentUser.id);
+        const preferences = await loadPreferences(currentUser.id);
+        system = preferences?.chartLayout === 'north' ? 'choghadiya' : 'gowri-nalla-neram';
+        location = predictionLocation(payload.location, profile?.birth);
+        window = predictionWindow(location.timeZone);
+      } catch {
+        return send(res,400,{error:'Choose a valid city for local timings.'});
+      }
+      try {
+        const readDay = start => cachedSavedForecast(
+          JSON.stringify([system,start.toISOString(),window.timeZone,location.lat,location.lon]),
+          async () => {
+            await consumeUsage(currentUser.id,'Timing calculations',40);
+            return predictionTimings({...window,start},location,system);
+          },gowriTimingCache).then(result => result.data);
+        const [earlier, timings] = await Promise.all([
+          readDay(new Date(+window.start - 86_400_000)).catch(() => []),
+          readDay(window.start)
+        ]);
+        const date = window.start.toISOString().slice(0,10);
+        const periods = timingsOnLocalDate(window,earlier,timings);
+        if (!periods.length) throw new Error('Local timings are temporarily unavailable.');
+        const dayPeriods = system === 'gowri-nalla-neram' ? southIndianDayPeriods(window,timings) : undefined;
+        return send(res,200,{date,timeZone:window.timeZone,place:location.place || window.timeZone,timings:periods,system,dayPeriods});
+      } catch {
+        return send(res,503,{error:'Local timings are temporarily unavailable.'});
+      }
+    }
+    if (req.method === 'POST' && pathname === '/api/predictions') {
+      let payload, window, location;
+      const profile = await loadBirthProfile(currentUser.id).catch(() => null);
+      if (!profile?.birth) return send(res,409,{code:'birth_profile_required',error:'Save your birth details to see your personal predictions.'});
+      const birth = validateBirth(profile.birth);
+      try {
+        payload = await readJson(req,4096);
+        location = predictionLocation(payload.location, profile.birth);
+        window = predictionWindow(location.timeZone);
+      } catch (error) {
+        return send(res,400,{error:error instanceof SyntaxError ? 'Choose a valid location.' : error.message});
+      }
+      const date = window.start.toISOString().slice(0,10);
+      const { timeZone } = window;
+      const forecastKey = `prediction|${currentUser.id}|${cacheKey(birth)}|${date}|${timeZone}`;
+      const timingKey = `prediction-timings|${date}|${timeZone}|${location.lat.toFixed(2)}|${location.lon.toFixed(2)}`;
+      try {
+        const {data:daily} = await cachedSavedForecast(forecastKey, async () => {
+          await consumeUsage(currentUser.id,'Daily Predictions',40).catch(error => {
+            if (error.message.includes('Daily Predictions limit')) error.statusCode = 429;
+            throw error;
+          });
+          const [natal, transit] = await Promise.all([
+            savedNatalChart(currentUser.id,birth),
+            cachedSavedForecast(`prediction-moon|${date}|${timeZone}`,async () => {
+              const input = forecastTransitInput(window.start,timeZone);
+              if (prokeralaConfigured()) {
+                const rows = await prokeralaGet('astrology/planet-position',prokeralaBirthParams(input))
+                  .then(prokeralaPlanetRows).catch(() => []);
+                if (rows.some(row => row.name === 'Moon')) return rows;
+              }
+              const response = await providerCall('planets',input);
+              if (!response.ok || !Array.isArray(response.data)) throw new Error('Daily planetary positions are temporarily unavailable.');
+              return response.data;
+            })
+          ]);
+          const result = buildChartForecast({window,natal,dasha:null,schedule:[],samples:[{day:window.start,planets:transit.data}]});
+          if (!result.moonSign || !result.checkpoints.length) throw new Error('Daily planetary positions are temporarily unavailable.');
+          return { forecast:result, ...predictionDetails(birth,window,result,transit.data,natal) };
+        });
+        const reading = {date,timeZone,...daily};
+        const language = payload.language;
+        if (language !== 'en' && appDisplayLanguages.includes(language) && process.env.SARVAM_API_KEY?.trim()) {
+          const translate = text => cachedSavedForecast(`prediction-copy|${language}|${text}`,
+            () => ensureChatLanguage(text,language)).then(({data}) => data);
+          const copy = [daily.headline,daily.action,daily.topics.career,daily.topics.love,daily.topics.emotion];
+          const translated = await Promise.all(copy.map(translate)).catch(() => null);
+          if (translated) {
+            const [headline,action,career,love,emotion] = translated;
+            Object.assign(reading,{headline,action,topics:{career,love,emotion},readingLanguage:language});
+          }
+        }
+        if (payload.includeTimings === false) return send(res,200,reading);
+        const timings = await cachedSavedForecast(timingKey,() => predictionTimings(window,location))
+          .then(result=>result.data).catch(()=>null);
+        let currentWindow = null;
+        const now = Date.now();
+        if (timings?.length && now < Date.parse(timings[0].start)) {
+          const yesterday = new Date(+window.start - 86_400_000);
+          const previous = await cachedSavedForecast(timingKey.replace(date,yesterday.toISOString().slice(0,10)),
+            () => predictionTimings({...window,start:yesterday},location)).then(result=>result.data).catch(()=>[]);
+          currentWindow = previous.find(row => Date.parse(row.start) <= now && now < Date.parse(row.end)) ?? null;
+        }
+        const localTimings = timings?.length ? timingsOnLocalDate(window,currentWindow ? [currentWindow] : [],timings) : null;
+        return send(res,200,{...reading,place:location.place ?? '',timings:localTimings,currentWindow:currentWindow ? localTimings?.[0] ?? null : null});
+      } catch (error) {
+        if (error.statusCode === 429) return send(res,429,{error:'You reached your daily prediction limit.'});
+        return send(res,503,{error:'Your daily reading is temporarily unavailable. Please try again shortly.'});
       }
     }
     if (req.method === 'POST' && pathname === '/api/forecast') {
@@ -1218,13 +1795,29 @@ export function createServer() {
       } catch { send(res, 404, { error: 'Not found.' }); }
       return;
     }
-    const isArtwork = siteArtwork.has(pathname);
-    if (req.method !== 'GET' || (!isArtwork && !['/', '/index.html', '/privacy', '/delete-account', '/reply-report.js', '/app.js', '/app-otp.js', '/styles.css', '/otp.css', '/site.css', '/tarot', '/tarot.js', '/tarot.css', '/tarot-deck.js'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
-    const pageFiles = { '/':'index.html', '/tarot':'tarot.html', '/privacy':'privacy.html', '/delete-account':'delete-account.html' };
-    const filename = pageFiles[pathname] ?? pathname.slice(1);
+    const reportArtwork = pathname.match(/^\/report-art\/(temple-banner|wealth|wealth-stars|relationships|career-wealth)\.jpg$/);
+    if (req.method==='GET' && reportArtwork) {
+      try {
+        const data=await readFile(path.join(root,'assets','report','vedic-life',reportArtwork[1]+'.jpg'));
+        res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400'});
+        return res.end(data);
+      } catch {
+        return send(res,404,{error:'Not found.'});
+      }
+    }
+    if (req.method==='GET' && (pathname==='/tarot' || pathname==='/tarot/')) {
+      res.writeHead(302,{'Location':'/','Cache-Control':'no-store'});
+      return res.end();
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/mantras\/[0-6]-108\.mp3$/.test(pathname)) {
+      return streamMantra(req,res,pathname);
+    }
+    const isArtwork = ['/audio/meera-ringback.wav','/audio/meera-hold.wav','/audio/meera-hold.mp3','/audio/astrovaish-call-hold.mp3'].includes(pathname) || siteArtwork.has(pathname) || /^\/mantras\/[0-6]\.mp3$/.test(pathname);
+    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/app-language.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    const filename = sitePages.get(pathname) ?? pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
-      res.writeHead(200, { 'Content-Type': assetTypes[path.extname(filename)], 'Cache-Control': isArtwork ? 'public, max-age=86400' : 'no-store' });
+      res.writeHead(200, { 'Content-Type': speechAssets.get(pathname) ?? assetTypes[path.extname(filename)], 'Cache-Control': isArtwork ? 'public, max-age=86400' : 'no-store' });
       res.end(data);
     } catch { send(res, 404, { error: 'Not found.' }); }
   });

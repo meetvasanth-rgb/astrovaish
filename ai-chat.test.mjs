@@ -1,6 +1,88 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartContext, cleanAiQuestion, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastHorizonYears, forecastTransitDates, loadAiHistory, loadAiProfile, needsCurrentTransits, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+import { chartContext, cleanAiQuestion, createMeeraFollowups, createMeeraReply, createRishiReply, currentTransitBirth, forecastAntardashas, forecastHorizonYears, forecastTransitDates, loadAiHistory, loadAiProfile, meeraYearWindow, needsCurrentTransits, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile } from './ai-chat.mjs';
+
+test('Meera keeps standalone annual readings separate from earlier projects and includes wellbeing', async () => {
+  const asOf = new Date('2026-12-15T10:00:00Z');
+  const env = {CLAUDE_API_KEY:'test-key'};
+  const history = [
+    {role:'user',content:'When should I launch Astrovaish?'},
+    {role:'assistant',content:'Start with a limited rollout for Astrovaish.'}
+  ];
+  const chart = chartContext([{name:'Ascendant',sign:'Aries'},{name:'Mars',sign:'Taurus'}],{
+    minor:{planet:'Moon',start:'30-9-2025',end:'30-1-2027'}
+  });
+  chart.forecast_antardashas = [{planet:'Mars',start:'30-1-2027',end:'6-1-2028'}];
+  const annualQuestions = [
+    ['hows year 2027 for me astrologically','en','Review where your efforts are paying off.'],
+    ['How is my business in 2027?','en','Look at work that earns repeat demand.'],
+    ['2027 எனக்கு எப்படி இருக்கும்?','ta','உங்கள் முயற்சிகளில் எது பலன் தருகிறது என்று பாருங்கள்.'],
+    ['2027 मेरे लिए कैसा रहेगा?','hi','देखें कि आपके किन प्रयासों का फल मिल रहा है।']
+  ];
+  for (const [question,language,draft] of annualQuestions) {
+    const reply = await createMeeraReply({question,chart,history,asOf,language,yearWindow:meeraYearWindow(question,asOf)},env,async (_url,options) => {
+      const {system,messages} = JSON.parse(options.body);
+      assert.deepEqual(messages,[{role:'user',content:question}]);
+      assert.match(system,/Work or Business, Money, Family & Relationships, Health, and Emotional Wellbeing/);
+      assert.match(system,/When they name specific areas, cover those areas only/);
+      assert.match(system,/without forecasting symptoms or conditions/);
+      assert.match(system,/Mars Antardasha: 30-1-2027/);
+      return Response.json({content:[{type:'text',text:draft}]});
+    });
+    assert.equal(reply,draft);
+  }
+
+  for (const question of ['Should I launch it in February?', 'How will that project do in 2027?']) {
+    await createMeeraReply({question,chart,history,asOf},env,async (_url,options) => {
+      const {messages} = JSON.parse(options.body);
+      assert.deepEqual(messages,[...history,{role:'user',content:question}]);
+      return Response.json({content:[{type:'text',text:'Treat it as a point to review the launch.'}]});
+    });
+  }
+
+  const [question,language,reply] = annualQuestions[0];
+  const suggestion = 'Does my chart favour growing my existing work or trying a new venture in 2027?';
+  const suggestions = await createMeeraFollowups({question,reply,context:history,language,asOf},env,async (_url,options) => {
+    const {messages} = JSON.parse(options.body);
+    assert.deepEqual(JSON.parse(messages[0].content),{question,reply,context:[]});
+    return Response.json({content:[{type:'text',text:JSON.stringify([suggestion])}]});
+  });
+  assert.deepEqual(suggestions,[suggestion]);
+});
+
+test('Meera keeps yearly text sections and preserves the verified family timing', async () => {
+  const asOf = new Date('2026-12-15T10:00:00Z');
+  const question = 'How does 2027 look for my business, finances and family over the next year?';
+  const chart = chartContext([], {
+    minor:{planet:'Moon',start:'30-9-2025',end:'30-1-2027'}
+  });
+  chart.forecast_antardashas = [{planet:'Mars',start:'30-1-2027',end:'6-1-2028'}];
+  const input = {question,chart,asOf,yearWindow:meeraYearWindow(question,asOf)};
+  const draft = 'Start with the operations you can improve. Mars Antardasha begins on 2 February 2027.\n\n## **Business**\nReview repeat demand before expanding.\n\n### Money\n\nTrack collections and recurring costs.\n\n## Family & Relationships\n\nAgree on how much time the business can take each week.';
+  const reply = await createMeeraReply(input,{CLAUDE_API_KEY:'test-key'},async (_url,options) => {
+    const {system} = JSON.parse(options.body);
+    assert.match(system,/Answer for the calendar year 2027/);
+    assert.match(system,/give each area its own section/);
+    assert.match(system,/Skip headings for focused questions and short follow-ups/);
+    return Response.json({content:[{type:'text',text:draft}]});
+  });
+  assert.equal(reply,[
+    'Start with the operations you can improve.',
+    'Moon Antardasha ends on 30 January 2027 and Mars Antardasha begins.',
+    '## Business\n\nReview repeat demand before expanding.',
+    '## Money\n\nTrack collections and recurring costs.',
+    '## Family & Relationships\n\nAgree on how much time the business can take each week.'
+  ].join('\n\n'));
+
+  const voiceQuestion = 'How is 2027 for my work?';
+  const spoken = await createMeeraReply({...input,question:voiceQuestion,voice:true},{CLAUDE_API_KEY:'test-key'},async (_url,options) => {
+    const {system} = JSON.parse(options.body);
+    assert.match(system,/Avoid headings, lists and abbreviations/);
+    assert.doesNotMatch(system,/give each area its own section/);
+    return Response.json({content:[{type:'text',text:'Focus on one change at work.'}]});
+  });
+  assert.equal(spoken,'Focus on one change at work.');
+});
 
 test('family timing uses a contiguous verified Dasha and preserves the earlier question for both astrologers', async () => {
   const chart = chartContext([

@@ -1,0 +1,178 @@
+const MAX_AUDIO_BYTES = 1_000_000;
+const SARVAM_TTS_TEXT_LIMIT = 2500;
+const VOICE_UNAVAILABLE = 'Meera’s voice is temporarily unavailable.';
+const elevenLabsErrorCodes = new Set([
+  'authentication_error','authorization_error','concurrency_limit_exceeded','insufficient_credits',
+  'invalid_api_key','invalid_request','model_not_found','payment_required','quota_exceeded',
+  'rate_limit_exceeded','system_busy','too_many_concurrent_requests','unusual_activity',
+  'validation_error','voice_access_denied','voice_not_found'
+]);
+const audioTypes = new Map([['audio/webm','webm'],['audio/ogg','ogg'],['audio/mp4','m4a'],['audio/wav','wav']]);
+
+export const meeraVoiceLanguages = Object.freeze({ta:'ta-IN',en:'en-IN',hi:'hi-IN'});
+const specialistSpeakers = Object.freeze({
+  meera:{hi:'ishita_hi_social'},
+  arjun:{en:'ratan',ta:'gokul_ta_narration',hi:'aditya_hi_conversational'},
+  lakshmi:{en:'shruti',ta:'ishita',hi:'ritu_hi_customer_warm'},
+  ananya:{en:'ritu',ta:'ritu',hi:'sanchita_hi_assistant'},
+  rishi:{en:'rohan',ta:'vijay_ta_narration',hi:'ratan_hi_latenight_warm'}
+});
+
+export function astrologerVoiceKey(specialist, language) {
+  return Object.hasOwn(specialistSpeakers,specialist) ? specialistSpeakers[specialist][language] ?? `elevenlabs-${language}` : null;
+}
+
+export function meeraVoiceConfigured(env = process.env) {
+  return Boolean(env.SARVAM_API_KEY?.trim() && env.ELEVENLABS_API_KEY?.trim() &&
+    /^[A-Za-z0-9_-]+$/.test(env.MEERA_VOICE_ID ?? ''));
+}
+
+export function meeraVoiceAvailable(userId, env = process.env) {
+  return astrologerVoiceAvailable(userId, 'meera', env);
+}
+
+export function astrologerVoiceAvailable(userId, specialist, env = process.env) {
+  const permitted = Boolean(userId &&
+    (env.MEERA_VOICE_PUBLIC === 'true' || env.MEERA_VOICE_TEST_ACCOUNT_ID?.trim() === userId));
+  return permitted && (specialist === 'meera' ? meeraVoiceConfigured(env)
+    : Object.hasOwn(specialistSpeakers, specialist) && Boolean(env.SARVAM_API_KEY?.trim()));
+}
+
+export async function transcribeMeeraAudio(request, env = process.env, fetchImpl = fetch) {
+  const mime = request.headers['content-type']?.split(';')[0]?.trim();
+  const extension = audioTypes.get(mime);
+  if (!extension) throw new Error('Use a supported microphone recording.');
+  if (Number(request.headers['content-length']) > MAX_AUDIO_BYTES) throw new Error('Keep your recording under 30 seconds.');
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length > MAX_AUDIO_BYTES) throw new Error('Keep your recording under 30 seconds.');
+    chunks.push(chunk);
+  }
+  if (!length) throw new Error('Speak before sending your recording.');
+  const form = new FormData();
+  form.set('file',new Blob(chunks,{type:mime}),`question.${extension}`);
+  form.set('model','saaras:v4');
+  form.set('mode','transcribe');
+  const language = request.headers['x-meera-language'];
+  form.set('language_code',Object.hasOwn(meeraVoiceLanguages,language) ? meeraVoiceLanguages[language] : 'ta-IN');
+  const response = await fetchImpl('https://api.sarvam.ai/speech-to-text', {
+    method:'POST',headers:{'api-subscription-key':env.SARVAM_API_KEY},body:form,
+    signal:AbortSignal.timeout(20_000)
+  });
+  if (!response.ok) throw new Error('Voice transcription is temporarily unavailable.');
+  const {transcript} = await response.json();
+  if (typeof transcript !== 'string' || !transcript.trim()) throw new Error('I didn’t catch that. Please try again.');
+  return transcript.trim();
+}
+
+async function elevenLabsReply(text, env, fetchImpl, language, voiceId, signal) {
+  const url = new URL('https://api.elevenlabs.io/v1/text-to-speech/');
+  url.pathname += encodeURIComponent(voiceId);
+  url.searchParams.set('output_format','mp3_44100_128');
+  const response = await fetchImpl(url, {
+    method:'POST',
+    headers:{'xi-api-key':env.ELEVENLABS_API_KEY,'Content-Type':'application/json',Accept:'audio/mpeg'},
+    body:JSON.stringify({text,model_id:env.MEERA_VOICE_MODEL || 'eleven_v3',language_code:language}),
+    signal
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(()=>null);
+    const detail = error?.detail ?? error?.error;
+    const reason = [detail?.code,detail?.status,detail?.type,detail].find(code=>elevenLabsErrorCodes.has(code));
+    return {status:response.status,reason};
+  }
+  const audio = response.headers.get('content-type')?.includes('audio/')
+    ? Buffer.from(await response.arrayBuffer()) : null;
+  return audio?.length ? {audio} : {status:response.status,reason:'empty_or_invalid_audio'};
+}
+
+async function sarvamReply(text, env, fetchImpl, language, speaker = 'ishita') {
+  const response = await fetchImpl('https://api.sarvam.ai/text-to-speech',{
+    method:'POST',
+    headers:{'api-subscription-key':env.SARVAM_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      text,language_code:meeraVoiceLanguages[language],speaker,
+      model:speaker.includes('_')?'bulbul:v4-flash':'bulbul:v3',output_audio_codec:'mp3'
+    }),
+    signal:AbortSignal.timeout(10_000)
+  });
+  if (!response.ok) return {status:response.status};
+  const {audios} = await response.json();
+  const audio = typeof audios?.[0]==='string' ? Buffer.from(audios[0],'base64') : null;
+  return audio?.length ? {audio} : {status:response.status,reason:'empty_audio'};
+}
+
+async function sarvamLongReply(text, env, fetchImpl, language, speaker) {
+  const chunks = [];
+  while (text.length) {
+    let end = text.length;
+    if (end > SARVAM_TTS_TEXT_LIMIT) {
+      const prefix = text.slice(0,SARVAM_TTS_TEXT_LIMIT);
+      const space = Math.max(prefix.lastIndexOf(' '),prefix.lastIndexOf('\n'));
+      end = space > 0 ? space : SARVAM_TTS_TEXT_LIMIT;
+    }
+    chunks.push(text.slice(0,end));
+    text = text.slice(end).trimStart();
+  }
+  const clips = await Promise.all(chunks.map(chunk=>sarvamReply(chunk,env,fetchImpl,language,speaker)));
+  return clips.find(clip=>!clip.audio) ?? {audio:Buffer.concat(clips.map(clip=>clip.audio))};
+}
+
+async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId) {
+  const primarySignal = AbortSignal.timeout(19_000);
+  const primary = () => elevenLabsReply(text,env,fetchImpl,language,voiceId,primarySignal).catch(error=>({
+    reason:error.name==='TimeoutError' ? 'timeout' : 'connection_error'
+  }));
+  let result = await primary();
+  if (!result.audio && !primarySignal.aborted && (result.status===429 || result.status>=500 ||
+    result.reason==='connection_error')) {
+    const firstFailure = {status:result.status,reason:result.reason};
+    result = await primary();
+    console.warn('Meera primary voice retry',{...firstFailure,recovered:Boolean(result.audio)});
+  }
+  if (!result.audio) console.warn('Meera ElevenLabs voice unavailable',{language,status:result.status,reason:result.reason});
+  return result.audio;
+}
+
+export async function speakMeeraReply(text, env = process.env, fetchImpl = fetch, language = 'ta') {
+  const cleaned = text.replace(/[*#`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
+  if (!cleaned) throw new Error(VOICE_UNAVAILABLE);
+  const englishVoice = language==='en' && env.MEERA_ENGLISH_VOICE_ID?.trim();
+  if (englishVoice) {
+    const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,englishVoice);
+    if (audio) return audio;
+  }
+  if (language==='en' && env.SARVAM_API_KEY) {
+    const english = await sarvamLongReply(cleaned,env,fetchImpl,'en').catch(error=>({
+      reason:error.name==='TimeoutError' ? 'timeout' : 'request_failed'
+    }));
+    if (english.audio) return english.audio;
+    console.warn('Meera Indian English voice unavailable',{status:english.status,reason:english.reason});
+  }
+  if (!englishVoice) {
+    const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,env.MEERA_VOICE_ID);
+    if (audio) return audio;
+  }
+  if (language!=='en' && env.SARVAM_API_KEY && cleaned.length <= SARVAM_TTS_TEXT_LIMIT) {
+    const backup = await sarvamReply(cleaned,env,fetchImpl,language).catch(error=>({
+      reason:error.name==='TimeoutError' ? 'timeout' : 'request_failed'
+    }));
+    if (backup.audio) return backup.audio;
+    console.warn('Meera backup voice unavailable',{status:backup.status,reason:backup.reason});
+  }
+  throw new Error(VOICE_UNAVAILABLE);
+}
+
+export async function speakAstrologerReply(text, specialist, env = process.env, fetchImpl = fetch, language = 'ta') {
+  if (specialist === 'meera' && ['ta','en'].includes(language)) return speakMeeraReply(text,env,fetchImpl,language);
+  const speaker = Object.hasOwn(specialistSpeakers,specialist) && specialistSpeakers[specialist][language];
+  const cleaned = text.replace(/[*#`]/g,'').replace(/^\s*[-•]\s*/gm,'').trim();
+  if (!speaker || !cleaned || !Object.hasOwn(meeraVoiceLanguages,language)) {
+    throw new Error('This astrologer’s voice is temporarily unavailable.');
+  }
+  const result = await sarvamLongReply(cleaned,env,fetchImpl,language,speaker);
+  if (!result.audio) throw new Error('This astrologer’s voice is temporarily unavailable.');
+  return result.audio;
+}

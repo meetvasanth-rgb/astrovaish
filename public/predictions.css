@@ -1,0 +1,169 @@
+#predictions-page {
+  --prediction-font: system-ui, sans-serif;
+  --prediction-body-size: .9375rem;
+  --prediction-label-size: .8125rem;
+  --prediction-title-size: 1.25rem;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-top: clamp(18px, 3.5vw, 44px);
+  font: 400 var(--prediction-body-size)/1.5 var(--prediction-font);
+}
+#predictions-page h1,
+#predictions-page h2,
+#predictions-page h3 { margin: 0; font-family: inherit; font-weight: 600; line-height: 1.25; letter-spacing: 0; }
+#predictions-page h2 { font-size: var(--prediction-title-size); }
+#predictions-page h3 { font-size: var(--prediction-body-size); }
+#predictions-page button {
+  min-height: 44px;
+  width: auto;
+  padding: 7px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--accent);
+  font: 600 var(--prediction-label-size)/1.25 var(--prediction-font);
+}
+#predictions-page button:disabled { opacity: .5; cursor: default; }
+#predictions-page button:not(:disabled):hover { border-color: var(--accent); }
+#predictions-page button[aria-pressed="true"],
+#predictions-page #prediction-play,
+#predictions-page #prediction-sign-in { background: var(--accent); border-color: var(--accent); color: #fff; }
+#predictions-page summary { width: fit-content; max-width: 100%; color: var(--accent); cursor: pointer; font-size: var(--prediction-label-size); font-weight: 600; }
+#predictions-page a { color: var(--accent); }
+.prediction-header {
+  min-height: 134px;
+  display: grid;
+  align-content: center;
+  padding: clamp(18px, 4vw, 42px);
+  color: var(--on-dark);
+  border-radius: 17px;
+  background: radial-gradient(ellipse at right, #614127, var(--dark) 72%);
+}
+.prediction-header h1 { color: var(--gold); font-size: clamp(1.75rem, 4vw, 2.5rem); }
+.prediction-header p { margin: 8px 0 0; color: var(--on-dark); }
+.prediction-grid, .prediction-column { display: grid; gap: 14px; align-content: start; }
+.prediction-grid { margin-top: 14px; grid-template-columns: minmax(0, 1.25fr) minmax(0,1fr); }
+.prediction-card { min-width: 0; padding: clamp(16px, 3vw, 25px); border: 1px solid var(--line); border-radius: 15px; background: var(--paper); }
+.prediction-card p { margin: 8px 0 0; }
+.prediction-card details p { margin-left: 12px; }
+.prediction-reading { background: var(--paper-soft); }
+#prediction-sign { margin: 6px 0 0; color: var(--accent); font-size: var(--prediction-label-size); font-weight: 500; }
+.prediction-reading #prediction-lunar, .prediction-reading #prediction-natal { color: var(--soft); font-size: var(--prediction-label-size); }
+#prediction-status:empty { display: none; }
+.prediction-profile-link { display: inline-flex; margin-top: 5px; min-height: 36px; align-items: center; font-size: var(--prediction-label-size); font-weight: 600; }
+#prediction-reading-body > details { margin-top: 10px; }
+.prediction-lucky { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 14px 0; }
+.prediction-lucky > div { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--paper); }
+.prediction-lucky > div > span, .prediction-caption { color: var(--soft); font-size: var(--prediction-label-size); }
+.prediction-lucky strong { display: flex; align-items: center; gap: 7px; font-size: var(--prediction-body-size); font-weight: 600; }
+#prediction-swatch { width: 14px; height: 14px; border: 1px solid var(--control-line); border-radius: 50%; }
+.prediction-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+#prediction-topic { margin-top: 10px; }
+.prediction-mantra { background: var(--paper-soft); }
+#prediction-mantra-text { font-size: var(--prediction-body-size); font-weight: 600; color: var(--heading); }
+#prediction-mantra-meaning { margin-bottom: 12px; }
+.prediction-mantra-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--accent-soft);
+}
+#predictions-page .prediction-mantra-controls button { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.prediction-mantra-controls svg { width: 22px; height: 22px; }
+.mantra-pause-icon, [data-playing="true"] .mantra-play-icon { display: none; }
+[data-playing="true"] .mantra-pause-icon { display: inline; }
+.prediction-mantra-progress { display: grid; gap: 4px; font-variant-numeric: tabular-nums; font-size: var(--prediction-label-size); text-align: center; }
+.prediction-mantra-progress progress { width: 100%; height: .43rem; accent-color: var(--accent); }
+.prediction-timing { margin-top: 14px; border-color: var(--line); background: var(--paper-soft); }
+.prediction-timing-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; }
+.prediction-timing-language { display: grid; gap: 2px; color: var(--soft); font-size: var(--prediction-label-size); }
+.prediction-timing-language select { min-height: 40px; margin: 0; padding: 5px 25px 5px 9px; font: inherit; color: var(--ink); background: var(--paper); }
+#prediction-timing-status:empty { display: none; }
+#prediction-timing-status:not(:empty) { margin-bottom: 8px; }
+.prediction-timing-windows { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.prediction-timing-window { flex: 1 1 230px; display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+#prediction-current-timing { background: var(--accent-soft); }
+#prediction-current-timing[data-tone="caution"] { background: var(--caution-soft); border-color: var(--line); }
+.prediction-timing-window strong { font-size: 1.15rem; line-height: 1.3; }
+.prediction-timing-label { color: var(--soft); font-size: var(--prediction-label-size); }
+.prediction-timing-countdown { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.prediction-timing #prediction-timing-tradition { margin-top: 3px; color: var(--accent); font-weight: 600; }
+.prediction-timing #prediction-location { margin-top: 2px; }
+.prediction-day-periods { margin-top: 14px; }
+.prediction-day-periods ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); gap: 7px; padding: 0; margin: 7px 0 0; list-style: none; }
+.prediction-day-periods li { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: start; gap: 2px 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-soft); font-size: var(--prediction-label-size); }
+.prediction-day-periods li.favourable { background: var(--favourable-soft); border-color: var(--line); }
+.prediction-day-periods li[data-phase="now"] { border-color: var(--accent); }
+.prediction-day-periods li strong { grid-column: 1; }
+.prediction-day-periods li span { grid-column: 1 / -1; grid-row: 2; font-variant-numeric: tabular-nums; }
+.prediction-day-periods li small { grid-column: 2; grid-row: 1; color: var(--soft); font-size: .7rem; }
+.prediction-timing-chart { margin: 14px 0 10px; }
+.prediction-timing-axis { position: relative; padding-top: 24px; }
+.prediction-timing-strip { display: flex; height: 14px; overflow: hidden; border-radius: 5px; background: var(--steady-soft); }
+.prediction-timing-strip > span { flex-basis: 0; }
+.prediction-timing-segment + .prediction-timing-segment { box-shadow: inset 1px 0 #ffffffaa; }
+.prediction-timing-segment.favourable, .prediction-timing-legend .favourable::before { background: #64764f; }
+.prediction-timing-segment.steady, .prediction-timing-legend .steady::before { background: #aa9c88; }
+.prediction-timing-segment.caution, .prediction-timing-legend .caution::before { background: #bd845e; }
+#prediction-timing-marker { position: absolute; top: 0; transform: translateX(-50%); padding: 0 5px; border-radius: 4px; background: var(--dark); color: #fff; font-size: .7rem; font-weight: 600; }
+#prediction-timing-marker::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px); width: 2px; height: 19px; background: var(--dark); }
+.prediction-timing-axis-labels { display: flex; justify-content: space-between; gap: 6px; margin-top: 5px; color: var(--soft); font-size: .72rem; }
+.prediction-timing-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: .75rem; }
+.prediction-timing-legend li::before { content: ""; display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-inline-end: 5px; }
+.prediction-location-edit { margin-top: 8px; }
+#prediction-timing-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 9rem 5rem;
+  align-items: center;
+  gap: 3px 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--prediction-label-size);
+  line-height: 1.35;
+}
+#prediction-timing-list li.selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.prediction-timing-name, .prediction-timing-range { overflow-wrap: anywhere; }
+.prediction-timing-range { font-variant-numeric: tabular-nums; color: var(--soft); }
+.prediction-timing-badge, .prediction-timing-now {
+  justify-self: start;
+  max-width: 100%;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--favourable-soft);
+  color: var(--favourable);
+  font-size: .75rem;
+  font-weight: 500;
+}
+.prediction-timing-now { grid-column: 4; background: var(--dark); color: #fff; }
+.prediction-timing-badge.caution { background: var(--caution-soft); color: var(--caution); }
+.prediction-timing-badge.steady { background: var(--steady-soft); color: var(--steady); }
+@media (max-width: 600px) {
+  #prediction-timing-list li {
+    grid-template-columns: minmax(0, 1fr) minmax(5.2rem, auto);
+    grid-template-areas: "name badge" "range now";
+    gap: 3px 8px;
+    padding: 8px 7px;
+  }
+  .prediction-timing-name { grid-area: name; }
+  .prediction-timing-range { grid-area: range; }
+  .prediction-timing-badge { grid-area: badge; }
+  .prediction-timing-now { grid-area: now; }
+  .prediction-timing-badge, .prediction-timing-now { justify-self: end; }
+}
+#prediction-timing-list ul { margin: 7px 0 0; padding: 0; list-style: none; }
+.prediction-location-form { display: flex; gap: 6px; align-items: end; margin: 8px 0; }
+.prediction-location-form label { flex: 1; min-width: 0; font-size: var(--prediction-label-size); }
+.prediction-location-form input { font: 400 var(--prediction-body-size)/1.5 var(--prediction-font); }
+#prediction-places { display: grid; gap: 4px; }
+#predictions-page [hidden] { display: none !important; }
+@media (max-width: 720px) {
+  .prediction-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 390px) {
+  .product-site .site-links { gap: 9px; }
+  .product-site .site-links a { font-size: .75rem; }
+}

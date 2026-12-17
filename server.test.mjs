@@ -1,6 +1,10 @@
+import { southIndianDayPeriods } from './daily-predictions.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { readPages } from './divine-life-report.mjs';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
@@ -71,8 +75,13 @@ test('server serves the page and requests credentials before an upstream call', 
     const page = await request('GET', '/');
     assert.equal(page.status, 200);
     assert.match(page.body, /<title>Astrovaish/);
-    assert.match(page.body, /src="\/site-sage\.webp"/);
-    assert.match(page.body, /src="\/site-rishi\.webp\?v=2"/);
+    assert.match(page.body, /src="\/site-celestial-atlas\.webp"/);
+    assert.match(page.body, /src="\/astrovaish-deepam-logo\.webp"/);
+    assert.match(page.body, /rel="apple-touch-icon" sizes="180x180" href="\/astrovaish-apple-touch-icon\.png"/);
+    for (const route of ['/reports', '/chat', '/profile', '/settings', '/privacy']) {
+      assert.ok(page.body.includes(`href="${route}"`));
+      assert.equal((await request('GET', route)).status, 200);
+    }
     const status = JSON.parse((await request('GET', '/api/status')).body);
     assert.equal(status.configured, false);
     const response = await request('POST', '/api/chart');
@@ -151,15 +160,104 @@ test('Kundli admin requires its own credential on the page, generation and downl
     assert.equal(admin.status,200);
     assert.equal(admin.headers['Set-Cookie'],undefined);
     assert.match(admin.body,/Kundli testing/);
+    assert.match(admin.body,/<option value="horoscope-2027">Personalized Horoscope 2027<\/option>/);
     assert.equal((await request(page+'/jobs',{method:'POST',headers:{...headers,'sec-fetch-site':'cross-site'}})).status,403);
     assert.equal((await request(page+'/jobs',{method:'POST',headers,body:'{}'})).status,400);
-    assert.match(admin.body,/name="chapterOnly" checked/);
+    const languageMenu = admin.body.match(/<select name="language">([\s\S]*?)<\/select>/)[1];
+    assert.deepEqual([...languageMenu.matchAll(/<option value="([^"]+)"(?: selected)?>([^<]+)<\/option>/g)].map(([,value,label])=>[value,label]),
+      [['en','English'],['ta','Tamil'],['hi','Hindi']]);
+    assert.match(languageMenu,/<option value="ta" selected>/);
     assert.equal((await request(download,{headers})).status,404);
     assert.equal((await request('/api/birth-profile',{headers})).status,401);
   } finally {
     if(previous===undefined)delete process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
     else process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD=previous;
   }
+});
+
+test('Birth Reports bypass prior daily usage, and admin can download the 2027 horoscope', async t => {
+  const settings = {
+    ASTROVAISH_KUNDLI_ADMIN_PASSWORD:'test-admin12',
+    ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED:'true',
+    PROKERALA_CLIENT_ID:'annual-chart-test',
+    PROKERALA_CLIENT_SECRET:'test-secret',
+    REPORT_PRICE_HOROSCOPE_2027:'0'
+  };
+  for (const [key,value] of Object.entries(settings)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  const user = await registerUser({name:'Report Tester',email:'birth-report-limit@example.com',password:'a-strong-password'});
+  const session = await createSession(user.id);
+  for (let count = 0; count < 4; count++) await consumeUsage(user.id,'Birth Reports',4);
+
+  let annualRequests = 0;
+  const names = ['Ascendant','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'];
+  t.mock.method(globalThis,'fetch',async url => {
+    const {pathname,searchParams} = new URL(url);
+    if (pathname==='/token') return Response.json({access_token:'report-chart-test'});
+    assert.equal(searchParams.get('ayanamsa'),'1');
+    if (pathname==='/v2/astrology/planet-position') {
+      return Response.json({data:{planet_position:names.map((name,index)=>({
+        name,rasi:{id:index},longitude:30*index+4,degree:4
+      }))}});
+    }
+    assert.equal(pathname,'/v2/astrology/dasha-periods');
+    annualRequests++;
+    return Response.json({data:{dasha_periods:[{name:'Jupiter',antardasha:[
+      {name:'Moon',start:'2025-09-30',end:'2027-01-30'},
+      {name:'Mars',start:'2027-01-30',end:'2028-01-06'}
+    ]}]}});
+  });
+
+  const server = createServer();
+  const authorization = 'Basic '+Buffer.from('astrovaish-admin:'+settings.ASTROVAISH_KUNDLI_ADMIN_PASSWORD).toString('base64');
+  const call = (url,headers,input) => new Promise(resolve => {
+    const req = Object.assign(Readable.from(input ? [JSON.stringify(input)] : []),{
+      url,method:input ? 'POST' : 'GET',headers:{'content-type':'application/json',...headers}
+    });
+    server.emit('request',req,{
+      writeHead(status,responseHeaders) { this.status=status; this.headers=responseHeaders; },
+      end(body) { resolve({status:this.status,headers:this.headers,body}); }
+    });
+  });
+  const profile = {name:user.name,gender:'male',birth:{...birth,place:'Chennai, India',timeZone:'Asia/Kolkata'}};
+  const input = {...profile,report:'horoscope-2027',language:'en'};
+  const account = {cookie:'astrovaish_session='+session.token};
+  const admin = {authorization};
+  for (const [path,headers,chartLayout,language] of [
+    ['/api/birth-reports',account,'north','en'], ['/admin/kundli/jobs',admin,'south','ta'],
+    ['/admin/kundli/jobs',admin,'north','hi']
+  ]) {
+    const started = await call(path,headers,{...input,chartLayout,language});
+    assert.equal(started.status,202,String(started.body));
+    const jobPath = path+'/'+JSON.parse(started.body).id;
+    let job;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      await delay(20);
+      job = JSON.parse((await call(jobPath,headers)).body);
+      if (job.status !== 'running') break;
+    }
+    assert.equal(job.status,'ready',JSON.stringify(job));
+    assert.ok(job.pages > 1);
+    const download = await call(jobPath+'/download',headers);
+    assert.equal(download.status,200);
+    assert.ok(download.headers['Content-Disposition'].includes(`astrovaish-horoscope-2027-${language}.pdf`));
+    assert.equal((await PDFDocument.load(download.body)).getPageCount(),job.pages);
+    const pages = await readPages(download.body);
+    const chartLabel = {en:'North Indian layout',ta:'ன்னிந்திய வடிவம்',hi:'उत्तर भारतीय शैली'}[language];
+    const compact = value => value.normalize('NFC').replace(/\s/gu,'');
+    assert.ok(pages[1].some(row=>compact(row.text).includes(compact(chartLabel))),JSON.stringify(pages[1]));
+    assert.ok(pages.at(-1).some(row=>row.text.includes('2027')));
+    assert.ok(!pages.flat().some(row=>/western|divineapi/i.test(row.text)));
+  }
+  assert.equal(annualRequests,3);
+
+  assert.equal((await call('/api/birth-reports',account,{...input,chartLayout:'western'})).status,400);
+  process.env.ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED = 'false';
+  assert.equal((await call('/admin/kundli/jobs',admin,input)).status,503);
+  assert.equal(annualRequests,3);
 });
 
 test('Rahu–Ketu requests reach transit calculation after the old daily limit', async () => {
@@ -805,6 +903,55 @@ test('profile endpoints expose only the signed-in account and reuse the saved ch
   assert.equal(provider.mock.callCount(),1);
 });
 
+test('App setup requires a verified mobile and saves the birth details and preferences together', async t => {
+  const previous = process.env.OTP_TEST_MODE;
+  process.env.OTP_TEST_MODE = 'true';
+  t.after(() => { if (previous === undefined) delete process.env.OTP_TEST_MODE; else process.env.OTP_TEST_MODE = previous; });
+  const server = createServer();
+  const call = (url, method='GET', input, cookie, userAgent='AstrovaishAndroid/5') => new Promise(resolve => {
+    const request = Object.assign(Readable.from(input ? [JSON.stringify(input)] : []), {
+      url,method,headers:{'content-type':'application/json','user-agent':userAgent,cookie}
+    });
+    server.emit('request',request,{
+      writeHead(status,headers) { this.status=status; this.headers=headers; },
+      end(body) { resolve({status:this.status,headers:this.headers,body:String(body)}); }
+    });
+  });
+  const setup = {name:'New App User',gender:'female',chartLayout:'north',language:'ta',
+    birth:{...birth,place:'New York, United States',timeZone:'America/New_York'}};
+  assert.match((await call('/onboarding')).body,/onboarding-birth/);
+  assert.equal((await call('/api/account/onboarding','PUT',setup)).status,401);
+  const email = await registerUser({name:'Existing Email',email:'setup-existing@example.com',password:'test-password'});
+  const session = await createSession(email.id);
+  assert.equal((await call('/api/account/onboarding','PUT',setup,'astrovaish_session='+session.token)).status,403);
+  const emailChallenge = await requestOtp({channel:'email',contact:'new-app-email@example.com'});
+  const newEmail = await call('/api/auth/otp/verify','POST',{challengeId:emailChallenge.challengeId,code:emailChallenge.testCode});
+  assert.equal(newEmail.status,400);
+  assert.match(newEmail.body,/mobile number/);
+  const iosEmailChallenge = await requestOtp({channel:'email',contact:'new-ios-email@example.com'});
+  const newIOSEmail = await call('/api/auth/otp/verify','POST',
+    {challengeId:iosEmailChallenge.challengeId,code:iosEmailChallenge.testCode},null,'Mozilla/5.0 AstrovaishIOS/1');
+  assert.equal(newIOSEmail.status,400);
+  assert.match(newIOSEmail.body,/mobile number/);
+  const existingEmailChallenge = await requestOtp({channel:'email',contact:email.email});
+  const existingEmail = await call('/api/auth/otp/verify','POST',{challengeId:existingEmailChallenge.challengeId,code:existingEmailChallenge.testCode});
+  assert.equal(existingEmail.status,200);
+  assert.equal(JSON.parse(existingEmail.body).user.id,email.id);
+  const mobile = await requestOtp({channel:'sms',contact:'+447700900207'});
+  const verified = await call('/api/auth/otp/verify','POST',{challengeId:mobile.challengeId,code:mobile.testCode});
+  assert.equal(verified.status,200);
+  const cookie = verified.headers['Set-Cookie'].split(';')[0];
+  assert.equal((await call('/api/account/onboarding','PUT',{...setup,birth:{...setup.birth,timeZone:'invalid'}},cookie)).status,400);
+  assert.equal(JSON.parse((await call('/api/birth-profile','GET',null,cookie)).body).profile,null);
+  assert.equal((await call('/api/account/onboarding','PUT',setup,cookie)).status,200);
+  const profile = JSON.parse((await call('/api/birth-profile','GET',null,cookie)).body).profile;
+  assert.equal(profile.birth.tzone,-4);
+  assert.equal(profile.birth.timeZone,'America/New_York');
+  const saved = JSON.parse((await call('/api/auth/me','GET',null,cookie)).body);
+  assert.equal(saved.user.name,'New App User');
+  assert.deepEqual(saved.preferences,{chartLayout:'north',language:'ta'});
+});
+
 test('OTP verification automatically creates a passwordless account', async () => {
   const challenge = await requestOtp({ name:'OTP Person', channel:'whatsapp', contact:'+919876543210' }, { OTP_TEST_MODE:'true' });
   assert.equal(challenge.channel, 'whatsapp');
@@ -1024,4 +1171,263 @@ test('report download works from the browser-held chart after a server restart',
   assert.equal(response.status, 200);
   assert.equal(response.headers['Content-Type'], 'application/pdf');
   assert.equal(response.body.subarray(0, 5).toString(), '%PDF-');
+});
+
+test('Meera answers and speaks a Tamil calendar-year question after loading the Dasha schedule', async t => {
+  const user = await registerUser({name:'Voice Forecast Tester',email:'voice-forecast@example.com',password:'a-strong-password'});
+  const session = await createSession(user.id);
+  const year = Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Kolkata'}).format(new Date()))+1;
+  const question = `எனக்கு ${year} வருஷம் எப்படி இருக்கு? வியாபாரத்திலும் சரி, குடும்பத்திலும் சரி.`;
+  const answer = 'வியாபாரத்தில் புதிய முயற்சியை சிறிய அளவில் தொடங்கிப் பாருங்க. குடும்பத்துக்காக வாரம் ஒரு நேரத்தை ஒதுக்குங்க.';
+  const config = {
+    CLAUDE_API_KEY:'voice-test-key', ASTROLOGY_ACCESS_TOKEN:'voice-test-token',
+    SARVAM_API_KEY:'voice-test-transcription', ELEVENLABS_API_KEY:'voice-test-speech',
+    MEERA_VOICE_ID:'voice-fixture', MEERA_VOICE_TEST_ACCOUNT_ID:'different-account', MEERA_VOICE_PUBLIC:'true',
+    MEERA_ENGLISH_VOICE_ID:'english-voice-fixture',
+    ASTROVAISH_AI_DAILY_LIMIT:'1'
+  };
+  for (const [key,value] of Object.entries(config)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key]=previous; });
+  }
+  let minorRequests = 0;
+  let voiceRequests = 0;
+  let backupVoiceRequests = 0;
+  let indianEnglishVoiceRequests = 0;
+  let scopeChecks = 0;
+  let voiceAnswers = 0;
+  let regeneratedAnswers = 0;
+  let currentPeriodInProgress = false;
+  let scheduleOverlappedCurrentPeriod = false;
+  t.mock.method(globalThis,'fetch',async (url,options) => {
+    const endpoint = String(url);
+    if (endpoint === 'https://api.sarvam.ai/speech-to-text') return Response.json({transcript:question});
+    if (endpoint.endsWith('/planets')) return Response.json([{name:'Ascendant',sign:'Aries'},{name:'Moon',sign:'Virgo'}]);
+    if (endpoint.endsWith('/current_vdasha')) {
+      currentPeriodInProgress = true;
+      await new Promise(resolve=>setTimeout(resolve,40));
+      currentPeriodInProgress = false;
+      return Response.json({major:{planet:'Jupiter',start:`1-1-${year-2}`,end:`31-12-${year+2}`}});
+    }
+    if (endpoint.endsWith('/major_vdasha')) {
+      scheduleOverlappedCurrentPeriod = currentPeriodInProgress;
+      return Response.json([{planet:'Jupiter',start:`1-1-${year-2}`,end:`31-12-${year+2}`}]);
+    }
+    if (endpoint.endsWith('/sub_vdasha/jupiter')) {
+      minorRequests++;
+      return Response.json([{planet:'Mars',start:`15-2-${year}`,end:`31-12-${year}`}]);
+    }
+    if (endpoint==='https://api.anthropic.com/v1/messages') {
+      const {system,messages,max_tokens} = JSON.parse(options.body);
+      if (system.startsWith('Classify')) {
+        const {question:spokenQuestion}=JSON.parse(messages[0].content);
+        if (++scopeChecks===1) return new Response(null,{status:503});
+        const text=spokenQuestion.startsWith('Write a Python')?'**Other.**':'**Astrology.**';
+        return Response.json({content:[{type:'text',text}]});
+      }
+      if (++voiceAnswers===1) return new Response(null,{status:503});
+      assert.ok(system.includes(`Answer for the calendar year ${year}`));
+      assert.ok(system.includes(`15-2-${year}`));
+      if (voiceAnswers===2) {
+        assert.equal(max_tokens,2400);
+        return Response.json({stop_reason:'max_tokens',content:[{type:'text',text:'குடும்பத்துல, நாலாம் வீட்டில் குரு தன் சொந்த'}]});
+      }
+      if (system.includes('Return the entire answer again')) {
+        assert.ok(max_tokens>2400);
+        regeneratedAnswers++;
+      }
+      return Response.json({stop_reason:'end_turn',content:[{type:'text',text:messages.at(-1).content.startsWith("It's not about") ? 'Make time for a calm conversation with your wife.' : answer}]});
+    }
+    if (endpoint==='https://api.sarvam.ai/text-to-speech') {
+      const input = JSON.parse(options.body);
+      assert.equal(input.output_audio_codec,'mp3');
+      if (input.language_code==='en-IN') {
+        indianEnglishVoiceRequests++;
+        assert.equal(input.speaker,'ishita');
+        assert.match(input.text,/use your chart.*role as a parent/);
+        return Response.json({audios:[Buffer.from('ID3 Indian English voice').toString('base64')]});
+      }
+      backupVoiceRequests++;
+      assert.equal(input.language_code,'ta-IN');
+      assert.equal(input.text,answer);
+      return Response.json({audios:[Buffer.from('ID3 backup voice').toString('base64')]});
+    }
+    const speechLanguage = JSON.parse(options.body).language_code;
+    if (speechLanguage === 'en') {
+      assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/english-voice-fixture\?/);
+      voiceRequests++;
+      if (JSON.parse(options.body).text === 'Make time for a calm conversation with your wife.') {
+        return new Response('ID3 South Indian English voice',{headers:{'Content-Type':'audio/mpeg'}});
+      }
+      return Response.json({detail:{code:'quota_exceeded'}},{status:401});
+    }
+    assert.equal(speechLanguage,'ta');
+    assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/voice-fixture\?/);
+    if (++voiceRequests<=2) return Response.json({detail:{code:'system_busy'}},{status:503});
+    return new Response('ID3 smoke audio',{headers:{'Content-Type':'audio/mpeg'}});
+  });
+  const server = createServer();
+  const call = (url,body,type='application/json') => new Promise(resolve => {
+    const req = Readable.from([Buffer.from(type==='application/json' ? JSON.stringify(body) : body)]);
+    Object.assign(req,{method:'POST',url,headers:{'content-type':type,'user-agent':'Mozilla/5.0 AstrovaishIOS/1',
+      cookie:`astrovaish_session=${session.token}`}});
+    server.emit('request',req,{
+      writeHead(status,headers) { this.status=status; this.headers=headers; },
+      end(body) { resolve({status:this.status,headers:this.headers,body}); }
+    });
+  });
+  for (const feature of ['Meera voice turns','Meera voice questions','Meera voice replies']) {
+    for (let used=0;used<12;used++) await consumeUsage(user.id,feature,12);
+  }
+  const transcription = await call('/api/ai-chat/voice/transcribe','test recording','audio/mp4');
+  assert.equal(transcription.status,200,String(transcription.body));
+  assert.equal(JSON.parse(transcription.body).question,question);
+  const text = await call('/api/ai-chat',{birth,question,specialist:'meera',language:'ta',voice:true});
+  assert.equal(text.status,200,String(text.body));
+  assert.equal(scopeChecks,2);
+  assert.equal(voiceAnswers,3);
+  assert.equal(regeneratedAnswers,1);
+  assert.equal(minorRequests,1);
+  assert.equal(scheduleOverlappedCurrentPeriod,true);
+  assert.equal(JSON.parse(text.body).reply,answer);
+  const speech = await call('/api/ai-chat/voice/reply',{question,reply:answer,language:'ta'});
+  assert.equal(speech.status,200,String(speech.body));
+  assert.equal(speech.headers['Content-Type'],'audio/mpeg');
+  assert.equal(String(speech.body),'ID3 backup voice');
+  assert.equal(voiceRequests,2);
+  assert.equal(backupVoiceRequests,1);
+  const replay = await call('/api/ai-chat/voice/reply',{question,reply:answer,language:'ta'});
+  assert.equal(String(replay.body),'ID3 backup voice');
+  assert.equal(backupVoiceRequests,1);
+  const followup = await call('/api/ai-chat',{birth,question,specialist:'meera',language:'ta',voice:true});
+  assert.equal(followup.status,200,String(followup.body));
+  assert.equal(minorRequests,1,'the same birth chart and year should reuse the verified schedule');
+  const correction = `It's not about my child. How will my family life be in ${year}, especially my relationship with my wife?`;
+  const corrected = await call('/api/ai-chat',{birth,question:correction,specialist:'meera',language:'en',voice:true});
+  assert.equal(corrected.status,200,String(corrected.body));
+  assert.equal(JSON.parse(corrected.body).needsChildChart,undefined);
+  const englishSpeech = await call('/api/ai-chat/voice/reply',{
+    question:correction,reply:JSON.parse(corrected.body).reply,language:'en'
+  });
+  assert.equal(englishSpeech.status,200,String(englishSpeech.body));
+  assert.equal(String(englishSpeech.body),'ID3 South Indian English voice');
+  assert.equal(indianEnglishVoiceRequests,0);
+  const childQuestion = 'Can you read my daughter’s chart for her school year?';
+  const child = await call('/api/ai-chat',{birth,question:childQuestion,specialist:'meera',language:'en',voice:true});
+  const childReply = JSON.parse(child.body);
+  assert.equal(child.status,200,String(child.body));
+  assert.equal(childReply.needsChildChart,undefined);
+  assert.match(childReply.reply,/use your chart.*role as a parent/);
+  const staleForm = await call('/api/ai-chat',{birth,childBirth:birth,question:childQuestion,specialist:'meera',language:'en',voice:true});
+  assert.equal(staleForm.status,400);
+  assert.equal(JSON.parse(staleForm.body).needsChildChart,undefined);
+  const childSpeech = await call('/api/ai-chat/voice/reply',{question:childQuestion,reply:childReply.reply,language:'en'});
+  assert.equal(childSpeech.status,200,String(childSpeech.body));
+  assert.equal(String(childSpeech.body),'ID3 Indian English voice');
+  assert.equal(indianEnglishVoiceRequests,1);
+  assert.equal(voiceRequests,4);
+  const answersBeforeRedirect=voiceAnswers;
+  const unrelated=await call('/api/ai-chat',{birth,question:'Write a Python script to sort a list.',specialist:'meera',language:'en',voice:true});
+  assert.equal(unrelated.status,200);
+  assert.match(JSON.parse(unrelated.body).reply,/I’m here for astrology/);
+  assert.equal(voiceAnswers,answersBeforeRedirect);
+});
+
+test('Gowri and Choghadiya timings show only today’s local periods', async t => {
+  const user = await registerUser({name:'Timing Tester',email:'gowri-timing@example.com',password:'a-strong-password'});
+  const session = await createSession(user.id);
+  for (const [key,value] of Object.entries({PROKERALA_CLIENT_ID:'gowri-test',PROKERALA_CLIENT_SECRET:'fixture'})) {
+    const previous=process.env[key];
+    process.env[key]=value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key]=previous; });
+  }
+  resetProkeralaTokenForTests();
+  const fetched = [];
+  t.mock.method(globalThis,'fetch',async endpoint => {
+    const url = new URL(endpoint);
+    if (url.pathname === '/token') return Response.json({access_token:'fixture',expires_in:3600});
+    assert.match(url.pathname,/\/v2\/astrology\/(gowri-nalla-neram|choghadiya)$/);
+    const north = url.pathname.endsWith('/choghadiya');
+    assert.equal(url.searchParams.get('la'),'en');
+    const datetime = url.searchParams.get('datetime');
+    assert.match(datetime,/-05:00$|-04:00$/);
+    const date = datetime.slice(0,10);
+    const offset = datetime.slice(-6);
+    const tomorrow = new Date(Date.parse(date+'T12:00:00Z') + 86_400_000).toISOString().slice(0,10);
+    fetched.push([date,north]);
+    const sunrise=Date.parse(date+'T06:00:00'+offset);
+    const step=90*60_000;
+    const dayPeriods=Array.from({length:8},(_,index) => ({
+      name:north?'Rog':['Rogam','Amridha','Visham','Charam'][index%4],
+      type:'Inauspicious',start:new Date(sunrise+step*index).toISOString(),
+      end:new Date(sunrise+step*(index+1)).toISOString(),is_day:true
+    }));
+    return Response.json({data:{muhurat:[
+      ...dayPeriods,
+      {name:north?'Shubh':'Labha',type:'Good',start:date+'T18:00:00'+offset,end:tomorrow+'T06:00:00'+offset,is_day:false}
+    ]}});
+  });
+  const server=createServer();
+  const city={place:'Toronto, Canada',lat:43.65,lon:-79.38,timeZone:'America/Toronto'};
+  function call(day,pathname='/api/predictions/timings',method='POST',input={day,location:city}) {
+    return new Promise(resolve => {
+      const req=Readable.from([JSON.stringify(input)]);
+      Object.assign(req,{method,url:pathname,headers:{cookie:'astrovaish_session='+session.token}});
+      server.emit('request',req,{
+        writeHead(status) { this.status=status; },
+        end(body) { resolve({status:this.status,body:JSON.parse(body)}); }
+      });
+    });
+  }
+  const today = await call('today');
+  const tomorrow = await call('tomorrow');
+  assert.equal(today.status,200,JSON.stringify(today.body));
+  assert.equal(tomorrow.status,200,JSON.stringify(tomorrow.body));
+  assert.equal(today.body.timeZone,city.timeZone);
+  assert.equal(today.body.place,city.place);
+  assert.deepEqual(tomorrow.body,today.body);
+  assert.deepEqual(today.body.timings.slice(0,4).map(({name,tone})=>[name,tone]),[
+    ['Labam','favourable'],['Rogam','caution'],['Amirtham','favourable'],['Visham','caution']
+  ]);
+  assert.equal(today.body.nextDayPeriod,undefined);
+  assert.equal(fetched.length,2);
+  assert.equal(today.body.system,'gowri-nalla-neram');
+  assert.deepEqual(today.body.dayPeriods.slice(0,3).map(({id})=>id),['rahu','yama','kuligai']);
+  const saved = await call(null,'/api/account/preferences','PUT',{chartLayout:'north',language:'ta'});
+  assert.deepEqual(saved.body.preferences,{chartLayout:'north',language:'ta'});
+  const profile = await call(null,'/api/account/preferences','GET');
+  assert.deepEqual(profile.body.preferences,saved.body.preferences);
+  const northTiming = await call('today');
+  assert.equal(northTiming.body.system,'choghadiya');
+  assert.equal(northTiming.body.dayPeriods,undefined);
+  assert.equal(northTiming.body.timings[0].name,'Shubh');
+  assert.equal(northTiming.body.nextDayPeriod,undefined);
+  assert.equal(fetched.length,4);
+  for (const language of ['ml','te']) {
+    const changed = await call(null,'/api/account/preferences','PUT',{chartLayout:'north',language});
+    assert.equal(changed.status,200);
+    assert.equal((await call(null,'/api/account/preferences','GET')).body.preferences.language,language);
+  }
+  const invalid = await call(null,'/api/account/preferences','PUT',{chartLayout:'east',language:'ta'});
+  assert.equal(invalid.status,400);
+});
+
+test('South Indian daytime windows follow the selected date and local sunrise to sunset', () => {
+  const window={start:new Date('2026-12-14T00:00:00Z'),timeZone:'Asia/Kolkata'};
+  const sunrise=Date.parse('2026-12-14T06:23:00+05:30');
+  const sunset=Date.parse('2026-12-14T17:44:00+05:30');
+  const step=(sunset-sunrise)/8;
+  const position = offset => new Date(sunrise+offset).toISOString();
+  const timings=Array.from({length:8},(_,i)=>({day:true,start:position(step*i),end:position(step*(i+1))}));
+  const format=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:window.timeZone});
+  assert.deepEqual(southIndianDayPeriods(window,timings).map(({id,start,end})=>[id,format.format(new Date(start)),format.format(new Date(end))]),[
+    ['rahu','07:48','09:13'],['yama','10:38','12:03'],['kuligai','13:28','14:53'],['abhijit','11:40','12:26']
+  ]);
+  assert.deepEqual(southIndianDayPeriods(window,timings.slice(1)),[]);
+  assert.deepEqual(southIndianDayPeriods(window,timings.map((row,i)=>i===2?{...row,start:position(step*2+120_000)}:row)),[]);
+  const wednesday = { ...window,start:new Date('2026-12-16T00:00:00Z') };
+  assert.deepEqual(southIndianDayPeriods(wednesday,timings.map(row=>({
+    ...row,start:row.start.replace('12-14','12-16'),end:row.end.replace('12-14','12-16')
+  }))).map(({id})=>id),['rahu','yama','kuligai']);
 });

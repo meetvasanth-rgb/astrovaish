@@ -1,0 +1,403 @@
+import PDFKit from 'pdfkit';
+import { PDFDocument } from 'pdf-lib';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { startDivineDoshas, startDivineLife, startDivineMarriage, startDivineWealth, refreshDivineWealth, downloadDivineWealth } from './wealth-report.mjs';
+import { createDivineLifeReport, readPages, verifyReportBranding } from './divine-life-report.mjs';
+
+import { prokeralaBirthParams, prokeralaGet } from './prokerala.mjs';
+import { appendWealthLayout, moonBirthLabels, prepareWealthLayout } from './wealth-report-layout.mjs';
+import { annualReport } from './annual-horoscope.mjs';
+import { divisionalCharts, loadVedicBirthCharts, makeVedicChartPages } from './vedic-chart-addon.mjs';
+import { vedicAnnualReading } from './vedic-annual-reading.mjs';
+import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha-remedies.mjs';
+
+const file = path => fileURLToPath(new URL('./assets/' + path, import.meta.url));
+const standardLanguages = ['en','ta','hi'];
+export const birthReportTypes = Object.freeze({
+  'vedic-life': { titles:['Full Horoscope','முழுமையான ஜாதகம்','संपूर्ण जन्म कुंडली'], art:'perumal-portrait', start:startDivineLife },
+  [annualReport]: { titles:['Personalized Horoscope 2027','2027 தனிப்பட்ட ஜாதகப் பலன்','2027 व्यक्तिगत वार्षिक राशिफल'], art:'ganesha-annual-cover' },
+  [doshaReportType]: { titles:['Doshas & Remedies','தோஷங்களும் பரிகாரங்களும்','दोष और उपाय'], art:'shiva-annual' },
+  wealth: { titles:['Wealth & Finance','செல்வமும் நிதியும்','धन और वित्त'], art:'wealth', start:startDivineWealth },
+  marriage: { titles:['Marriage & Family','திருமணமும் குடும்பமும்','विवाह और परिवार'], art:'relationships', start:startDivineMarriage },
+  matching: { titles:['Kundli Matching','ஜாதகப் பொருத்தம்','कुंडली मिलान'], art:'relationships' }
+});
+export function supportsBirthReportLanguage(type,language) {
+  return Object.hasOwn(birthReportTypes,type) &&
+    (birthReportTypes[type].languages ?? standardLanguages).includes(language);
+}
+
+const labels = {
+  en:['Birth date','Local birth time','Birthplace','Tamil Porutham · ten matching factors','Traditional matching score','Score','Family conversations',
+    'Talk through how you will share household responsibilities, manage money, and make time for both families. Agree on how you will handle disagreements and revisit the arrangement when routines change.',
+    'The score reflects the traditional matching factors below. Use the individual factors to guide a conversation about shared expectations.'],
+  ta:['பிறந்த தேதி','பிறந்த நேரம்','பிறந்த இடம்','பத்துப் பொருத்தங்கள்','பாரம்பரியப் பொருத்த மதிப்பெண்','மதிப்பெண்','குடும்பத்தில் பேச வேண்டியவை',
+    'வீட்டுப் பொறுப்புகள், குடும்பச் செலவுகள், இரு குடும்பங்களுக்கும் ஒதுக்கும் நேரம் ஆகியவற்றைப் பற்றிப் பேசுங்கள். கருத்து வேறுபாடுகளை எப்படிச் சமாளிப்பது என்பதை முடிவு செய்யுங்கள். சூழல் மாறும்போது அந்த ஏற்பாட்டை மீண்டும் பேசுங்கள்.',
+    'இந்த மதிப்பெண் கீழே உள்ள பாரம்பரியப் பொருத்தங்களின் அடிப்படையில் அமைந்தது. ஒவ்வொரு பொருத்தத்தையும் வைத்து உங்கள் எதிர்பார்ப்புகளைப் பற்றிப் பேசலாம்.'],
+  hi:['जन्म तिथि','स्थानीय जन्म समय','जन्म स्थान','तमिल पोरुतम मिलान','पारंपरिक मिलान अंक','अंक','परिवार में बातचीत',
+    'घर की ज़िम्मेदारियों, खर्च और दोनों परिवारों के लिए समय पर बात करें। मतभेद सुलझाने का तरीका तय करें और दिनचर्या बदलने पर अपनी व्यवस्था की फिर से समीक्षा करें।',
+    'यह अंक नीचे दिए गए पारंपरिक मिलान कारकों पर आधारित है। इन कारकों की मदद से अपनी साझा अपेक्षाओं पर बात करें।'],
+};
+const poruthamFactors = [
+  ['Dina','தினம்','दिन'], ['Gana','கணம்','गण'], ['Mahendra','மகேந்திரம்','महेंद्र'],
+  ['Stree Deergha','ஸ்திரீ தீர்க்கம்','स्त्री दीर्घ'], ['Yoni','யோனி','योनि'], ['Veda','வேதை','वेध'],
+  ['Rajju','ரஜ்ஜு','रज्जु'], ['Rasi','ராசி','राशि'], ['Rasi lord','ராசி அதிபதி','राशि स्वामी'], ['Vasya','வசியம்','वश्य']
+];
+const artCredits = {
+  'career-wealth':'A Tantee or Indian Weavers · Charles D’Oyly · 1827',
+  'wealth-stars':'Celestial Atlas · Alexander Jamieson · 1822',
+  wealth:'Coins of Indo-Greeks and Indians · 1916',
+  relationships:'Couple Seated Under a Tree · Brooklyn Museum'
+};
+const annualMethodLabel = {
+  en:'Vedic astrology · Year ahead',
+  ta:'வேத ஜோதிடம் · ஆண்டுப் பலன்',
+  hi:'वैदिक ज्योतिष · वर्षफल'
+};
+
+async function matchingScores(profile, env, request) {
+  const pair=[profile,profile.partner];
+  const bride=pair.find(person=>person.gender==='female');
+  const groom=pair.find(person=>person.gender==='male');
+  if(!bride || !groom) throw new Error('Tamil Porutham needs one bride and one groom.');
+  const girl=prokeralaBirthParams(bride.birth);
+  const boy=prokeralaBirthParams(groom.birth);
+  const {data}=await prokeralaGet('astrology/porutham/advanced',{
+    ayanamsa:girl.ayanamsa,system:'tamil',la:'en',
+    girl_coordinates:girl.coordinates,girl_dob:girl.datetime,
+    boy_coordinates:boy.coordinates,boy_dob:boy.datetime
+  },env,request);
+  function points(value, maximum) {
+    const isNumber = input => typeof input==='number' || (typeof input==='string' && input.trim()!=='');
+    if (!isNumber(value) || !isNumber(maximum) || !Number.isFinite(+value) ||
+        !Number.isFinite(+maximum) || +maximum<=0 || +value<0 || +value>+maximum) {
+      throw new Error('The report service did not return a complete Tamil Porutham result.');
+    }
+    return `${+value} / ${+maximum}`;
+  }
+  const matches=new Map((data?.matches ?? []).map(row=>[Number(row.id),row]));
+  return {
+    overall:points(data?.total_points,data?.maximum_points),
+    rows:poruthamFactors.map((title,index)=>[title,points(matches.get(index+1)?.points,1)])
+  };
+}
+
+async function illustratedPages(type, profile, language, {scores,moon,annual,doshas}={}) {
+  const report = birthReportTypes[type], lang = standardLanguages.indexOf(language), copy = labels[language];
+  const doc = new PDFKit({size:'A4',margin:52,info:{Title:`Astrovaish · ${report.titles[lang]}`,Author:'Astrovaish'}});
+  const chunks = [];
+  const output = new Promise((resolve,reject)=>{
+    doc.on('data',chunk=>chunks.push(chunk));
+    doc.once('end',()=>resolve(Buffer.concat(chunks)));
+    doc.once('error',reject);
+  });
+  doc.registerFont('Tamil',file('fonts/NotoSansTamil-Regular.ttf'));
+  doc.registerFont('Hindi',file('fonts/NotoSansDevanagari.ttf'));
+  const font = {en:'Helvetica',ta:'Tamil',hi:'Hindi'}[language];
+  const w = doc.page.width - 104;
+  const fontIncrease = type==='wealth' ? 2 : 0;
+  function bodyFont(text,size) {
+    const textFont = (annual || doshas) && /^[\x20-\x7E]+$/.test(text) ? 'Helvetica' : font;
+    return doc.font(textFont).fontSize(size+fontIncrease);
+  }
+  function body(text,y,size=11,color='#384a4e',options={}) {
+    bodyFont(text,size).fillColor(color).text(text,52,y,{width:w,lineGap:5,...options});
+  }
+  function header(title) {
+    doc.font('Helvetica-Bold').fontSize(11+fontIncrease).fillColor('#93632d').text('ASTROVAISH',52,55);
+    doc.moveTo(52,79).lineTo(52+w,79).strokeColor('#d9cebb').stroke();
+    body(title,92,27);
+  }
+  function addArtwork(art, maxWidth, maxHeight) {
+    const image = doc.openImage(file('report/vedic-life/'+art+'.jpg'));
+    const scale = Math.min(maxWidth/image.width,maxHeight/image.height);
+    const width = image.width*scale, height = image.height*scale;
+    const y = doc.y + 20;
+    doc.image(image,(doc.page.width-width)/2,y,{width,height});
+    doc.y = y + height;
+  }
+  header(report.titles[lang]);
+  const art = report.art;
+  const image = doc.openImage(file('report/vedic-life/'+art+'.jpg'));
+  const scale = type === annualReport
+    ? Math.min(w/image.width,380/image.height)
+    : Math.min(290/image.width,274/image.height);
+  const height = image.height*scale;
+  const x = (doc.page.width-image.width*scale)/2, y = doc.y + 20;
+  doc.image(image,x,y,{width:image.width*scale,height});
+  if (artCredits[art]) {
+    doc.font('Helvetica').fontSize(8+fontIncrease).fillColor('#596460')
+      .text(artCredits[art],52,y+height+10,{width:w,align:'center'});
+  } else {
+    doc.y = y + height;
+  }
+  doc.y += 27;
+  for (const {name,birth} of profile.partner ? [profile,profile.partner] : [profile]) {
+    body(name,doc.y,18);
+    const date = [birth.day,birth.month,birth.year].join('/');
+    const time = [birth.hour,birth.min].map(number=>String(number).padStart(2,'0')).join(':');
+    body(`${copy[0]}  ${date}    ·    ${copy[1]}  ${time}`,doc.y+4);
+    if ((annual || doshas) && language!=='en') {
+      body(copy[2],doc.y+4);
+      body(birth.place,doc.y+2);
+    } else {
+      body(`${copy[2]}  ${birth.place}`,doc.y+4);
+    }
+    if (type===annualReport) body(annualMethodLabel[language],doc.y+8,12);
+    doc.y+=20;
+  }
+  if(moon) {
+    const moonLabels = {
+      en:['Moon sign (Rasi)','Birth Nakshatra','Pada'],
+      ta:['சந்திர ராசி','ஜென்ம நட்சத்திரம்','பாதம்'],
+      hi:['चंद्र राशि','जन्म नक्षत्र','चरण']
+    }[language];
+    const y = doc.y;
+    doc.roundedRect(43,y-10,w+18,105,8).fill('#edf5f2');
+    moonLabels.forEach((label,index)=>body(label+'  ·  '+moon[index],y+index*27));
+  }
+  if(scores) {
+    doc.addPage();
+    header(copy[3]);
+    body(`${copy[4]}  ${scores.overall}`,doc.y+14,18);
+    body(copy[8],doc.y+10);
+    doc.y+=13;
+    for(const [titles,score] of scores.rows){
+      const y = doc.y + 9;
+      doc.rect(52,y-4,w,29).fill('#f1f5f2');
+      body(titles[lang],y,12);
+      doc.font('Helvetica-Bold').fontSize(11).fillColor('#285d58').text(score,52+w-78,y+2,{width:62,align:'right'});
+      doc.y=y+22;
+    }
+  }
+  if (annual) {
+    for (const {title,art,paragraphs} of annual.topics) {
+      doc.addPage();
+      header(title);
+      if (art) {
+        const image = doc.openImage(file('report/vedic-life/'+art+'.jpg'));
+        const scale = Math.min(w/image.width,320/image.height);
+        const y = doc.y + 18;
+        doc.image(image,(doc.page.width-image.width*scale)/2,y,{width:image.width*scale});
+        doc.y = y + image.height*scale;
+        if (artCredits[art]) body(artCredits[art],doc.y+8,8);
+      }
+      for (const paragraph of paragraphs) body(paragraph,doc.y+16,14);
+    }
+    const {title,intro,periods} = annual.timing;
+    doc.addPage();
+    header(title);
+    body(intro,doc.y+12,13);
+    for (const period of periods) {
+      if (doc.y > 620) {
+        doc.addPage();
+        header(title);
+      }
+      body(period.title,doc.y+20,16,'#93632d');
+      body(period.date,doc.y+5,12);
+      body(period.description,doc.y+9,13);
+    }
+  }
+  if (doshas) {
+    const {labels:doshaLabels,findings,generatedOn} = doshas;
+    doc.addPage();
+    header(doshaLabels.summary);
+    body(generatedOn,doc.y+7,11);
+    for (const finding of findings) {
+      const y = doc.y + 18;
+      doc.roundedRect(43,y-9,w+18,56,6).fill('#f6f0e5');
+      body(finding.name,y,14);
+      body(doshaLabels.status[finding.status],doc.y+3,11,'#285d58');
+      doc.y = y + 47;
+    }
+    addArtwork('ganesha-annual-cover',w,250);
+    body(doshaLabels.optional,doc.y+14,12);
+
+    doc.addPage();
+    header(doshaLabels.finding);
+    const height = (text,size,width=w,lineGap=5) => bodyFont(text,size).heightOfString(text,{width,lineGap});
+    const templeLineGap = 3;
+    const templeHeight = ({title,practice}) => 13 + height(title,13,w,templeLineGap) + height(practice,11,w,templeLineGap);
+    const detailPageHeight = doc.page.maxY() - doc.y;
+    const photoColumn = 160;
+    function drawTemplePhoto(photo,y) {
+      const photoX = 52+w-photoColumn;
+      const textBottom = doc.y;
+      const image = doc.openImage(file('report/dosha-temples/'+photo.file));
+      const scale = Math.min(photoColumn/image.width,95/image.height);
+      const photoWidth = image.width*scale;
+      const photoHeight = image.height*scale;
+      doc.image(image,photoX+(photoColumn-photoWidth)/2,y,{width:photoWidth,height:photoHeight});
+      const caption = photo.caption[language];
+      const centered = {width:photoColumn,align:'center',lineGap:1};
+      bodyFont(caption,9).fillColor('#384a4e').text(caption,photoX,y+photoHeight+4,centered);
+      doc.font('Helvetica').fontSize(8).fillColor('#596460')
+        .text(photo.photographer,photoX,doc.y+2,{...centered,link:photo.source})
+        .text(photo.license,photoX,doc.y+1,{...centered,link:photo.licenseUrl});
+      const resized = doshaLabels.resizedPhoto;
+      bodyFont(resized,8).fillColor('#596460').text(resized,photoX,doc.y+1,centered);
+      doc.y = Math.max(textBottom,doc.y);
+    }
+    for (const finding of findings) {
+      const hasTemples = finding.temples.length>0;
+      const width = hasTemples ? w-photoColumn-18 : w;
+      const status = doshaLabels.status[finding.status];
+      const templeHeightTotal = finding.temples.reduce((total,temple)=>total+templeHeight(temple),0);
+      const remedyHeight = finding.remedies.reduce((total,remedy)=>total+6+height(remedy,12,width),0);
+      const headingHeight = 28 + height(finding.name,17,width) + height(status,12,width) + height(finding.description,12,width);
+      const introHeight = hasTemples ? 24 + height(doshaLabels.remedies,13,width) + remedyHeight
+        + height(doshaLabels.temples,15,width) + height(doshaLabels.visitNote,11,width) : 0;
+      const reviewHeight = finding.status==='review' ? 6+height(doshaLabels.review,12) : 0;
+      const introduction = hasTemples ? Math.max(164,headingHeight+introHeight) : headingHeight+reviewHeight;
+      const findingHeight = introduction + templeHeightTotal;
+      const roomNeeded = findingHeight <= detailPageHeight ? findingHeight : introduction+templeHeight(finding.temples[0]);
+      if (doc.y+roomNeeded > doc.page.maxY()) {
+        doc.addPage();
+        header(doshaLabels.finding);
+      }
+      const y = doc.y+16;
+      body(finding.name,y,17,'#93632d',{width});
+      body(status,doc.y+4,12,'#285d58',{width});
+      body(finding.description,doc.y+8,12,'#384a4e',{width});
+      if (finding.status === 'review') body(doshaLabels.review,doc.y+6,12);
+      if (finding.remedies.length) {
+        body(doshaLabels.remedies,doc.y+10,13,'#93632d',{width});
+        for (const remedy of finding.remedies) body(remedy,doc.y+6,12,'#384a4e',{width});
+      }
+      if (hasTemples) {
+        const continueTemples = () => {
+          doc.addPage();
+          header(doshaLabels.finding);
+          body(finding.name,doc.y+16,17,'#93632d');
+        };
+        body(doshaLabels.temples,doc.y+8,15,'#93632d',{width});
+        body(doshaLabels.visitNote,doc.y+6,11,'#384a4e',{width});
+        drawTemplePhoto(finding.templePhoto,y+3);
+        for (const temple of finding.temples) {
+          if (doc.y + templeHeight(temple) > doc.page.maxY()) {
+            continueTemples();
+            body(doshaLabels.temples,doc.y+12,15,'#93632d');
+          }
+          const y = doc.y+5;
+          doc.moveTo(52,y).lineTo(52+w,y).strokeColor('#e4d9c8').stroke();
+          body(temple.title,y+6,13,'#285d58',{lineGap:templeLineGap,link:temple.url,underline:true});
+          body(temple.practice,doc.y+2,11,'#384a4e',{lineGap:templeLineGap});
+        }
+      }
+    }
+  }
+  if(type==='marriage'){
+    doc.addPage();
+    header(copy[6]);
+    body(copy[7],doc.y+14,13);
+  }
+  doc.end();
+  return output;
+}
+
+// These headings identify the dedicated birth and divisional chart pages. Other interpretation and table pages stay intact.
+const chartHeadings = /^(?:horoscopecharts|birthchart|rasichart|lagna(?:chart|kundli)|navam[sś](?:h)?a(?:chart|\()|dasa[mṃ]s(?:h)?a(?:chart|\()|horachart|ஜாதக(?:வரை|வைர)படங்கள்|ராசிக்கட்டம்|ராசிகட்டம்|நவாம்சக்கட்டம்|நவாம்சகட்டம்|தசாம்சக்கட்டம்|தசாம்சகட்டம்|(?:ேஹா|ஹோ)ராகட்டம்|(?:जन्म|लग्न|राशि)(?:कुंडली|कुण्डली|चार्ट)|(?:नवमांश|नवांश|दशमांश|होरा)(?:कुंडली|कुण्डली|चार्ट|\())/iu;
+function chartPage(rows) {
+  return rows.slice(0,2).some(row=>chartHeadings.test(row.text.replace(/[\s\0]/gu,'').normalize('NFC')));
+}
+
+async function insertCharts(output, charts, layout, language) {
+  const rendered = await makeVedicChartPages(charts,layout,language);
+  const pages = await output.copyPages(rendered,rendered.getPageIndices());
+  pages.forEach((page,index)=>output.insertPage(1+index,page));
+}
+
+export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource}={}) {
+  const request = (url,options={}) => fetchImpl(url,{
+    ...options,signal:AbortSignal.any([signal,options.signal??AbortSignal.timeout(20_000)].filter(Boolean))
+  });
+  const layout = profile.chartLayout ?? 'south';
+  if (type===doshaReportType) return createDoshaReport(profile,layout,language,{signal,env,request,onSource});
+  const charts = await loadVedicBirthCharts(profile,env,request);
+  const report = birthReportTypes[type];
+  if (type==='vedic-life' && language==='ta') {
+    const result = await createDivineLifeReport(profile,{signal,env,fetchImpl:request,onSource,chart:charts[0].rows});
+    const output = await PDFDocument.load(result.pdf);
+    const rows = await readPages(result.pdf,signal);
+    const replaced = output.getPageIndices().filter(index=>index>0 && chartPage(rows[index]));
+    replaced.toReversed().forEach(index=>output.removePage(index));
+    const supplemental = replaced.length ? divisionalCharts(charts[0],[9,10,2]) : [];
+    await insertCharts(output,[...charts,...supplemental],layout,language);
+    return {pdf:Buffer.from(await output.save()),pages:output.getPageCount()};
+  }
+  const scores = type==='matching' ? await matchingScores(profile,env,request) : null;
+  const annual = type===annualReport ? await vedicAnnualReading(charts[0],profile.birth,language,env,request) : null;
+  let source;
+  if(report.start){
+    let job=await report.start({...profile,language},env,request);
+    for(let attempt=0; !job.pdfUrl && !job.failed && attempt<55; attempt++){
+      await delay(4000,undefined,{signal});
+      job=await refreshDivineWealth(job,request);
+    }
+    if(!job.pdfUrl)throw new Error('The report service could not finish this report.');
+    await onSource?.(job.pdfUrl);
+    source=await downloadDivineWealth(job,request);
+  }
+  const moon = charts[0].rows.find(row=>row.name==='Moon');
+  const wealth = type==='wealth' ? await prepareWealthLayout(source,profile,{signal,moon}) : null;
+  const output = await PDFDocument.load(await illustratedPages(type,profile,language,{scores,moon:wealth?.moon[language],annual}));
+  if(source){
+    const original=await PDFDocument.load(source);
+    const rows=wealth?.rows ?? await readPages(source,signal);
+    const replaced=new Set(original.getPageIndices().filter(index=>chartPage(rows[index])));
+    if (wealth){
+      await appendWealthLayout(output,original,wealth,language,replaced);
+    } else {
+      const keep=original.getPageIndices().slice(1).filter(index=>!replaced.has(index));
+      if(!keep.length) throw new Error('The report service returned an incomplete PDF.');
+      const pages=await output.copyPages(original,keep);
+      pages.forEach(page=>output.addPage(page));
+    }
+    if(replaced.size) charts.push(...divisionalCharts(charts[0], [9,10,2]));
+  }
+  await insertCharts(output,charts,layout,language);
+  output.setAuthor('Astrovaish');
+  output.setCreator('Astrovaish');
+  output.setProducer('Astrovaish');
+  const pdf=Buffer.from(await output.save());
+  if(source) await verifyReportBranding(pdf,signal);
+  return {pdf,pages:output.getPageCount()};
+}
+
+async function createDoshaReport(profile,layout,language,{signal,env,request,onSource}) {
+  let source;
+  try {
+    let job = await startDivineDoshas(profile,env,request);
+    for (let attempt=0; !job.pdfUrl && !source && !job.failed && attempt<50; attempt++) {
+      await delay(4500,undefined,{signal});
+      try {
+        job = {...job,...await refreshDivineWealth(job,request)};
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!job.pendingPdfUrl) throw error;
+        source = await downloadDivineWealth({pdfUrl:job.pendingPdfUrl},request).catch(()=>null);
+      }
+    }
+    if (!job.pdfUrl && !source) throw new Error('The source report did not finish.');
+    const sourceUrl = job.pdfUrl ?? job.pendingPdfUrl;
+    source ??= await downloadDivineWealth({pdfUrl:sourceUrl},request);
+    await onSource?.(sourceUrl);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (/insufficient report credits/i.test(error.message)) throw new Error('The report is temporarily unavailable.');
+    throw new Error('The report could not complete the dosha checks. Please try again.',{cause:error});
+  }
+  const pages = await readPages(source,signal);
+  const chart = doshaBirthChart(pages,profile);
+  const doshas = doshaReadingFromPages(pages,language);
+  doshas.generatedOn = new Intl.DateTimeFormat(language,{dateStyle:'long',timeZone:'Asia/Kolkata'}).format();
+  const moon = moonBirthLabels(chart.rows.find(row=>row.name==='Moon'))[language];
+  const output = await PDFDocument.load(await illustratedPages(doshaReportType,profile,language,{moon,doshas}));
+  await insertCharts(output,[chart],layout,language);
+  output.setCreator('Astrovaish');
+  output.setProducer('Astrovaish');
+  return {
+    pdf:Buffer.from(await output.save()),pages:output.getPageCount(),
+    doshaStatuses:Object.fromEntries(doshas.findings.map(({key,status})=>[key,status]))
+  };
+}

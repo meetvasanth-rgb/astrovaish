@@ -1,7 +1,25 @@
 <resources>
-    <color name="background">#FFFCF7</color>
-    <color name="ink">#182B28</color>
-    <color name="teal">#174A41</color>
+    <color name="background">#FFFFFF</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="paper_soft">#FFFFFF</color>
+    <color name="ink">#392719</color>
+    <color name="soft">#675447</color>
+    <color name="heading">#694516</color>
+    <color name="accent">#79501E</color>
+    <color name="accent_soft">#F6E8D2</color>
+    <color name="line">#DDD0B7</color>
+    <color name="control_line">#947850</color>
+    <color name="accent_ripple">#2279501E</color>
+    <color name="home_sand">#FAEFDB</color>
+    <color name="home_rose">#F8E9E6</color>
+    <color name="home_blue">#E9EFFB</color>
+    <color name="home_jade">#E8F2EC</color>
+    <color name="home_plum_ink">#743C55</color>
+    <color name="home_blue_ink">#334C82</color>
+
+    <dimen name="outline_stroke">1dp</dimen>
+    <dimen name="control_radius">14dp</dimen>
+    <dimen name="panel_radius">18dp</dimen>
 
     <style name="AstrovaishTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
@@ -9,30 +27,137 @@
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
-        <item name="android:colorAccent">@color/teal</item>
+        <item name="android:colorAccent">@color/accent</item>
     </style>
 
     <style name="ServiceButton" parent="@android:style/Widget.Material.Button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:layout_marginTop">9dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">15dp</item>
+        <item name="android:paddingEnd">15dp</item>
+        <item name="android:background">@drawable/button_outline</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="HomeTileRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">52dp</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="android:gravity">center_vertical|start</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
-        <item name="android:background">@drawable/button_outline</item>
-        <item name="android:textColor">@color/teal</item>
-        <item name="android:textAllCaps">false</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="HomeGallery">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:scrollbars">none</item>
+        <item name="android:overScrollMode">never</item>
+        <item name="android:clipChildren">false</item>
+        <item name="android:clipToPadding">false</item>
+    </style>
+    <style name="HomeArtworkCard">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/home_card_shape</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:screenReaderFocusable">true</item>
+    </style>
+    <style name="HomeArtworkImage">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">148dp</item>
+        <item name="android:scaleType">centerCrop</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:contentDescription">@null</item>
+    </style>
+    <style name="HomeArtworkTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+    <style name="HomeBannerAction">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingBottom">11dp</item>
+        <item name="android:textColor">@color/soft</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="HomeReportTitle" parent="HomeArtworkTitle">
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:drawableEnd">@drawable/ic_home_arrow</item>
+        <item name="android:drawablePadding">6dp</item>
+    </style>
+    <style name="HomeAstrologerImage" parent="HomeArtworkImage">
+        <item name="android:layout_height">108dp</item>
+    </style>
+    <style name="HomeAstrologerName" parent="HomeArtworkTitle">
+        <item name="android:paddingStart">9dp</item>
+        <item name="android:paddingEnd">9dp</item>
+        <item name="android:paddingTop">7dp</item>
         <item name="android:textSize">16sp</item>
+    </style>
+    <style name="HomeAstrologerSpecialty" parent="HomeBannerAction">
+        <item name="android:paddingStart">9dp</item>
+        <item name="android:paddingEnd">9dp</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="HomeStackButton" parent="@android:style/Widget.Material.ImageButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:background">@drawable/home_badge_shape</item>
+        <item name="android:backgroundTint">@color/home_sand</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:scaleType">centerInside</item>
+    </style>
+    <style name="HomeCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:padding">15dp</item>
+    </style>
+    <style name="HomeCardIcon">
+        <item name="android:layout_width">38dp</item>
+        <item name="android:layout_height">38dp</item>
+        <item name="android:layout_marginEnd">11dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:scaleType">centerInside</item>
+    </style>
+    <style name="HomeCardContent">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
     </style>
     <style name="HomeHeading">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">22dp</item>
         <item name="android:accessibilityHeading">true</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">@color/ink</item>
+        <item name="android:textColor">@color/heading</item>
         <item name="android:textSize">19sp</item>
+    </style>
+    <style name="HomeCardDescription">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:textColor">@color/soft</item>
+        <item name="android:textSize">14sp</item>
     </style>
 
     <style name="BottomDestination" parent="@android:style/Widget.Material.Button.Borderless">
@@ -48,8 +173,10 @@
         <item name="android:paddingTop">7dp</item>
         <item name="android:paddingBottom">5dp</item>
         <item name="android:drawablePadding">2dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/teal</item>
+        <item name="android:textColor">@color/accent</item>
         <item name="android:textSize">11sp</item>
     </style>
 </resources>

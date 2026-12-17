@@ -4,18 +4,50 @@ import pg from 'pg';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_DAYS = 30;
+export const appDisplayLanguages = ['en','ta','hi','ml','te'];
 const memoryUsers = new Map();
 const memorySessions = new Map();
 const memoryUsage = new Map();
 const memoryBirthProfiles = new Map();
+const memoryPreferences = new Map();
 const memoryKundlis = new Map();
+const memoryDoshaScreenings = new Map();
 const memoryReplyReports = new Map();
 let pool = null;
 
 export function rememberPasswordlessUser(user) {
-  const stored = { ...user, passwordHash: null, passwordSalt: null };
-  memoryUsers.set(stored.email || `phone:${stored.phone}`, stored);
-  return stored;
+  memoryUsers.set(user.email || `phone:${user.phone}`, { ...user, passwordHash: null, passwordSalt: null });
+}
+
+export function findLocalUserByContact(field, contact) {
+  const user = field === 'email' ? memoryUsers.get(contact)
+    : [...memoryUsers.values()].find(record => record.phone === contact);
+  return user ? {id:user.id,name:user.name,email:user.email,phone:user.phone ?? null} : null;
+}
+
+export async function updateVerifiedContact(userId, field, contact, previousContact) {
+  if (!['email', 'phone'].includes(field)) throw new Error('Choose email or mobile number.');
+  if (pool) {
+    try {
+      const {rows} = await pool.query(`UPDATE astrovaish_users SET ${field}=$2
+        WHERE id=$1 AND ${field} IS NOT DISTINCT FROM $3 RETURNING id,name,email,phone`, [userId,contact,previousContact]);
+      if (rows.length) return rows[0];
+    } catch (error) {
+      if (error.code === '23505') throw new Error('That contact is already linked to another account.');
+      throw error;
+    }
+  } else {
+    const entry = [...memoryUsers].find(([, record]) => record.id === userId);
+    if (entry && (entry[1][field] ?? null) === previousContact) {
+      if (findLocalUserByContact(field, contact)) throw new Error('That contact is already linked to another account.');
+      const [key, record] = entry;
+      record[field] = contact;
+      memoryUsers.delete(key);
+      memoryUsers.set(record.email || `phone:${record.phone}`, record);
+      return {id:record.id,name:record.name,email:record.email ?? null,phone:record.phone ?? null};
+    }
+  }
+  throw new Error('This contact has changed. Request a new verification code.');
 }
 
 function normaliseEmail(value) {
@@ -71,6 +103,24 @@ export async function initialiseAccounts(env = process.env) {
       profile jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS astrovaish_preferences (
+      user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      chart_layout text NOT NULL CHECK(chart_layout IN ('south','north')),
+      language text NOT NULL CHECK(language IN ('en','ta','hi','ml','te'))
+    );
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'astrovaish_preferences'::regclass
+          AND conname = 'astrovaish_preferences_language_check'
+          AND pg_get_constraintdef(oid) NOT LIKE '%ml%'
+      ) THEN
+        ALTER TABLE astrovaish_preferences DROP CONSTRAINT astrovaish_preferences_language_check;
+        ALTER TABLE astrovaish_preferences ADD CONSTRAINT astrovaish_preferences_language_check
+          CHECK (language IN ('en','ta','hi','ml','te'));
+      END IF;
+    END $$;
     CREATE TABLE IF NOT EXISTS astrovaish_kundlis (
       user_id text NOT NULL REFERENCES astrovaish_users(id) ON DELETE CASCADE,
       language text NOT NULL CHECK(language IN ('source','source-hi','en','ta','hi')),
@@ -79,6 +129,12 @@ export async function initialiseAccounts(env = process.env) {
       pdf bytea NOT NULL,
       pages integer NOT NULL,
       PRIMARY KEY(user_id,language)
+    );
+    CREATE TABLE IF NOT EXISTS astrovaish_dosha_screenings (
+      user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      birth_hash text NOT NULL,
+      statuses jsonb NOT NULL,
+      checked_on text NOT NULL
     );
     CREATE TABLE IF NOT EXISTS astrovaish_reply_reports (
       id text PRIMARY KEY,
@@ -161,7 +217,37 @@ export async function deleteAccount(user) {
   for (const key of memoryUsage.keys()) if (key.startsWith(`${user.id}|`)) memoryUsage.delete(key);
   for (const [key, report] of memoryReplyReports) if (report.userId === user.id) memoryReplyReports.delete(key);
   memoryBirthProfiles.delete(user.id);
+  memoryPreferences.delete(user.id);
   memoryKundlis.delete(user.id);
+  memoryDoshaScreenings.delete(user.id);
+}
+
+function doshaBirthHash(birth) {
+  const fields = ['day','month','year','hour','min','lat','lon','tzone'];
+  return createHash('sha256').update(JSON.stringify(fields.map(key=>birth[key]))).digest('hex');
+}
+
+export async function loadDoshaScreening(userId,birth) {
+  const hash = doshaBirthHash(birth);
+  if (pool) {
+    const {rows} = await pool.query(`SELECT statuses,checked_on AS "checkedOn" FROM astrovaish_dosha_screenings
+      WHERE user_id=$1 AND birth_hash=$2`,[userId,hash]);
+    return rows[0] ?? null;
+  }
+  const saved = memoryDoshaScreenings.get(userId);
+  return saved?.hash===hash ? saved : null;
+}
+
+export async function saveDoshaScreening(userId,birth,statuses,checkedOn) {
+  const hash = doshaBirthHash(birth);
+  if (pool) {
+    await pool.query(`INSERT INTO astrovaish_dosha_screenings (user_id,birth_hash,statuses,checked_on)
+      VALUES ($1,$2,$3::jsonb,$4) ON CONFLICT (user_id) DO UPDATE SET
+      birth_hash=EXCLUDED.birth_hash,statuses=EXCLUDED.statuses,checked_on=EXCLUDED.checked_on`,
+    [userId,hash,JSON.stringify(statuses),checkedOn]);
+  } else {
+    memoryDoshaScreenings.set(userId,{hash,statuses,checkedOn});
+  }
 }
 
 export async function loadKundli(userId,language,filter={}) {
@@ -206,6 +292,45 @@ export async function saveBirthProfile(userId, profile) {
     ON CONFLICT (user_id) DO UPDATE SET profile=EXCLUDED.profile,updated_at=now()`,[userId,JSON.stringify(value)]);
   else memoryBirthProfiles.set(userId,value);
   return value;
+}
+
+export async function loadPreferences(userId) {
+  if (!pool) return memoryPreferences.get(userId) ?? null;
+  const result = await pool.query('SELECT chart_layout AS "chartLayout",language FROM astrovaish_preferences WHERE user_id=$1',[userId]);
+  return result.rows[0] ?? null;
+}
+
+export async function savePreferences(userId, {chartLayout,language}) {
+  const preferences = {chartLayout,language};
+  if (!pool) memoryPreferences.set(userId,preferences);
+  else await pool.query(`INSERT INTO astrovaish_preferences (user_id,chart_layout,language) VALUES ($1,$2,$3)
+    ON CONFLICT(user_id) DO UPDATE SET chart_layout=EXCLUDED.chart_layout,language=EXCLUDED.language`,[userId,chartLayout,language]);
+  return preferences;
+}
+
+export async function saveOnboarding(userId, profile, preferences) {
+  if (!pool) {
+    await saveBirthProfile(userId,profile);
+    await savePreferences(userId,preferences);
+    const user = [...memoryUsers.values()].find(entry => entry.id === userId);
+    if (user) user.name = profile.name;
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`INSERT INTO astrovaish_birth_profiles (user_id,profile) VALUES ($1,$2::jsonb)
+      ON CONFLICT (user_id) DO UPDATE SET profile=EXCLUDED.profile,updated_at=now()`,[userId,JSON.stringify(profile)]);
+    await client.query(`INSERT INTO astrovaish_preferences (user_id,chart_layout,language) VALUES ($1,$2,$3)
+      ON CONFLICT (user_id) DO UPDATE SET chart_layout=EXCLUDED.chart_layout,language=EXCLUDED.language`,[userId,preferences.chartLayout,preferences.language]);
+    await client.query('UPDATE astrovaish_users SET name=$2 WHERE id=$1',[userId,profile.name]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function registerUser({ name, email, password }) {

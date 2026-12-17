@@ -1,6 +1,11 @@
 const accountButton = document.querySelector('#account-button');
-const logoutButton = document.querySelector('#logout-button');
+const settingsLanguage = document.querySelector('#settings-language');
+const settingsLanguageStatus = document.querySelector('#settings-language-status');
+settingsLanguage.value = appLanguage.current;
+const settingsSession = document.querySelector('#settings-session');
+const logoutButton = document.querySelector('[data-sign-out]');
 const logoutMessage = document.querySelector('#logout-message');
+let logoutPending = false;
 const welcomeName = document.querySelector('#welcome-name');
 const accountNote = document.querySelector('#account-note');
 const birthForm = document.querySelector('#birth-form');
@@ -9,9 +14,23 @@ const placeOptions = document.querySelector('#place-options');
 const resolvedLocation = document.querySelector('#resolved-location');
 const saveBirthButton = document.querySelector('#save-birth-profile');
 const saveProfileMessage = document.querySelector('#save-profile-message');
-const profileDialog = document.querySelector('#profile-dialog');
-const profileClose = document.querySelector('#profile-close');
-const profileEdit = document.querySelector('#profile-edit');
+const profilePage = document.querySelector('#profile-page');
+const profileDetails = document.querySelector('#profile-details');
+const profileSignIn = document.querySelector('#profile-page-open');
+const onboardingDialog = document.querySelector('#onboarding-dialog');
+const onboardingPreferences = document.querySelector('#onboarding-preferences-form');
+const onboardingBirth = document.querySelector('#onboarding-birth');
+const onboardingPlace = onboardingPreferences.elements.place;
+const onboardingPlaces = document.querySelector('#onboarding-places');
+const onboardingPlaceStatus = document.querySelector('#onboarding-place-status');
+const appOnboarding = location.pathname === '/onboarding';
+if (appOnboarding) document.documentElement.classList.add('app-onboarding');
+let selectedOnboardingPlace;
+let onboardingPlaceTimer;
+let onboardingPlaceSearch;
+const profilePreferences = document.querySelector('#profile-preferences-form');
+let accountPreferences = null;
+let afterOnboarding;
 const deletionDialog = document.querySelector('#delete-account-dialog');
 const deletionForm = document.querySelector('#delete-account-form');
 const deletionChannel = document.querySelector('#delete-code-channel');
@@ -44,19 +63,10 @@ const classicForecastMessage = document.querySelector('#classic-forecast-message
 const forecastButtons = document.querySelectorAll('[data-forecast]');
 const aiChatLog = document.querySelector('#ai-chat-log');
 const aiChatForm = document.querySelector('#ai-chat-form');
-const aiChartSource = document.querySelector('#ai-chart-source');
-const aiChildFields = document.querySelector('#ai-child-fields');
-const aiChildPlace = aiChatForm.elements['child-place'];
-const aiChildGender = aiChatForm.elements['child-gender'];
-const aiChildGenderLabel = document.querySelector('#ai-child-gender-label');
-const aiChildPlaces = document.querySelector('#ai-child-places');
-let aiChildPlaceRequest;
-let aiChildPlaceTimer;
-let aiChildMatches = [];
+const chatEditBirth = document.querySelector('#chat-edit-birth');
 const aiQuestion = document.querySelector('#ai-question');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
-const aiSpecialist = document.querySelector('#ai-specialist');
 const aiLanguage = document.querySelector('#ai-language');
 const aiLanguageKey = 'astrovaish.reply-language';
 try {
@@ -66,11 +76,22 @@ try {
 aiLanguage.addEventListener('change', () => {
   try { localStorage.setItem(aiLanguageKey, aiLanguage.value); } catch { /* Optional browser preference. */ }
 });
-const aiModeNote = document.querySelector('#ai-mode-note');
-const astrologerNames = { 'rishi-dev':'Rishi Dev', meera:'Meera', 'astro-chat':'Arjun' };
-const astrologerPortraits = { 'rishi-dev':'/site-rishi.webp?v=2', meera:'/site-meera.webp', 'astro-chat':'/site-arjun.webp' };
+const astrologerButtons = [...document.querySelectorAll('[data-astrologer]')];
+const astrologerPicker = document.querySelector('#chat-astrologers');
+const chatAstrologers = new Map(astrologerButtons.map(button => [button.dataset.astrologer, {
+  name:button.querySelector('strong').textContent,
+  avatar:button.querySelector('img').getAttribute('src')
+}]));
+const chatAstrologerTitle = document.querySelector('#chat-astrologer-title');
+let chatSpecialist = 'meera';
 const aiThreads = new Map();
+const activeAstrologer = () => chatAstrologers.get(chatSpecialist);
+function activeAiThread() {
+  if (!aiThreads.has(chatSpecialist)) aiThreads.set(chatSpecialist, {messages:[], loaded:false, request:null});
+  return aiThreads.get(chatSpecialist);
+}
 let aiLastAnsweredQuestion = '';
+let aiLastReply = '';
 let aiLastSuggestionTopic = 'starter';
 const otpDialog = document.querySelector('#otp-dialog');
 const otpClose = document.querySelector('#otp-close');
@@ -79,6 +100,7 @@ const otpCodeForm = document.querySelector('#otp-code-form');
 const otpContactCaption = document.querySelector('#otp-contact-caption');
 const otpContact = document.querySelector('#otp-contact');
 const otpCountry = document.querySelector('#otp-country');
+const otpChannelButtons = [...otpContactForm.querySelectorAll('[data-otp-channel]')];
 const otpSend = document.querySelector('#otp-send');
 const otpVerify = document.querySelector('#otp-verify');
 const otpChange = document.querySelector('#otp-change');
@@ -91,14 +113,20 @@ let deletionPending = false;
 let profileRequest = null;
 let pendingAction = null;
 let challengeId = null;
+let otpChannel = 'email';
 let lastGeocode = null;
+let birthProfileLoad = Promise.resolve();
+let savedBirthProfile;
 let placeSearchTimer = null;
 let placeSearchController = null;
 let kundliUrl = null;
 let kundliName = 'astrovaish-premium-kundli.pdf';
 
 function message(element, text = '', type = '') {
-  element.textContent = text;
+  const namesProvider = /\b(?:Astrology\s?API|Divine\s?API|Prokerala|Sarvam(?: AI)?|Anthropic|Claude|API)\b/i;
+  element.textContent = type === 'error' && namesProvider.test(text)
+    ? 'This service is temporarily unavailable. Please try again later.'
+    : text;
   element.className = `form-message${type ? ` ${type}` : ''}`;
 }
 
@@ -106,7 +134,7 @@ async function requestJson(url, options = {}) {
   let response;
   try { response = await fetch(url, options); }
   catch (error) {
-    if (error.name === 'AbortError') throw error;
+    if (error.name === 'AbortError' || error.name === 'TimeoutError') throw error;
     const unavailable = new Error('Couldn’t reach Astrovaish. Check your connection and try again.');
     unavailable.code = 'NETWORK_UNAVAILABLE';
     throw unavailable;
@@ -115,42 +143,90 @@ async function requestJson(url, options = {}) {
   if (!response.ok) {
     const error = new Error(data.error || 'Something went wrong. Please try again.');
     error.code = data.code;
+    error.status = response.status;
     throw error;
   }
   return data;
 }
 
-function showUser(user) {
-  if (currentUser?.id !== user.id) aiThreads.clear();
+function applyAccountPreferences(preferences) {
+  const changed = preferences?.chartLayout !== accountPreferences?.chartLayout ||
+    preferences?.language !== accountPreferences?.language;
+  accountPreferences = preferences;
+  if (preferences && changed) {
+    catalogChartLayout.value = preferences.chartLayout || 'south';
+    appLanguage.save(preferences.language);
+    settingsLanguage.value = appLanguage.current;
+    if (location.pathname === '/profile') profilePreferences.elements.language.value = preferences.language;
+    if (['en','ta','hi'].includes(preferences.language)) catalogLanguage.value = preferences.language;
+    if (Array.from(aiLanguage.options).some(option => option.value === preferences.language) && aiLanguage.value !== preferences.language) {
+      aiLanguage.value = preferences.language;
+      aiLanguage.dispatchEvent(new Event('change'));
+    }
+    resetCatalogDownload();
+  }
+  if (changed) document.dispatchEvent(new Event('astrovaish-preferences'));
+}
+
+function showUser(user, preferences = null) {
+  if (currentUser?.id !== user.id) {
+    aiThreads.clear();
+    savedBirthProfile = undefined;
+  }
   currentUser = user;
-  accountButton.textContent = 'My profile';
+  applyAccountPreferences(preferences);
+  accountButton.hidden = true;
+  profileSignIn.hidden = true;
+  profileDetails.hidden = false;
   welcomeName.textContent = `Welcome, ${user.name}`;
   accountNote.textContent = 'Your verified Astrovaish account is active on this device.';
-  logoutButton.hidden = false;
+  settingsSession.hidden = false;
   saveBirthButton.hidden = false;
-  loadBirthProfile();
+  beginBirthProfileLoad();
+  document.dispatchEvent(new Event('predictions-account'));
   loadAiHistory();
+}
+
+function beginBirthProfileLoad() {
+  const user = currentUser;
+  birthProfileLoad = loadBirthProfile();
+  birthProfileLoad.then(() => {
+    if (currentUser === user) updateChatWelcome();
+  }, () => {});
+  return birthProfileLoad;
 }
 
 async function loadBirthProfile() {
   const user = currentUser;
   try {
     const {profile}=await requestJson('/api/birth-profile');
-    if(currentUser !== user || !profile?.birth)return;
+    if(currentUser !== user)return null;
+    savedBirthProfile = profile;
+    if (!profile?.birth)return null;
     const birth=profile.birth,pad=value=>String(value).padStart(2,'0');
     birthForm.elements.name.value=profile.name||currentUser?.name||'';
     birthForm.elements.date.value=`${birth.year}-${pad(birth.month)}-${pad(birth.day)}`;
     birthForm.elements.time.value=`${pad(birth.hour)}:${pad(birth.min)}`;
     if(profile.gender)birthForm.elements.gender.value=profile.gender;
     birthForm.elements.place.value=birth.place||'';
-    lastGeocode=birth.place ? {query:birth.place,place:birth.place,lat:Number(birth.lat),lon:Number(birth.lon)} : null;
+    lastGeocode=birth.place ? {query:birth.place,place:birth.place,lat:Number(birth.lat),lon:Number(birth.lon),timeZone:birth.timeZone} : null;
     resolvedLocation.textContent=`${birth.place} · ${Number(birth.lat).toFixed(5)}, ${Number(birth.lon).toFixed(5)} · Saved to your account`;
-  } catch {}
+    return profile;
+  } catch (error) {
+    if (appOnboarding) throw error;
+    return null;
+  }
 }
 
 async function saveActiveProfile(details) {
   if(!currentUser)return;
-  await requestJson('/api/birth-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)});
+  const user = currentUser;
+  const {profile} = await requestJson('/api/birth-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(details)});
+  if (currentUser === user && profile) {
+    savedBirthProfile = profile;
+    updateChatWelcome();
+    document.dispatchEvent(new Event('astrovaish-birth-profile-saved'));
+  }
 }
 
 function setProfileRows(list, rows) {
@@ -159,7 +235,7 @@ function setProfileRows(list, rows) {
     if (value === null || value === undefined || value === '') continue;
     const term = document.createElement('dt');
     const detail = document.createElement('dd');
-    term.textContent = label;
+    term.textContent = appLanguage.t(label);
     detail.textContent = value;
     const row = document.createElement('div');
     row.append(term, detail);
@@ -175,7 +251,12 @@ function clearProfileDetails() {
   profileChartSection.hidden = true;
   message(profileBirthMessage);
   message(profileChartMessage);
-  message(logoutMessage);
+  message(contactChangeResult);
+}
+
+function renderProfileContact() {
+  const {name, email, phone} = currentUser;
+  setProfileRows(profileContact, [['Account name', name], ['Email address', email], ['Mobile number', phone]]);
 }
 
 const birthDateFormat = new Intl.DateTimeFormat('en-IN', {dateStyle:'long', timeZone:'UTC'});
@@ -183,22 +264,25 @@ const twoDigits = value => String(value).padStart(2, '0');
 
 async function openProfile() {
   const user = currentUser;
-  if (!user || profileDialog.open) return;
+  if (!user || profilePage.hidden || profileRequest) return;
   clearProfileDetails();
   profileRequest = new AbortController();
   const {signal} = profileRequest;
-  const isOpen = () => !signal.aborted && user === currentUser && profileDialog.open;
-  setProfileRows(profileContact, [['Account name', user.name], ['Email address', user.email], ['Mobile number', user.phone]]);
+  const isOpen = () => !signal.aborted && user === currentUser && !profilePage.hidden;
+  profilePreferences.elements.chartLayout.value = accountPreferences?.chartLayout ?? '';
+  profilePreferences.elements.language.value = accountPreferences?.language ?? '';
+  message(profilePreferences.querySelector('[role="status"]'));
+  renderProfileContact();
   message(profileBirthMessage, 'Loading your saved birth details…');
-  profileDialog.showModal();
   let saved;
   try {
     ({profile:saved} = await requestJson('/api/birth-profile', {signal}));
   } catch {
-    if (isOpen()) message(profileBirthMessage, 'Your saved details could not be loaded. Try opening your profile again.', 'error');
+    if (isOpen()) message(profileBirthMessage, 'Your saved details could not be loaded. Reopen Profile to try again.', 'error');
     return;
   }
   if (!isOpen()) return;
+  if (saved?.birth && !savedBirthProfile?.birth) beginBirthProfileLoad();
   if (!saved?.birth) {
     message(profileBirthMessage, 'Save your birth details to see your Vedic chart here.');
     return;
@@ -231,24 +315,28 @@ async function openProfile() {
 function showSignedOut() {
   const hadAccount = Boolean(currentUser);
   currentUser = null;
+  savedBirthProfile = null;
+  accountPreferences = null;
+  afterOnboarding = null;
+  if (onboardingDialog.open) onboardingDialog.close();
+  document.dispatchEvent(new Event('predictions-account'));
   aiThreads.clear();
-  accountButton.textContent = 'Sign in';
-  welcomeName.textContent = 'Enter your birth details';
-  accountNote.textContent = 'No account is needed until you generate a report.';
-  logoutButton.hidden = true;
+  accountButton.hidden = false;
+  profileSignIn.hidden = false;
+  profileDetails.hidden = true;
+  welcomeName.textContent = 'Your Astrovaish profile';
+  accountNote.textContent = 'Sign in when you’re ready to continue.';
+  settingsSession.hidden = true;
+  settingsLanguage.value = appLanguage.current;
+  message(logoutMessage);
   saveBirthButton.hidden = true;
   saveProfileMessage.hidden = true;
-  if (profileDialog.open) profileDialog.close();
+  if (contactChangeDialog.open) contactChangeDialog.close();
   if (deletionDialog.open) deletionDialog.close();
   clearProfileDetails();
   if (hadAccount) {
     birthForm.reset();
     aiChatForm.reset();
-    updateAiChartSource();
-    aiChildPlaceRequest?.abort();
-    clearTimeout(aiChildPlaceTimer);
-    aiChildMatches = [];
-    aiChildPlaces.replaceChildren();
     lastGeocode = null;
     resolvedLocation.textContent = 'Start typing and choose a place suggestion for the best accuracy.';
   }
@@ -259,29 +347,30 @@ function showSignedOut() {
   for (const status of [forecastMessage, numerologyMessage, classicForecastMessage]) message(status);
   for (const button of forecastButtons) if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed','false');
   renderAiHistory([]);
+  resetCatalogDownload();
 }
 
-function selectedChannel() {
-  return otpContactForm.elements.channel.value;
-}
-
-function updateContactField() {
-  const channel = selectedChannel();
+function updateContactField(channel) {
+  const wasEmail = otpChannel === 'email';
   const email = channel === 'email';
+  otpChannel = channel;
+  for (const button of otpChannelButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.otpChannel === channel));
+  }
   otpContactCaption.textContent = email ? 'Email address' : `${channel === 'whatsapp' ? 'WhatsApp' : 'Mobile'} number`;
-  otpContact.type = email ? 'email' : 'tel';
-  otpContact.autocomplete = email ? 'email' : 'tel';
-  otpContact.inputMode = email ? 'email' : 'numeric';
-  otpContact.placeholder = email ? 'you@example.com' : '';
+  if (wasEmail !== email) otpContact.value = '';
+  if (otpContact.type !== (email ? 'email' : 'tel')) otpContact.type = email ? 'email' : 'tel';
+  otpContact.autocomplete = email ? 'email' : 'tel-national';
+  otpContact.inputMode = email ? 'email' : 'tel';
+  otpContact.placeholder = email ? 'you@example.com' : 'Enter mobile number';
   otpContact.setAttribute('aria-label', email ? 'Email address' : 'Mobile number without country code');
   otpCountry.hidden = email;
   otpCountry.disabled = email;
-  otpContact.value = '';
   message(otpMessage);
 }
 
 function verificationContact() {
-  if (selectedChannel() === 'email') return otpContact.value.trim();
+  if (otpChannel === 'email') return otpContact.value.trim();
   const localNumber = otpContact.value.replace(/\D/g, '').replace(/^0/, '');
   if (localNumber.length < 6 || localNumber.length > 14) throw new Error('Enter a valid mobile number.');
   return `${otpCountry.value}${localNumber}`;
@@ -293,10 +382,26 @@ function openOtp(action = null, title = 'Continue to your report') {
   otpContactForm.hidden = false;
   otpCodeForm.hidden = true;
   otpContactForm.reset();
-  updateContactField();
-  message(otpMessage);
+  if (appOnboarding) {
+    document.querySelector('#otp-copy').textContent =
+      'Verify your mobile number to get started. If you already have an account using email, you can sign in with that email.';
+    document.querySelector('#otp-privacy').hidden = false;
+    otpClose.hidden = true;
+    otpChange.textContent = 'Change number or request another code';
+  }
+  updateContactField(appOnboarding ? 'sms' : 'email');
   document.querySelector('#otp-title').textContent = title;
-  otpDialog.showModal();
+  openSetupStep(otpDialog);
+}
+
+function openSetupStep(dialog) {
+  if (!appOnboarding) {
+    dialog.showModal();
+    return;
+  }
+  dialog.show();
+  window.scrollTo(0, 0);
+  dialog.querySelector('h2').focus({preventScroll:true});
 }
 
 function closeOtp() {
@@ -306,11 +411,187 @@ function closeOtp() {
 }
 
 async function withVerifiedAccount(action) {
-  if (currentUser) return action();
+  if (currentUser) {
+    if (onboardingDialog.open) return;
+    return action();
+  }
   openOtp(action);
 }
 
-otpContactForm.addEventListener('change', event => { if (event.target.name === 'channel') updateContactField(); });
+async function updateAccountPreferences(input) {
+  const user = currentUser;
+  const {preferences} = await requestJson('/api/account/preferences',{
+    method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)
+  });
+  if (user !== currentUser) return false;
+  applyAccountPreferences(preferences);
+  return true;
+}
+
+async function changeDisplayLanguage(language) {
+  if (currentUser && accountPreferences) {
+    return updateAccountPreferences({...accountPreferences,language});
+  }
+  appLanguage.save(language);
+  settingsLanguage.value = appLanguage.current;
+  return true;
+}
+
+settingsLanguage.addEventListener('change', async () => {
+  settingsLanguage.disabled = true;
+  message(settingsLanguageStatus);
+  try {
+    await changeDisplayLanguage(settingsLanguage.value);
+  } catch {
+    message(settingsLanguageStatus,appLanguage.t('Display language could not be saved.'),'error');
+  } finally {
+    settingsLanguage.value = appLanguage.current;
+    settingsLanguage.disabled = false;
+  }
+});
+
+function openOnboarding(action, profile) {
+  afterOnboarding = action;
+  onboardingPreferences.reset();
+  onboardingPreferences.elements.language.value = appLanguage.current;
+  if (appOnboarding) {
+    selectedOnboardingPlace = undefined;
+    const fields = onboardingPreferences.elements;
+    fields.name.value = profile?.name || (currentUser.name === 'Astrovaish User' ? '' : currentUser.name);
+    fields.chartLayout.value = accountPreferences?.chartLayout || '';
+    fields.language.value = accountPreferences?.language ?? appLanguage.current;
+    if (profile?.birth) {
+      const {birth} = profile;
+      const pad = value => String(value).padStart(2,'0');
+      fields.date.value = `${birth.year}-${pad(birth.month)}-${pad(birth.day)}`;
+      fields.time.value = `${pad(birth.hour)}:${pad(birth.min)}`;
+      fields.gender.value = profile.gender || '';
+      fields.place.value = birth.place || '';
+      if (birth.timeZone) selectOnboardingPlace(birth);
+    }
+    onboardingBirth.hidden = onboardingBirth.disabled = false;
+    document.querySelector('#onboarding-copy').textContent =
+      'Your mobile number is verified. Add your birth details and choose how you’d like to see your chart.';
+  }
+  message(onboardingPreferences.querySelector('[role="status"]'));
+  openSetupStep(onboardingDialog);
+}
+
+function selectOnboardingPlace(place) {
+  selectedOnboardingPlace = place;
+  onboardingPlace.value = place.place;
+  onboardingPlaceStatus.textContent = `Selected: ${place.place} · ${place.timeZone}`;
+  onboardingPlaces.hidden = true;
+  onboardingPlaces.replaceChildren();
+}
+
+onboardingPlace.addEventListener('input', () => {
+  clearTimeout(onboardingPlaceTimer);
+  onboardingPlaceSearch?.abort();
+  selectedOnboardingPlace = undefined;
+  onboardingPlaces.hidden = true;
+  onboardingPlaces.replaceChildren();
+  const query = onboardingPlace.value.trim();
+  onboardingPlaceStatus.textContent = query.length < 2 ? 'Type a city or town and choose a match.' : 'Looking for places…';
+  if (query.length < 2) return;
+  onboardingPlaceTimer = setTimeout(async () => {
+    const controller = new AbortController();
+    onboardingPlaceSearch = controller;
+    try {
+      const result = await requestJson('/api/places?query='+encodeURIComponent(query),{signal:controller.signal});
+      if (controller.signal.aborted || onboardingPlace.value.trim() !== query) return;
+      const places = result.places.filter(place=>place.timeZone);
+      const exact = places.find(place=>place.place.toLowerCase() === query.toLowerCase());
+      if (exact) {
+        selectOnboardingPlace(exact);
+        return;
+      }
+      onboardingPlaces.replaceChildren(...places.map(place => {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = place.place;
+        button.addEventListener('click', () => { selectOnboardingPlace(place); onboardingPlace.focus({preventScroll:true}); });
+        item.append(button);
+        return item;
+      }));
+      onboardingPlaces.hidden = !places.length;
+      onboardingPlaceStatus.textContent = places.length ? 'Choose the correct birthplace below.' : 'No match. Try a nearby town or city.';
+    } catch (error) {
+      if (!controller.signal.aborted) onboardingPlaceStatus.textContent = error.message;
+    }
+  },300);
+});
+
+async function finishAppOnboarding(user) {
+  let profile;
+  try {
+    profile = await birthProfileLoad;
+  } catch {
+    const retry = document.createElement('button');
+    retry.textContent = 'Retry loading your profile';
+    retry.addEventListener('click', () => location.reload());
+    document.querySelector('#main-content').prepend(retry);
+    return;
+  }
+  if (currentUser?.id !== user.id) return;
+  if (user.phone && (!accountPreferences || !profile?.birth?.place || !profile?.gender)) {
+    openOnboarding(null,profile);
+  } else {
+    completeAppOnboarding();
+  }
+}
+
+function completeAppOnboarding() {
+  location.replace(/\bAstrovaishAndroid\/5\b/.test(navigator.userAgent) ? '/?onboarding=complete' : '/');
+}
+
+for (const form of [onboardingPreferences,profilePreferences]) {
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const submit = form.querySelector('button[type="submit"]');
+    const status = form.querySelector('[role="status"]');
+    submit.disabled = true;
+    message(status,'Saving preferences…');
+    try {
+      if (form === onboardingPreferences && appOnboarding) {
+        if (!selectedOnboardingPlace || values.place !== selectedOnboardingPlace.place) {
+          onboardingPlace.focus();
+          throw new Error('Choose your birthplace from the matching places.');
+        }
+        const [year,month,day] = values.date.split('-').map(Number);
+        const [hour,min] = values.time.split(':').map(Number);
+        await requestJson('/api/account/onboarding',{
+          method:'PUT',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({name:values.name,gender:values.gender,chartLayout:values.chartLayout,language:values.language,
+            birth:{...selectedOnboardingPlace,year,month,day,hour,min}})
+        });
+        completeAppOnboarding();
+        return;
+      }
+      if (!await updateAccountPreferences(values)) return;
+      if (form === onboardingPreferences) {
+        const action = afterOnboarding;
+        afterOnboarding = null;
+        onboardingDialog.close();
+        if (action) await action();
+      } else message(status,'Preferences saved.','success');
+    } catch (error) {
+      message(status,error.message,'error');
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+onboardingDialog.addEventListener('cancel',event => event.preventDefault());
+
+for (const button of otpChannelButtons) {
+  button.addEventListener('click', () => {
+    updateContactField(button.dataset.otpChannel);
+    otpContact.focus();
+  });
+}
 otpContactForm.addEventListener('submit', async event => {
   event.preventDefault();
   otpSend.disabled = true;
@@ -318,7 +599,7 @@ otpContactForm.addEventListener('submit', async event => {
   try {
     const result = await requestJson('/api/auth/otp/request', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ name:birthForm.elements.name.value, channel:selectedChannel(), contact:verificationContact() })
+      body:JSON.stringify({ name:appOnboarding ? undefined : birthForm.elements.name.value, channel:otpChannel, contact:verificationContact() })
     });
     challengeId = result.challengeId;
     otpSent.textContent = `Code sent by ${result.channel === 'email' ? 'email' : result.channel === 'sms' ? 'SMS' : 'WhatsApp'} to ${result.destination}.`;
@@ -339,31 +620,131 @@ otpCodeForm.addEventListener('submit', async event => {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ challengeId, code:otpCodeForm.elements.code.value })
     });
-    showUser(result.user);
+    showUser(result.user,result.preferences);
     const action = pendingAction;
     otpDialog.close();
     pendingAction = null;
     challengeId = null;
     otpCodeForm.reset();
-    if (action) await action();
+    if (appOnboarding) await finishAppOnboarding(result.user);
+    else if (!result.preferences) openOnboarding(action);
+    else if (action) await action();
   } catch (error) { message(otpMessage, error.message, 'error'); }
   finally { otpVerify.disabled = false; }
 });
 
-otpChange.addEventListener('click', () => { challengeId = null; otpCodeForm.hidden = true; otpContactForm.hidden = false; otpCodeForm.reset(); message(otpMessage); });
+otpChange.addEventListener('click', () => {
+  challengeId = null;
+  otpCodeForm.hidden = true;
+  otpContactForm.hidden = false;
+  otpCodeForm.reset();
+  message(otpMessage);
+  otpContact.focus();
+});
 otpClose.addEventListener('click', closeOtp);
-otpDialog.addEventListener('cancel', event => { event.preventDefault(); closeOtp(); });
-accountButton.addEventListener('click', () => { if (currentUser) openProfile(); else openOtp(); });
-profileClose.addEventListener('click', () => profileDialog.close());
-profileDialog.addEventListener('close', () => { if (!profileDialog.open) clearProfileDetails(); });
-profileEdit.addEventListener('click', () => {
-  profileDialog.close();
-  birthForm.elements.name.focus();
+otpDialog.addEventListener('cancel', event => { event.preventDefault(); if (!appOnboarding) closeOtp(); });
+profileSignIn.addEventListener('click', () => withVerifiedAccount(() => {
+  openProfile();
+  focusProfileSection();
+}));
+accountButton.addEventListener('click', () => openOtp(location.pathname === '/profile' ? () => {
+  openProfile();
+  focusProfileSection();
+} : null));
+
+const contactChangeDialog = document.querySelector('#contact-change-dialog');
+const contactChangeRequest = document.querySelector('#contact-change-request');
+const contactChangeVerify = document.querySelector('#contact-change-verify');
+const contactChangeMessage = document.querySelector('#contact-change-message');
+const contactChangeResult = document.querySelector('#contact-change-result');
+const contactChangeCancel = document.querySelector('#contact-change-cancel');
+const newContact = contactChangeRequest.elements.contact;
+let contactChangeField;
+let contactChangeChallenge;
+let contactChangePending = false;
+
+function returnToContactInput() {
+  contactChangeChallenge = null;
+  contactChangeVerify.reset();
+  contactChangeVerify.hidden = true;
+  contactChangeRequest.hidden = false;
+  message(contactChangeMessage);
+  newContact.focus();
+}
+
+function setContactChangePending(pending) {
+  contactChangePending = pending;
+  for (const control of contactChangeDialog.querySelectorAll('input, button')) control.disabled = pending;
+}
+
+for (const button of document.querySelectorAll('[data-edit-contact]')) {
+  button.addEventListener('click', () => {
+    if (!currentUser || contactChangeDialog.open) return;
+    contactChangeField = button.dataset.editContact;
+    const email = contactChangeField === 'email';
+    document.querySelector('#contact-change-title').textContent = email ? 'Edit email address' : 'Edit mobile number';
+    document.querySelector('#contact-change-label').textContent = email ? 'New email address' : 'New mobile number with country code';
+    newContact.type = email ? 'email' : 'tel';
+    newContact.autocomplete = email ? 'email' : 'tel';
+    newContact.placeholder = email ? '' : 'e.g. +919876543210';
+    contactChangeRequest.reset();
+    returnToContactInput();
+    contactChangeDialog.showModal();
+  });
+}
+document.querySelector('#contact-change-restart').addEventListener('click', returnToContactInput);
+contactChangeCancel.addEventListener('click', () => contactChangeDialog.close());
+contactChangeDialog.addEventListener('cancel', event => { if (contactChangePending) event.preventDefault(); });
+contactChangeRequest.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!currentUser || contactChangePending) return;
+  const userId = currentUser.id;
+  setContactChangePending(true);
+  message(contactChangeMessage, 'Sending your verification code…');
+  let codeSent = false;
+  try {
+    const result = await requestJson('/api/account/contact-code', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({field:contactChangeField,contact:newContact.value.trim()})
+    });
+    if (currentUser?.id !== userId || !contactChangeDialog.open) return;
+    contactChangeChallenge = result.challengeId;
+    contactChangeRequest.hidden = true;
+    contactChangeVerify.hidden = false;
+    message(contactChangeMessage, `Code sent to ${result.destination}.`);
+    codeSent = true;
+  } catch (error) {
+    message(contactChangeMessage, error.message, 'error');
+  } finally {
+    setContactChangePending(false);
+    if (contactChangeDialog.open) (codeSent ? contactChangeVerify.elements.code : newContact).focus();
+  }
+});
+contactChangeVerify.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!currentUser || !contactChangeChallenge || contactChangePending) return;
+  setContactChangePending(true);
+  message(contactChangeMessage, 'Verifying your code…');
+  try {
+    const {user} = await requestJson('/api/account/contact', {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({challengeId:contactChangeChallenge,code:contactChangeVerify.elements.code.value})
+    });
+    if (currentUser?.id !== user.id) return;
+    Object.assign(currentUser, user);
+    renderProfileContact();
+    contactChangeDialog.close();
+    message(contactChangeResult, contactChangeField === 'email' ? 'Email address updated.' : 'Mobile number updated.', 'success');
+  } catch (error) {
+    message(contactChangeMessage, error.message, 'error');
+  } finally {
+    setContactChangePending(false);
+    if (contactChangeDialog.open) contactChangeVerify.elements.code.focus();
+  }
 });
 
 function openAccountDeletion() {
   if (!currentUser || deletionDialog.open) return;
-  if (profileDialog.open) profileDialog.close();
   deletionForm.reset();
   deletionChallenge = '';
   deletionChannel.replaceChildren();
@@ -430,7 +811,9 @@ deletionForm.addEventListener('submit', async event => {
     setDeletionPending(false);
   }
 });
-logoutButton.addEventListener('click', async () => {
+async function signOut() {
+  if (logoutPending) return;
+  logoutPending = true;
   logoutButton.disabled = true;
   message(logoutMessage, 'Signing out…');
   try {
@@ -440,14 +823,16 @@ logoutButton.addEventListener('click', async () => {
   } catch {
     message(logoutMessage, 'Could not sign out. Check your connection and try again.', 'error');
   } finally {
+    logoutPending = false;
     logoutButton.disabled = false;
   }
-});
+}
+logoutButton.addEventListener('click', signOut);
 
 function usePlaceSuggestion() {
   const option = [...placeOptions.options].find(item => item.value === placeInput.value);
   if (!option) { lastGeocode = null; return; }
-  lastGeocode = { query:option.value, place:option.value, lat:Number(option.dataset.lat), lon:Number(option.dataset.lon) };
+  lastGeocode = { query:option.value, place:option.value, lat:Number(option.dataset.lat), lon:Number(option.dataset.lon), timeZone:option.dataset.timeZone };
   resolvedLocation.textContent = `${option.value} · ${lastGeocode.lat.toFixed(5)}, ${lastGeocode.lon.toFixed(5)}`;
 }
 
@@ -461,7 +846,7 @@ placeInput.addEventListener('input', () => {
     try {
       const result = await requestJson(`/api/places?query=${encodeURIComponent(query)}`,{signal:placeSearchController.signal});
       if (placeInput.value.trim() !== query) return;
-      placeOptions.replaceChildren(...result.places.map(place => { const option=document.createElement('option'); option.value=place.place; option.dataset.lat=place.lat; option.dataset.lon=place.lon; return option; }));
+      placeOptions.replaceChildren(...result.places.map(place => { const option=document.createElement('option'); option.value=place.place; option.dataset.lat=place.lat; option.dataset.lon=place.lon; if(place.timeZone) option.dataset.timeZone=place.timeZone; return option; }));
       resolvedLocation.textContent = result.places.length ? 'Choose a suggestion from the place list.' : 'No match yet. Add the state or country and try again.';
     } catch (error) { if (error.name !== 'AbortError') resolvedLocation.textContent = error.message; }
   },350);
@@ -479,7 +864,12 @@ async function birthPayload() {
   resolvedLocation.textContent = `${lastGeocode.place} · ${lastGeocode.lat.toFixed(5)}, ${lastGeocode.lon.toFixed(5)}`;
   const [year,month,day] = values.get('date').split('-').map(Number);
   const [hour,min] = values.get('time').split(':').map(Number);
-  return { name:values.get('name'), gender:values.get('gender'), birth:{day,month,year,hour,min,place:lastGeocode.place,lat:lastGeocode.lat,lon:lastGeocode.lon,tzone:5.5} };
+  const fields = {day,month,year,hour,min,place:lastGeocode.place,lat:lastGeocode.lat,lon:lastGeocode.lon};
+  const saved = savedBirthProfile?.birth;
+  const tzone = saved && Object.keys(fields).every(key => fields[key] === saved[key]) ? saved.tzone : 5.5;
+  return { name:values.get('name'), gender:values.get('gender'), birth:{
+    ...fields,tzone,...(lastGeocode.timeZone ? {timeZone:lastGeocode.timeZone} : {})
+  }};
 }
 
 birthForm.addEventListener('submit', async event => {
@@ -493,7 +883,15 @@ birthForm.addEventListener('submit', async event => {
     const details = await birthPayload();
     if (currentUser !== user) return;
     await saveActiveProfile(details);
-    if (currentUser === user) message(saveProfileMessage, 'Birth details saved to your profile.', 'success');
+    if (currentUser === user) {
+      message(saveProfileMessage, 'Birth details saved to your profile.', 'success');
+      document.dispatchEvent(new Event('predictions-account'));
+      if (location.pathname === '/chat') {
+        setChatBirthDetails(false);
+        message(aiMessage,'Birth details saved.','success');
+        aiQuestion.focus();
+      }
+    }
   } catch (error) {
     if (currentUser === user) message(saveProfileMessage, error.message, 'error');
   } finally {
@@ -501,8 +899,10 @@ birthForm.addEventListener('submit', async event => {
   }
 });
 
-const serviceTabs = [...document.querySelectorAll('.service-tab')];
+const serviceTabs = [...document.querySelectorAll('.report-card')];
 const servicePanels = document.querySelectorAll('.service-panel');
+const catalogLanguage = document.querySelector('#catalog-language');
+const catalogChartLayout = document.querySelector('#catalog-chart-layout');
 
 function chooseService(panelId) {
   for (const tab of serviceTabs) {
@@ -513,55 +913,219 @@ function chooseService(panelId) {
   for (const panel of servicePanels) panel.hidden = panel.id !== panelId;
 }
 
-for (const tab of serviceTabs) tab.addEventListener('click', () => chooseService(tab.dataset.panel));
+const workspace = document.querySelector('#app-workspace');
+const siteHome = document.querySelector('#site-home');
+const reportTabs = document.querySelector('#report-catalog');
+const reportOrder = document.querySelector('#report-order');
+const workspaceTitle = document.querySelector('#workspace-title');
+const workspaceDescription = document.querySelector('#workspace-description');
+const siteLinks = document.querySelectorAll('.site-links a, .site-bottom-nav a');
+const androidApp = document.documentElement.classList.contains('astrovaish-android');
+const detailsPanel = document.querySelector('.details-panel');
+const servicesPanel = document.querySelector('.services');
+let chatBirthDetailsOpen = false;
+function setChatBirthDetails(open) {
+  chatBirthDetailsOpen = open;
+  detailsPanel.hidden = !open;
+  chatEditBirth.setAttribute('aria-expanded',String(open));
+  chatEditBirth.querySelector('span').textContent = appLanguage.t(open ? 'Hide birth details' : 'Birth details');
+}
+chatEditBirth.addEventListener('click', () => {
+  setChatBirthDetails(!chatBirthDetailsOpen);
+  if(chatBirthDetailsOpen) birthForm.elements.name.focus();
+});
+let reportPanel = 'vedic-life-panel';
+let renderedRoute;
+let homeQuestionDraft = '';
+const homeChatQuestions = new Map([
+  ['career','What does my birth chart say about my career right now?'],
+  ['relationships','What does my birth chart suggest I focus on in relationships?'],
+  ['dasha','What does my current Dasha mean for me?']
+]);
+const profileSections = new Map([
+  ['birth-details', '#profile-birth-title'],
+  ['contact-info', '#profile-contact-title'],
+  ['delete-account', '#profile-delete-title']
+]);
 
-for (const link of document.querySelectorAll('[data-open-service]')) {
-  link.addEventListener('click', event => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    chooseService(link.dataset.openService);
-    const specialist = link.dataset.specialist;
-    if (specialist && specialist !== aiSpecialist.value && !aiSpecialist.disabled) {
-      aiSpecialist.value = specialist;
-      aiSpecialist.dispatchEvent(new Event('change'));
+function focusProfileSection() {
+  const selector = profileSections.get(new URLSearchParams(location.search).get('section'));
+  if (selector && !profileDetails.hidden) document.querySelector(selector).focus();
+}
+
+for (const tab of serviceTabs) {
+  tab.addEventListener('click', () => {
+    if (location.pathname === '/reports') {
+      const url = new URL(location.href);
+      url.searchParams.set('report',tab.dataset.reportType);
+      history.replaceState(null,'',url);
+      renderedRoute = url.pathname + url.search;
     }
-    welcomeName.focus({ preventScroll:true });
-    document.querySelector('#app-workspace').scrollIntoView({ block:'start' });
+    reportPanel = tab.dataset.panel;
+    resetCatalogDownload();
+    renderSitePage();
+    document.querySelector('.details-panel').scrollIntoView({block:'start'});
   });
 }
 
-if (typeof IntersectionObserver === 'function' && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add('site-revealed');
-      observer.unobserve(entry.target);
+function renderSitePage() {
+  const isChat = location.pathname === '/chat';
+  const isReports = location.pathname === '/reports' || location.hash === '#app-workspace';
+  const isPredictions = location.pathname === '/predictions';
+  const isProfile = location.pathname === '/profile';
+  const isSettings = location.pathname === '/settings';
+  const isHome = !appOnboarding && !isChat && !isReports && !isPredictions && !isProfile && !isSettings;
+  const route = location.pathname + location.search;
+  const routeChanged = route !== renderedRoute;
+  if (routeChanged) {
+    renderedRoute = route;
+    const params = new URLSearchParams(location.search);
+    if (isReports) {
+      const report = serviceTabs.find(tab => tab.dataset.reportType === params.get('report'));
+      const linkedPanel = report?.dataset.panel ?? 'vedic-life-panel';
+      if (reportPanel !== linkedPanel) {
+        reportPanel = linkedPanel;
+        resetCatalogDownload();
+      }
     }
-  }, { threshold:0.12 });
-  document.querySelectorAll('.site-feature-grid, .site-astrologer-grid').forEach(grid => observer.observe(grid));
+    if (isChat) {
+      selectChatAstrologer(params.get('astrologer') || 'meera');
+      const question = homeChatQuestions.get(params.get('topic'));
+      if (question && (!aiQuestion.value.trim() || aiQuestion.value === homeQuestionDraft)) {
+        homeQuestionDraft = question;
+        aiQuestion.value = question;
+        aiQuestion.dispatchEvent(new Event('input'));
+      }
+    }
+  }
+  siteHome.hidden = !isHome;
+  workspace.hidden = appOnboarding || isHome || isPredictions || isProfile || isSettings;
+  profilePage.hidden = !isProfile;
+  document.querySelector('#settings-page').hidden = !isSettings;
+  if (!isProfile && contactChangeDialog.open) contactChangeDialog.close();
+  if (!isProfile && profileRequest) clearProfileDetails();
+  document.querySelector('#predictions-page').hidden = !isPredictions;
+  reportTabs.hidden = !isReports || isChat;
+  reportOrder.hidden = !isReports || isChat || reportPanel === 'kundli-panel';
+  if (isReports && !isChat) {
+    applyReportAvailability();
+    document.querySelector('#details-title').textContent = reportPanel === 'matching-panel' ? 'First person’s birth details' : 'Your birth details';
+    loadCatalogPricing();
+  } else {
+    document.querySelector('#details-title').textContent = appLanguage.t('Your birth details');
+  }
+  workspace.classList.toggle('chat-workspace', isChat);
+  document.body.classList.toggle('chat-page', isChat);
+  detailsPanel.hidden = isChat && !chatBirthDetailsOpen;
+  if (isChat && detailsPanel.nextElementSibling === servicesPanel) detailsPanel.before(servicesPanel);
+  if (!isChat && servicesPanel.nextElementSibling === detailsPanel) servicesPanel.before(detailsPanel);
+  chooseService(isChat ? 'ai-panel' : reportPanel);
+  if (!isChat) chatBirthDetailsOpen = false;
+  if (isChat) {
+    setChatBirthDetails(chatBirthDetailsOpen);
+    chatAstrologerTitle.textContent = appLanguage.t('Chat with {name}',{name:activeAstrologer().name});
+    if (!aiSend.disabled) aiSend.textContent = appLanguage.t('Ask {name}',{name:activeAstrologer().name});
+    loadContextualFollowups();
+  }
+  workspaceTitle.textContent = appLanguage.t(isChat ? 'AI Astrology Chat' : 'Birth Reports');
+  workspaceDescription.textContent = appLanguage.t(isChat
+    ? 'Choose an astrologer and ask about your birth chart.'
+    : 'Create a personalised report from your birth date, time and place.');
+  document.title = appOnboarding ? 'Set up Astrovaish' : isHome ? 'Astrovaish · Personal Vedic Astrology' : (isPredictions ? appLanguage.t('Predictions') : isProfile ? appLanguage.t('My profile') : isSettings ? appLanguage.t('Settings') : workspaceTitle.textContent) + ' · Astrovaish';
+  document.querySelector('.site-settings').toggleAttribute('data-current', isSettings);
+  for (const link of siteLinks) {
+    if ((isHome && link.pathname === '/') || (isChat && link.pathname === '/chat') ||
+        (isReports && link.pathname === '/reports') || (isPredictions && link.pathname === '/predictions') ||
+        (isProfile && link.pathname === '/profile')) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  }
+  if (isProfile) {
+    openProfile();
+    if (routeChanged) focusProfileSection();
+  }
+  if (isReports && routeChanged && new URLSearchParams(location.search).get('edit') === 'birth-details') {
+    birthForm.elements.name.focus();
+  }
+  document.dispatchEvent(new Event('predictions-route'));
 }
 
-function aiBubble(role, content, specialist = aiSpecialist.value) {
+window.addEventListener('astrovaish-chat-foreground', async () => {
+  const user = currentUser;
+  await birthProfileLoad;
+  if (currentUser && currentUser === user && !savedBirthProfile?.birth && !chatBirthDetailsOpen) {
+    beginBirthProfileLoad();
+  }
+});
+
+function navigateTo(path) {
+  if (location.pathname + location.search === path && !location.hash) return;
+  history.pushState(null, '', path);
+  window.scrollTo(0, 0);
+  renderSitePage();
+  if (location.pathname === '/profile' && profileSections.has(new URLSearchParams(location.search).get('section')) && !profileDetails.hidden) return;
+  if (location.pathname === '/reports' && new URLSearchParams(location.search).get('edit') === 'birth-details') return;
+  const heading = location.pathname === '/predictions' ? document.querySelector('#predictions-title')
+    : location.pathname === '/profile' ? document.querySelector('#profile-page-title')
+    : location.pathname === '/settings' ? document.querySelector('#settings-title')
+    : workspace.hidden ? document.querySelector('#home-title') : workspaceTitle;
+  heading.focus({preventScroll:true});
+}
+
+for (const link of document.querySelectorAll('.site-brand, .site-links a, .site-bottom-nav a, .site-settings, #settings-profile a, #profile-edit, #site-home a, .prediction-profile-link')) {
+  link.addEventListener('click', event => {
+    if (androidApp ||
+        event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigateTo(link.pathname + link.search);
+  });
+}
+window.addEventListener('popstate', renderSitePage);
+document.addEventListener('astrovaish-display-language', () => {
+  renderSitePage();
+  if (currentUser && !profilePage.hidden) renderProfileContact();
+});
+
+function aiBubble(role, content) {
   const bubble = document.createElement('div');
   bubble.className = `ai-bubble ${role}`;
   const label = document.createElement('strong');
-  label.textContent = role === 'assistant' ? (astrologerNames[specialist] || 'Astrovaish') : 'You';
-  const text = document.createElement('p');
-  text.textContent = content;
-  if (role === 'assistant' && astrologerPortraits[specialist]) {
+  label.textContent = role === 'assistant' ? activeAstrologer().name : 'You';
+  if (role === 'assistant') {
     const avatar = document.createElement('img');
     avatar.className = 'site-chat-avatar';
-    avatar.src = astrologerPortraits[specialist];
+    avatar.src = activeAstrologer().avatar;
     avatar.alt = '';
     avatar.width = 25;
     avatar.height = 25;
     bubble.append(avatar);
   }
-  bubble.append(label, text);
+  bubble.append(label);
+  const blocks = role === 'assistant' ? content.split(/^##[\t ]+(.+)[\t ]*$/m) : [content];
+  const addText = (parent, text) => {
+    if (!text.trim()) return;
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text.trim();
+    parent.append(paragraph);
+  };
+  addText(bubble, blocks[0]);
+  for (let index = 1; index < blocks.length; index += 2) {
+    const section = document.createElement('section');
+    section.className = 'ai-reply-section';
+    const heading = document.createElement('h3');
+    heading.textContent = blocks[index].trim();
+    section.append(heading);
+    addText(section, blocks[index+1]);
+    bubble.append(section);
+  }
   return bubble;
 }
 
 const astrologerSuggestionTopics = [
+  ['gemstone', /\b(?:gemstones?|diamonds?|red coral|rub(?:y|ies)|sapphires?|emeralds?|pearls?|hessonite|cat.?s eye|which stone)\b|வைரம்|பவளம்|மாணிக்கம்|நீலம்|புஷ்பராகம்|மரகதம்|முத்து|ரத்தின|ரத்தினக்கல்|हीरा|मूंगा|माणिक्य|पुखराज|नीलम|पन्ना|मोती|रत्न/iu],
+  ['finance', /\b(?:financ\w*|money|income|wealth|saving\w*|expenses|debt|salary)\b|வருமானம்|பணம்|செலவு|சேமிப்பு|நிதி|धन|पैसे|बचत|आय|वित्त/iu],
   ['peyarchi', /\b(?:rahu|ketu|peyarchi)\b|ராகு|கேது|பெயர்ச்சி|राहु|केतु|गोचर/iu],
   ['property', /\b(?:property|industrial shed|mortgage|rental)\b|சொத்து|வாடகை|संपत्ति|किराया/iu],
   ['family', /\b(?:family|household)\b|குடும்ப|परिवार|पारिवारिक/iu],
@@ -572,8 +1136,7 @@ const astrologerSuggestionTopics = [
 const astrologerQuestions = {
   en: {
     starter: ['What does my current Dasha suggest I should focus on?'],
-    child: ['What strengths and interests can I help my child explore?', 'How can I support my child’s study habits?'],
-    general: ['What should I be careful about in my current Dasha?', 'When does my next Dasha phase begin, and what may change?'],
+    general: ['Can you explain your last answer in simpler terms?', 'What is one practical next step for this situation?'],
     work: ['What should I focus on to make progress at work over the next few months?', 'Where should I be careful with expenses or new commitments?'],
     property: ['What changes for this property decision in my next Dasha phase?', 'What should I check before moving ahead with this property decision?'],
     family: ['What changes for my family relationships in my next Dasha phase?', 'What could I do now to ease these tensions at home?'],
@@ -582,8 +1145,7 @@ const astrologerQuestions = {
   },
   ta: {
     starter: ['இப்போது நடக்கும் தசையில் நான் எதில் கவனம் செலுத்த வேண்டும்?'],
-    child: ['என் குழந்தையின் திறமைகளையும் ஆர்வங்களையும் எப்படி ஊக்குவிக்கலாம்?', 'என் குழந்தையின் படிப்புப் பழக்கத்தை எப்படி மேம்படுத்த உதவலாம்?'],
-    general: ['இப்போது நடக்கும் தசையில் நான் எதில் கவனமாக இருக்க வேண்டும்?', 'என் தசையின் அடுத்த கட்டம் எப்போது தொடங்கும்? என்ன மாறலாம்?'],
+    general: ['உங்கள் பதிலை இன்னும் எளிமையாக விளக்க முடியுமா?', 'இந்தச் சூழலில் நான் அடுத்து என்ன செய்யலாம்?'],
     work: ['அடுத்த சில மாதங்களில் வேலையில் முன்னேற எதில் கவனம் செலுத்தலாம்?', 'செலவுகள் அல்லது புதிய பொறுப்புகளில் எதில் கவனமாக இருக்க வேண்டும்?'],
     property: ['அடுத்த தசைக் கட்டத்தில் இந்தச் சொத்து வாங்குவது குறித்து என்ன மாறலாம்?', 'இந்தச் சொத்தை வாங்குவதற்கு முன் எதைச் சரிபார்க்க வேண்டும்?'],
     family: ['அடுத்த தசைக் கட்டத்தில் என் குடும்ப உறவுகளில் என்ன மாறலாம்?', 'வீட்டில் இந்தப் பதற்றத்தைக் குறைக்க இப்போது என்ன செய்யலாம்?'],
@@ -592,8 +1154,7 @@ const astrologerQuestions = {
   },
   hi: {
     starter: ['मेरी वर्तमान दशा के अनुसार मुझे किस बात पर ध्यान देना चाहिए?'],
-    child: ['मैं अपने बच्चे की रुचियों और खूबियों को कैसे प्रोत्साहित करूँ?', 'मैं अपने बच्चे की पढ़ाई की आदतें सुधारने में कैसे मदद करूँ?'],
-    general: ['वर्तमान दशा में मुझे किस बात को लेकर सावधान रहना चाहिए?', 'मेरी दशा का अगला दौर कब शुरू होगा और क्या बदल सकता है?'],
+    general: ['क्या आप अपना पिछला जवाब सरल शब्दों में समझा सकते हैं?', 'इस स्थिति में मैं अगला कौन-सा कदम उठा सकता हूँ?'],
     work: ['अगले कुछ महीनों में काम में आगे बढ़ने के लिए किस पर ध्यान दूँ?', 'खर्चों या नई ज़िम्मेदारियों को लेकर कहाँ सावधानी रखूँ?'],
     property: ['अगली दशा में इस संपत्ति की खरीद के लिए क्या बदल सकता है?', 'यह संपत्ति खरीदने से पहले मुझे क्या जाँचना चाहिए?'],
     family: ['अगली दशा में मेरे पारिवारिक रिश्तों में क्या बदल सकता है?', 'घर का तनाव कम करने के लिए मैं अभी क्या कर सकता हूँ?'],
@@ -609,232 +1170,360 @@ function suggestionTopic(question, previousTopic) {
   return refersBack && previousTopic !== 'starter' ? previousTopic : 'general';
 }
 
+const aiFollowups = document.querySelector('#ai-followups');
+const specialistStarters = {
+  arjun:['What career or business opportunity should I focus on now?', 'இப்போது வேலை அல்லது தொழிலில் எதில் கவனம் செலுத்தலாம்?', 'अभी करियर या व्यवसाय में किस अवसर पर ध्यान दूँ?'],
+  lakshmi:['What does my chart suggest about income and savings?', 'என் வருமானம், சேமிப்பு பற்றி ஜாதகம் என்ன சொல்கிறது?', 'आय और बचत के बारे में मेरी कुंडली क्या बताती है?'],
+  ananya:['What should I focus on in my family relationships?', 'குடும்ப உறவுகளில் எதில் கவனம் செலுத்தலாம்?', 'पारिवारिक रिश्तों में मुझे किस बात पर ध्यान देना चाहिए?'],
+  rishi:['What changes when my next Bhukti starts?', 'அடுத்த புத்தி தொடங்கும்போது என்ன மாறும்?', 'मेरी अगली अंतर्दशा शुरू होने पर क्या बदलेगा?']
+};
+let aiFollowupRequest = null;
+let aiFollowupResult = null;
+const followupStones = [
+  [/\bdiamonds?\b|வைரம்|हीरा/giu, ['diamond','வைரம்','हीरा']],
+  [/\b(?:red )?coral\b|பவளம்|मूंगा/giu, ['red coral','சிவப்புப் பவளம்','लाल मूंगा']],
+  [/\brub(?:y|ies)\b|மாணிக்கம்|माणिक्य/giu, ['ruby','மாணிக்கம்','माणिक्य']],
+  [/\byellow sapphire\b|புஷ்பராகம்|पुखराज/giu, ['yellow sapphire','புஷ்பராகம்','पुखराज']],
+  [/\bblue sapphire\b|நீலம்|नीलम/giu, ['blue sapphire','நீலக்கல்','नीलम']],
+  [/\bemeralds?\b|மரகதம்|पन्ना/giu, ['emerald','மரகதம்','पन्ना']],
+  [/\bpearls?\b|முத்து|मोती/giu, ['pearl','முத்து','मोती']]
+];
+
+function contextualFollowups(topic, language, question, reply) {
+  if (topic === 'gemstone') {
+    const languageIndex = {en:0,ta:1,hi:2}[language];
+    const namesIn = text => followupStones.flatMap(([pattern, names]) =>
+      [...text.matchAll(pattern)].map(match => ({name:names[languageIndex], index:match.index})))
+      .sort((a,b) => a.index - b.index).map(({name}) => name);
+    const focus = namesIn(question).at(-1) || namesIn(reply)[0] ||
+      {en:'this gemstone',ta:'இந்த ரத்தினம்',hi:'यह रत्न'}[language];
+    const alternative = [...new Set([...namesIn(reply), ...namesIn(question)])].find(name => name !== focus);
+    const venus = /\bVenus\b|சுக்கிரன்|சுக்கிர|शुक्र/iu.test(reply);
+    if (language === 'ta') return [
+      alternative ? `${focus} மற்றும் ${alternative} குறித்து என் ஜாதகம் என்ன சொல்கிறது?` : `${focus} என் ஜாதகத்திற்குப் பொருந்துமா?`,
+      `${focus} அணிந்தால் எந்த உலோகத்தில் பதிக்கலாம்?`,
+      venus ? 'என் ஜாதகத்தில் சுக்கிரனின் நிலை இந்த ரத்தினத் தேர்வை எப்படிப் பாதிக்கிறது?' : 'என் ஜாதகத்தில் எந்தக் கிரகத்தை வைத்து இந்த ரத்தினத்தை மதிப்பிடுகிறீர்கள்?'
+    ];
+    if (language === 'hi') return [
+      alternative ? `मेरी कुंडली के अनुसार ${focus} और ${alternative} में क्या अंतर है?` : `${focus} मेरी कुंडली के लिए कैसा है?`,
+      `अगर मैं ${focus} पहनूँ, तो किस धातु में जड़वाऊँ?`,
+      venus ? 'मेरी कुंडली में शुक्र की स्थिति इस रत्न के चुनाव पर कैसे असर डालती है?' : 'इस रत्न का आकलन मेरी कुंडली के किस ग्रह से होता है?'
+    ];
+    return [
+      alternative ? `How do ${focus} and ${alternative} compare for my chart?` : `What should I consider if I already wear ${focus}?`,
+      `If I wear ${focus}, does the choice of metal matter?`,
+      venus ? 'How does Venus in my chart affect this gemstone recommendation?' : 'Which planet in my chart matters most for this gemstone?'
+    ];
+  }
+
+  if (topic === 'finance') {
+    const year = question.match(/(?<!\d)20\d{2}(?!\d)/u)?.[0];
+    if (language === 'ta') return [
+      year ? `${year}ஆம் ஆண்டில் சேமிப்புக்கு எந்த மாதங்களில் கவனம் செலுத்தலாம்?` : 'அடுத்த சில மாதங்களில் சேமிப்பை எப்படித் திட்டமிடலாம்?',
+      'பெரிய செலவுகளைத் திட்டமிடும்போது எதைக் கவனிக்கலாம்?',
+      'வருமானம், சேமிப்பு பற்றி என் ஜாதகத்தின் எந்த அமைப்புகள் பேசுகின்றன?'
+    ];
+    if (language === 'hi') return [
+      year ? `${year} में बचत पर ध्यान देने के लिए कौन-से महीने अहम हैं?` : 'अगले कुछ महीनों में मैं अपनी बचत की योजना कैसे बनाऊँ?',
+      'बड़े खर्चों की योजना बनाते समय किस बात पर ध्यान दूँ?',
+      'मेरी कुंडली में आय और बचत किन भावों से जुड़ी हैं?'
+    ];
+    return [
+      year ? `Which months in ${year} should I focus on saving?` : 'What should I focus on to build savings over the next few months?',
+      'What should I consider before making a large financial commitment?',
+      'Which houses in my chart relate to income and savings?'
+    ];
+  }
+  return null;
+}
+
+const chartFollowup = {
+  en: 'Which part of my birth chart points to this?',
+  ta: 'என் பிறப்பு ஜாதகத்தில் எந்த அமைப்பு இதைக் குறிக்கிறது?',
+  hi: 'मेरी जन्म कुंडली का कौन-सा योग इस ओर संकेत करता है?'
+};
+
 function updateAiSuggestion() {
   const language = aiLanguage.value !== 'auto' ? aiLanguage.value
     : /\p{Script=Tamil}/u.test(aiLastAnsweredQuestion) ? 'ta'
       : /\p{Script=Devanagari}/u.test(aiLastAnsweredQuestion) ? 'hi' : 'en';
-  const copy = astrologerQuestions[language];
-  const topic = aiChartSource.value === 'child' ? 'child' : aiLastSuggestionTopic;
-  aiQuestion.placeholder = copy[topic].find(question => question !== aiLastAnsweredQuestion) || '';
+  const topic = aiLastSuggestionTopic;
+  const contextual = contextualFollowups(topic, language, aiLastAnsweredQuestion, aiLastReply);
+  const generated = aiFollowupResult?.key === aiFollowupKey(language) ? aiFollowupResult.questions : [];
+  const starter = topic === 'starter' ? specialistStarters[chatSpecialist]?.[{en:0,ta:1,hi:2}[language]] : null;
+  const questions = generated.length ? generated : contextual ?? (starter ? [starter] : [...astrologerQuestions[language][topic]]);
+  if (!generated.length && !contextual && topic !== 'starter') questions.push(chartFollowup[language]);
+  const rows = [...new Set(questions)].filter(question => question !== aiLastAnsweredQuestion).map(question => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.lang = language;
+    button.textContent = question;
+    button.addEventListener('click', () => {
+      if (aiSend.disabled || aiQuestion.value.trim()) return;
+      sendAiQuestion(question);
+    });
+    return button;
+  });
   aiQuestion.lang = language;
+  aiFollowups.replaceChildren(...rows);
+  updateAiFollowupVisibility();
 }
 
-aiQuestion.addEventListener('keydown', event => {
-  if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing || aiQuestion.value) return;
-  const suggestion = aiQuestion.placeholder;
-  if (!suggestion || aiSend.disabled) return;
-  event.preventDefault();
-  aiQuestion.value = suggestion;
-  aiQuestion.setSelectionRange(suggestion.length, suggestion.length);
+function updateAiFollowupVisibility() {
+  aiFollowups.hidden = aiSend.disabled || Boolean(aiQuestion.value.trim()) || !aiFollowups.childElementCount;
+}
+
+aiQuestion.addEventListener('input', updateAiFollowupVisibility);
+function aiFollowupKey(language) {
+  return JSON.stringify([currentUser?.id, chatSpecialist, language, aiLastAnsweredQuestion, aiLastReply]);
+}
+
+function loadContextualFollowups() {
+  if (location.pathname !== '/chat' || !currentUser || !aiLastAnsweredQuestion || !aiLastReply) return;
+  const language = aiQuestion.lang;
+  const key = aiFollowupKey(language);
+  if (aiFollowupResult?.key === key || aiFollowupRequest?.key === key) return;
+  aiFollowupRequest?.controller.abort();
+  const controller = new AbortController();
+  aiFollowupRequest = { key, controller };
+  requestJson('/api/ai-chat/followups?' + new URLSearchParams({language,specialist:chatSpecialist}), {signal:controller.signal})
+    .then(result => {
+      if (aiFollowupKey(aiQuestion.lang) !== key || result.question !== aiLastAnsweredQuestion ||
+          !Array.isArray(result.questions) || !result.questions.length) return;
+      aiFollowupResult = { key, questions:result.questions };
+      updateAiSuggestion();
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (aiFollowupRequest?.controller === controller) aiFollowupRequest = null;
+    });
+}
+
+aiLanguage.addEventListener('change', () => {
+  updateAiSuggestion();
+  loadContextualFollowups();
 });
-aiLanguage.addEventListener('change', updateAiSuggestion);
 updateAiSuggestion();
 
-function appendAiMessage(item, specialist) {
-  if (!item.answers) {
-    const bubble = aiBubble(item.role, item.content, specialist);
-    if (item.role === 'assistant') bubble.append(reportReplyButton(specialist, item.content, aiLanguage.value));
-    aiChatLog.append(bubble);
-    return bubble;
+function appendAiMessage(item) {
+  const bubble = aiBubble(item.role, item.content);
+  if (item.role === 'assistant') bubble.append(reportReplyButton(chatSpecialist, item.content, aiLanguage.value));
+  aiChatLog.append(bubble);
+}
+
+function chatAtLatest() {
+  return aiChatForm.getBoundingClientRect().top <= window.innerHeight + 120;
+}
+
+function scrollChatToLatest() {
+  if (location.pathname !== '/chat' || aiChatLog.closest('[hidden]')) return;
+  aiChatForm.scrollIntoView({block:'end',behavior:'instant'});
+}
+
+function showAiTyping() {
+  const bubble = document.createElement('div');
+  bubble.className = 'ai-bubble ai-typing';
+  bubble.setAttribute('role', 'status');
+  const label = document.createElement('span');
+  label.className = 'ai-typing-label';
+  label.textContent = activeAstrologer().name + ' is preparing a reply.';
+  bubble.append(label);
+  for (let dot = 0; dot < 3; dot++) {
+    const indicator = document.createElement('span');
+    indicator.className = 'ai-typing-dot';
+    indicator.setAttribute('aria-hidden', 'true');
+    bubble.append(indicator);
   }
-  const group = document.createElement('div');
-  group.className = 'ai-comparison-answers';
-  for (const answer of item.answers) {
-    const bubble = aiBubble('assistant', answer.reply || answer.error, answer.specialist);
-    if (answer.reply) bubble.append(reportReplyButton(answer.specialist, answer.reply, aiLanguage.value));
-    group.append(bubble);
-  }
-  aiChatLog.append(group);
-  return group;
+  aiChatLog.append(bubble);
+  scrollChatToLatest();
+  return bubble;
+}
+
+function chatWelcomeText() {
+  if (!currentUser) return 'Ask what you’d like to understand about your birth chart.';
+  if (savedBirthProfile?.birth) return 'Your saved birth chart is ready. What would you like to explore?';
+  if (savedBirthProfile === null) return 'Add your birth details to ask about your chart.';
+  return 'What would you like to explore about your birth chart?';
+}
+
+function updateChatWelcome() {
+  const welcome = aiChatLog.querySelector('[data-chat-welcome] p');
+  if (welcome) welcome.textContent = chatWelcomeText();
 }
 
 function renderAiHistory(messages) {
   aiChatLog.replaceChildren();
-  const lastReplyIndex = messages.findLastIndex(item => item.role === 'assistant' && (!item.answers || item.answers.some(answer => answer.reply)));
+  const lastReplyIndex = messages.findLastIndex(item => item.role === 'assistant');
   const answered = messages.slice(0, Math.max(0, lastReplyIndex)).filter(item => item.role === 'user');
   aiLastAnsweredQuestion = answered.at(-1)?.content || '';
+  aiLastReply = messages[lastReplyIndex]?.content || '';
   aiLastSuggestionTopic = answered.reduce((topic, item) => suggestionTopic(item.content, topic), 'starter');
   updateAiSuggestion();
+  loadContextualFollowups();
   if (!messages.length) {
-    const prompt = aiSpecialist.value === 'compare'
-      ? 'Ask one question to see all three answers together.'
-      : 'Complete your birth details, then ask what you would like to understand.';
-    const welcome = aiBubble('assistant', prompt);
+    const welcome = aiBubble('assistant', chatWelcomeText());
     welcome.dataset.chatWelcome = '';
     aiChatLog.append(welcome);
     return;
   }
-  messages.forEach(item => appendAiMessage(item, aiSpecialist.value));
-  aiChatLog.scrollTop = aiChatLog.scrollHeight;
+  messages.forEach(appendAiMessage);
 }
 
-function aiThread(specialist) {
-  if (!aiThreads.has(specialist)) aiThreads.set(specialist, { messages:[], loaded:false, request:null });
-  return aiThreads.get(specialist);
-}
-
-async function loadAiHistory(specialist = aiSpecialist.value, render = true) {
+async function loadAiHistory(render = true) {
+  const specialist = chatSpecialist;
   const user = currentUser;
-  const thread = aiThread(specialist);
-  if (render && aiSpecialist.value === specialist) renderAiHistory(thread.messages);
-  if (!user || specialist === 'compare' || thread.loaded || thread.messages.length) return thread;
+  const thread = activeAiThread();
+  if (render) renderAiHistory(thread.messages);
+  if (!currentUser || thread.loaded || thread.messages.length) return thread;
   if (!thread.request) {
-    thread.request = requestJson(`/api/ai-chat/history?specialist=${encodeURIComponent(specialist)}`)
+    thread.request = requestJson('/api/ai-chat/history?specialist=' + specialist)
       .then(result => {
         if (currentUser !== user) return;
         thread.messages = result.messages || [];
         thread.loaded = true;
-        if (aiSpecialist.value === specialist) renderAiHistory(thread.messages);
       })
       .catch(() => {})
       .finally(() => { thread.request = null; });
   }
   await thread.request;
+  if (render && currentUser === user && chatSpecialist === specialist && !aiSend.disabled) {
+    renderAiHistory(thread.messages);
+  }
   return thread;
 }
 
-function updateAiChartSource() {
-  const child = aiChartSource.value === 'child';
-  const needsGender = ['astro-chat', 'compare'].includes(aiSpecialist.value);
-  aiChildFields.hidden = !child;
-  aiChildFields.disabled = !child;
-  aiChildGenderLabel.hidden = !needsGender;
-  aiChildGender.disabled = !needsGender;
-  aiChildGender.required = needsGender;
-}
-
-aiChartSource.addEventListener('change', () => {
-  aiLastAnsweredQuestion = '';
-  aiLastSuggestionTopic = 'starter';
-  updateAiChartSource();
-  updateAiSuggestion();
-});
-aiChildPlace.addEventListener('input', () => {
-  clearTimeout(aiChildPlaceTimer);
-  aiChildPlaceRequest?.abort();
-  const query = aiChildPlace.value.trim();
-  if (aiChildMatches.some(place => place.place === query)) return;
-  aiChildMatches = [];
-  aiChildPlaces.replaceChildren();
-  if (query.length < 2) return;
-  aiChildPlaceTimer = setTimeout(async () => {
-    aiChildPlaceRequest = new AbortController();
-    try {
-      const result = await requestJson(`/api/places?query=${encodeURIComponent(query)}`, { signal:aiChildPlaceRequest.signal });
-      if (aiChildPlace.value.trim() !== query) return;
-      aiChildMatches = result.places.filter(place => place.timeZone);
-      aiChildPlaces.replaceChildren(...aiChildMatches.map(place => new Option(place.place, place.place)));
-    } catch (error) {
-      if (error.name !== 'AbortError') message(aiMessage, error.message, 'error');
-    }
-  }, 350);
-});
-
-function childBirthPayload() {
-  const values = new FormData(aiChatForm);
-  const match = aiChildMatches.find(place => place.place === String(values.get('child-place')).trim());
-  if (!match) throw new Error('Choose the child’s birthplace from the suggestions.');
-  const [year, month, day] = values.get('child-date').split('-').map(Number);
-  const [hour, min] = values.get('child-time').split(':').map(Number);
-  return { gender:values.get('child-gender'), childBirth:{ ...match, year, month, day, hour, min } };
-}
-
-aiSpecialist.addEventListener('change', () => {
-  updateAiChartSource();
-  const specialist = aiSpecialist.value;
-  aiSend.textContent = specialist === 'compare' ? 'Compare answers' : `Ask ${astrologerNames[specialist]}`;
-  aiModeNote.textContent = {
-    'rishi-dev':'Ask one focused question about your birth chart or current Dasha.',
-    meera:'Your question, Meera chat history, and relevant chart details are shared with the AI service that writes her replies.',
-    'astro-chat':'Your birth details and question are shared with the astrology service that calculates your chart and writes Arjun’s replies.',
-    compare:'Each astrologer reads the same chart independently. Astrovaish’s AI and astrology services process your question. Comparisons stay in this tab until you refresh or sign out.'
-  }[specialist];
+function selectChatAstrologer(specialist) {
+  if (aiSend.disabled || chatSpecialist === specialist || !chatAstrologers.has(specialist)) return;
+  document.dispatchEvent(new Event('astrovaish-astrologer-change'));
+  chatSpecialist = specialist;
+  const astrologer = activeAstrologer();
+  chatAstrologerTitle.textContent = appLanguage.t('Chat with {name}',{name:astrologer.name});
+  chatAstrologerTitle.previousElementSibling.src = astrologer.avatar;
+  aiSend.textContent = appLanguage.t('Ask {name}',{name:astrologer.name});
+  for (const option of astrologerButtons) option.setAttribute('aria-pressed', String(option.dataset.astrologer === specialist));
+  aiQuestion.value = '';
+  homeQuestionDraft = '';
+  aiFollowupRequest?.controller.abort();
+  aiFollowupResult = null;
   message(aiMessage);
+  document.dispatchEvent(new Event('astrovaish-astrologer-selected'));
   loadAiHistory();
-});
+}
 
-async function askAstrologer(details, question, specialist, language) {
+for (const button of astrologerButtons) {
+  button.addEventListener('click', () => {
+    const specialist = button.dataset.astrologer;
+    selectChatAstrologer(specialist);
+    if (chatSpecialist !== specialist) return;
+    const url = new URL(location.href);
+    url.searchParams.set('astrologer', specialist);
+    history.replaceState(null, '', url);
+    renderedRoute = url.pathname + url.search;
+  });
+}
+
+async function askAstrologer(details, question, language, voice, signal) {
   const user = currentUser;
-  const comparing = specialist === 'compare';
   aiSend.disabled = true;
-  aiSpecialist.disabled = true;
   aiLanguage.disabled = true;
-  aiChartSource.disabled = true;
-  let questionBubble;
+  let typing;
   try {
-    const thread = await loadAiHistory(specialist, false);
-    if (currentUser !== user || aiSpecialist.value !== specialist) return;
+    const hadHistory = activeAiThread().loaded;
+    const thread = await loadAiHistory(false);
+    if (currentUser !== user || signal?.aborted) return;
+    if (!hadHistory && thread.loaded) renderAiHistory(thread.messages);
     aiChatLog.querySelector('[data-chat-welcome]')?.remove();
     const entry = { role:'user', content:question };
-    thread.messages.push(entry);
-    questionBubble = appendAiMessage(entry, specialist);
-    aiChatLog.scrollTop = aiChatLog.scrollHeight;
-    message(aiMessage, comparing ? 'Preparing three answers…' : `${astrologerNames[specialist]} is preparing your answer…`);
-    if (!comparing && !details.childBirth) await saveActiveProfile(details);
+    if (!voice) {
+      thread.messages.push(entry);
+      appendAiMessage(entry);
+    }
+    typing = showAiTyping();
+    if (!voice && details !== savedBirthProfile) await saveActiveProfile(details);
+    if (currentUser !== user) return;
     const result = await requestJson('/api/ai-chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ birth:details.birth, childBirth:details.childBirth, gender:details.gender, question, specialist, language })
+      signal,
+      body:JSON.stringify({ birth:details.birth, gender:details.gender,
+        question, specialist:chatSpecialist, language, voice })
     });
-    if (currentUser !== user) return;
-    if (result.needsChildChart) {
-      aiChartSource.value = 'child';
-      aiLastAnsweredQuestion = '';
-      aiLastSuggestionTopic = 'starter';
-      updateAiChartSource();
-      updateAiSuggestion();
-      message(aiMessage, result.reply);
-      aiChatForm.elements['child-date'].focus();
-      return;
-    }
-    if (comparing) {
-      const entry = { role:'assistant', answers:result.answers };
+    if (currentUser !== user || signal?.aborted) return;
+    if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error(activeAstrologer().name + ' could not prepare a reply.');
+    const followReply = chatAtLatest();
+    typing.remove();
+    if (voice) {
       thread.messages.push(entry);
-      appendAiMessage(entry, specialist);
-      message(aiMessage,result.answers.every(answer => answer.reply) ? 'All answers ready.' : 'One or more answers are unavailable.');
-    } else {
-      const entry = { role:'assistant', content:result.reply };
-      thread.messages.push(entry);
-      appendAiMessage(entry, specialist);
-      message(aiMessage, 'Answer ready.', 'success');
+      appendAiMessage(entry);
     }
+    const answer = { role:'assistant', content:result.reply };
+    thread.messages.push(answer);
+    appendAiMessage(answer);
+    message(aiMessage, 'Answer ready.', 'success');
     if (aiQuestion.value.trim() === question) aiQuestion.value = '';
-    if (!comparing || result.answers.some(answer => answer.reply)) {
-      aiLastAnsweredQuestion = question;
-      aiLastSuggestionTopic = suggestionTopic(question, aiLastSuggestionTopic);
-      updateAiSuggestion();
-    }
+    aiLastAnsweredQuestion = question;
+    aiLastReply = result.reply;
+    aiLastSuggestionTopic = suggestionTopic(question, aiLastSuggestionTopic);
+    updateAiSuggestion();
+    loadContextualFollowups();
+    if (followReply) requestAnimationFrame(scrollChatToLatest);
+    return result.reply;
   } catch (error) {
+    if (voice) throw error;
     if (currentUser === user) message(aiMessage, error.message, 'error');
   } finally {
+    typing?.remove();
     aiSend.disabled = false;
-    aiSpecialist.disabled = false;
     aiLanguage.disabled = false;
-    aiChartSource.disabled = false;
-    if (currentUser === user && questionBubble) {
-      aiChatLog.scrollTop = comparing
-        ? aiChatLog.scrollTop + questionBubble.getBoundingClientRect().top - aiChatLog.getBoundingClientRect().top - aiChatLog.clientTop
-        : aiChatLog.scrollHeight;
-    }
   }
 }
 
-aiChatForm.addEventListener('submit', async event => {
+aiChatForm.addEventListener('submit', event => {
   event.preventDefault();
-  const question = aiQuestion.value.trim();
-  const specialist = aiSpecialist.value;
-  const language = aiLanguage.value;
-  aiSend.disabled = true;
-  aiSpecialist.disabled = true;
-  aiLanguage.disabled = true;
-  aiChartSource.disabled = true;
-  message(aiMessage, 'Checking your birth details…');
-  try {
-    const details = aiChartSource.value === 'child' ? childBirthPayload() : await birthPayload();
-    message(aiMessage);
-    await withVerifiedAccount(() => askAstrologer(details, question, specialist, language));
-  } catch (error) { message(aiMessage, error.message, 'error'); }
-  finally { aiSend.disabled = false; aiSpecialist.disabled = false; aiLanguage.disabled = false; aiChartSource.disabled = false; }
+  sendAiQuestion(aiQuestion.value.trim());
 });
+
+async function sendAiQuestion(question, language = aiLanguage.value, voice = false, signal) {
+  if (aiSend.disabled || !question) return;
+  const specialist = chatSpecialist;
+  if (!voice) document.dispatchEvent(new Event('meera-typed-turn'));
+  return withVerifiedAccount(async () => {
+    if (specialist !== chatSpecialist || aiSend.disabled) return;
+    aiSend.disabled = true;
+    aiLanguage.disabled = true;
+    astrologerPicker.disabled = true;
+    updateAiFollowupVisibility();
+    message(aiMessage, 'Checking your birth details…');
+    try {
+      await birthProfileLoad;
+      if (signal?.aborted) return;
+      if (!savedBirthProfile?.birth && !birthForm.checkValidity()) await beginBirthProfileLoad();
+      if (signal?.aborted) return;
+      const saved = savedBirthProfile?.birth && !chatBirthDetailsOpen ? savedBirthProfile : null;
+      if (!saved && !birthForm.checkValidity()) {
+        if (savedBirthProfile === undefined) throw new Error('Your saved birth details couldn’t be loaded. Please try again.');
+        setChatBirthDetails(true);
+        const missingBirth = 'Add your birth details to ask ' + activeAstrologer().name + ' about your chart.';
+        message(aiMessage, missingBirth);
+        if (!aiQuestion.value.trim()) aiQuestion.value = question;
+        birthForm.reportValidity();
+        if (voice) throw new Error(missingBirth);
+        return;
+      }
+      const details = saved || await birthPayload();
+      message(aiMessage);
+      return await askAstrologer(details, question, language, voice, signal);
+    } catch (error) {
+      if (voice) throw error;
+      message(aiMessage, error.message, 'error');
+    }
+    finally {
+      aiSend.disabled = false;
+      aiLanguage.disabled = false;
+      astrologerPicker.disabled = false;
+      updateAiFollowupVisibility();
+    }
+  });
+}
 
 kundliLanguage.addEventListener('change',()=>{
   kundliDownload.hidden=true;
@@ -885,54 +1574,162 @@ async function downloadResponse(response, filename) {
   const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=filename; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
-const wealthButton = document.querySelector('#wealth-button');
-const wealthLanguage = document.querySelector('#wealth-language');
-const wealthMessage = document.querySelector('#wealth-message');
+const catalogGenerate = document.querySelector('#catalog-generate');
+const catalogDownload = document.querySelector('#catalog-download');
+const catalogStatus = document.querySelector('#catalog-status');
+const partnerForm = document.querySelector('#partner-birth');
+const partnerPlace = partnerForm.elements.place;
+const partnerOptions = document.querySelector('#partner-place-options');
+const partnerStatus = document.querySelector('[data-partner-place-status]');
+let currentPrices;
+let priceRequest;
+let pendingReport;
+let partnerMatches = [];
+let partnerTimer;
+let partnerRequest;
 
-wealthButton.addEventListener('click', async () => {
-  const language = wealthLanguage.value;
-  if (!currentUser && !birthForm.reportValidity()) {
-    message(wealthMessage,'Complete your birth details first.','error');
-    return;
+function applyReportAvailability() {
+  const annual = reportPanel === 'horoscope-2027-panel';
+  const offer = currentPrices?.['horoscope-2027'];
+  const languages = offer?.languages ?? ['en'];
+  for (const option of catalogLanguage.options) {
+    option.hidden = option.disabled = annual && !languages.includes(option.value);
   }
-  await withVerifiedAccount(async () => {
-    const user = currentUser;
-    wealthButton.disabled = true;
-    wealthLanguage.disabled = true;
-    message(wealthMessage,'Preparing your Wealth & Finance PDF…');
-    const request = requestId => fetch('/api/wealth-report',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language,requestId})
-    });
-    try {
-      let response = await request();
-      if (response.status === 409) {
-        const details = await birthPayload();
-        if (currentUser !== user) return;
-        await saveActiveProfile(details);
-        if (currentUser !== user) return;
-        response = await request();
-      }
-      for (let attempt=0; response.status === 202 && attempt<40; attempt++) {
-        const { requestId } = await response.json();
-        await new Promise(resolve => setTimeout(resolve,3000));
-        if (currentUser !== user) return;
-        response = await request(requestId);
-      }
-      if (currentUser !== user) return;
-      if (response.status === 202) {
-        message(wealthMessage,'Your report is still processing. Use the download button again to check.');
-        return;
-      }
-      await downloadResponse(response,'astrovaish-wealth-report.pdf');
-      message(wealthMessage,'Your Wealth Report has downloaded.','success');
-    } catch (error) {
-      if (currentUser === user) message(wealthMessage,error.message,'error');
-    } finally {
-      wealthButton.disabled = false;
-      wealthLanguage.disabled = false;
+  if (catalogLanguage.selectedOptions[0]?.disabled) catalogLanguage.value = 'en';
+  const unavailable = annual && offer?.available === false;
+  document.querySelector('#annual-report-status').hidden = !unavailable;
+  const doshas = reportPanel === 'doshas-remedies-panel' &&
+    currentPrices?.['doshas-remedies']?.available === false;
+  document.querySelector('#dosha-report-status').hidden = !doshas;
+  if (unavailable || doshas) reportOrder.hidden = true;
+}
+
+function loadCatalogPricing() {
+  if (currentPrices || priceRequest) return;
+  priceRequest = requestJson('/api/report-catalog').then(result => {
+    currentPrices = result;
+    for (const card of serviceTabs) {
+      card.querySelector('[data-report-price]').textContent = result[card.dataset.reportType]?.label || '';
     }
-  });
+    applyReportAvailability();
+  }).catch(() => {}).finally(() => { priceRequest = null; });
+}
+
+function resetCatalogDownload() {
+  catalogDownload.hidden = true;
+  catalogDownload.removeAttribute('href');
+  message(catalogStatus);
+}
+
+document.querySelector('[data-open-legacy-kundli]').addEventListener('click', () => {
+  reportPanel = 'kundli-panel';
+  renderSitePage();
+  document.querySelector('#kundli-panel button').focus();
 });
+catalogLanguage.addEventListener('change', resetCatalogDownload);
+catalogChartLayout.addEventListener('change', resetCatalogDownload);
+birthForm.addEventListener('input', resetCatalogDownload);
+partnerForm.addEventListener('input', resetCatalogDownload);
+
+partnerPlace.addEventListener('input', () => {
+  clearTimeout(partnerTimer);
+  partnerRequest?.abort();
+  const query = partnerPlace.value.trim();
+  if (partnerMatches.some(match => match.place === query)) return;
+  partnerMatches = [];
+  partnerOptions.replaceChildren();
+  partnerStatus.textContent = 'Type a town or city, then choose a match.';
+  if (query.length < 2) return;
+  partnerTimer = setTimeout(async () => {
+    partnerRequest = new AbortController();
+    try {
+      const result = await requestJson('/api/places?query=' + encodeURIComponent(query),{signal:partnerRequest.signal});
+      if (partnerPlace.value.trim() !== query) return;
+      partnerMatches = result.places.filter(place => place.timeZone);
+      partnerOptions.replaceChildren(...partnerMatches.map(place => new Option(place.place)));
+      partnerStatus.textContent = partnerMatches.length ? 'Choose the birthplace from the suggestions.' : 'No match. Try a nearby city.';
+    } catch (error) {
+      if (error.name !== 'AbortError') partnerStatus.textContent = 'Place suggestions are temporarily unavailable.';
+    }
+  },350);
+});
+
+async function catalogPerson(form, place) {
+  if (!form.reportValidity()) throw new Error('Complete the birth details first.');
+  const values = new FormData(form);
+  const query = String(values.get('place')).trim();
+  if (!place?.timeZone) {
+    const {places} = await requestJson('/api/places?query=' + encodeURIComponent(query.split(',')[0].trim()));
+    const canonical = value => value.trim().toLowerCase();
+    place = places.find(match => canonical(match.place) === canonical(query) && match.timeZone);
+  }
+  if (!place?.timeZone) {
+    form.elements.place.focus();
+    throw new Error('Choose the birthplace from the suggestions so the local time can be calculated.');
+  }
+  const [year,month,day] = values.get('date').split('-').map(Number);
+  const [hour,min] = values.get('time').split(':').map(Number);
+  return {name:values.get('name'),gender:values.get('gender'),birth:{
+    day,month,year,hour,min,place:place.place,lat:place.lat,lon:place.lon,timeZone:place.timeZone
+  }};
+}
+
+async function generateCatalogReport(input) {
+  if (pendingReport) return;
+  const owner = currentUser;
+  const signature = JSON.stringify(input);
+  const controls = [catalogGenerate,catalogLanguage,catalogChartLayout,...serviceTabs,...birthForm.elements,...partnerForm.elements]
+    .filter(element => 'disabled' in element && !element.disabled);
+  for (const control of controls) control.disabled = true;
+  message(catalogStatus,'Preparing your illustrated PDF…');
+  catalogGenerate.disabled = true;
+  pendingReport = true;
+  try {
+    let result = await requestJson('/api/birth-reports',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:signature
+    });
+    const path = '/api/birth-reports/' + result.id;
+    const translating = input.report === 'horoscope-2027' && input.language !== 'en';
+    const deadline = Date.now() + (translating ? 12 * 60_000 : 290_000);
+    while (result.status === 'running' && currentUser === owner && Date.now()<deadline) {
+      await new Promise(resolve=>setTimeout(resolve,3300));
+      result = await requestJson(path);
+    }
+    if (currentUser !== owner) return;
+    if (result.status !== 'ready') throw new Error(result.error || 'The report is still being prepared. Generate again to check its status.');
+    catalogDownload.href = path + '/download';
+    catalogDownload.hidden = false;
+    message(catalogStatus,'Your PDF is ready.','success');
+  } catch (error) {
+    if (currentUser === owner) message(catalogStatus,error.message,'error');
+  } finally {
+    pendingReport = false;
+    for (const control of controls) control.disabled = false;
+    catalogGenerate.disabled = false;
+  }
+}
+
+catalogGenerate.addEventListener('click', async () => {
+  if (catalogGenerate.disabled) return;
+  const report = serviceTabs.find(card => card.dataset.panel===reportPanel)?.dataset.reportType;
+  if (!report) return;
+  catalogGenerate.disabled = true;
+  resetCatalogDownload();
+  try {
+    const selected = lastGeocode?.query === placeInput.value.trim() ? lastGeocode : null;
+    const profile = await catalogPerson(birthForm,selected);
+    if (report==='matching') profile.partner = await catalogPerson(partnerForm,
+      partnerMatches.find(place=>place.place===partnerPlace.value.trim()));
+    await withVerifiedAccount(() => generateCatalogReport({
+      ...profile,report,language:catalogLanguage.value,chartLayout:catalogChartLayout.value
+    }));
+  } catch (error) {
+    message(catalogStatus,error.message,'error');
+  } finally {
+    catalogGenerate.disabled = false;
+  }
+});
+renderSitePage();
 
 kundliDownload.addEventListener('click', async () => {
   if(!kundliUrl)return; kundliDownload.disabled=true; message(kundliMessage,'Downloading your Kundli…');
@@ -949,7 +1746,7 @@ async function generateRahu(details, {language,interpretation}) {
   rahuLanguage.disabled=true;
   rahuInterpretation.disabled=true;
   message(rahuMessage,interpretation==='claude'
-    ? 'Calculating your chart and writing the Claude interpretation…'
+    ? 'Calculating your chart and preparing your reading…'
     : 'Calculating natal and current Rahu–Ketu positions…');
   try {
     const response=await fetch('/api/rahu-ketu-report',{
@@ -1056,7 +1853,7 @@ function renderNumerology(parent, data) {
     forecastText(parent,'h4',label);
     forecastText(parent,'p',numbers.length ? numbers.join(', ') : 'None listed');
   }
-  forecastText(parent,'p','These are AstrologyAPI’s traditional numerology associations. Use them as personal preferences.');
+  forecastText(parent,'p','These are traditional numerology associations. Use them as personal preferences.');
 }
 
 async function generateForecast(button) {
@@ -1109,9 +1906,15 @@ forecastButtons.forEach(button=>button.addEventListener('click',()=>withVerified
 
 const goToAccountDeletion = new URLSearchParams(location.search).get('delete-account') === '1';
 requestJson('/api/auth/me').then(result => {
-  showUser(result.user);
+  showUser(result.user,result.preferences);
+  if (appOnboarding) return finishAppOnboarding(result.user);
   if (goToAccountDeletion) openAccountDeletion();
+  else if (location.pathname === '/profile') {
+    openProfile();
+    focusProfileSection();
+  }
 }).catch(() => {
   showSignedOut();
-  if (goToAccountDeletion) openOtp(openAccountDeletion, 'Sign in to delete your account');
+  if (appOnboarding) openOtp(null,'Welcome to Astrovaish');
+  else if (goToAccountDeletion) openOtp(openAccountDeletion, 'Sign in to delete your account');
 });

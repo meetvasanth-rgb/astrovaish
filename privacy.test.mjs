@@ -34,6 +34,62 @@ test('privacy and account deletion are available on public pages', async () => {
   assert.match(deletion.data,/href="\/\?delete-account=1"/);
 });
 
+test('changing contacts requires a fresh account-bound code and keeps the existing profile', async t => {
+  const previousTestMode = process.env.OTP_TEST_MODE;
+  process.env.OTP_TEST_MODE = 'true';
+  t.after(() => {
+    if (previousTestMode === undefined) delete process.env.OTP_TEST_MODE;
+    else process.env.OTP_TEST_MODE = previousTestMode;
+  });
+  const createOtpAccount = async (channel, contact) => {
+    const {challengeId} = await requestOtp({channel,contact,name:'Test profile'});
+    return verifyOtp({challengeId,code:'123456'});
+  };
+  const phone = '+12025550142';
+  const email = 'changed-contact@example.test';
+  const account = await createOtpAccount('sms', phone);
+  const other = await createOtpAccount('email', 'other-contact@example.test');
+  const [session, otherSession] = await Promise.all([createSession(account.id), createSession(other.id)]);
+  const app = createServer();
+  const request = (method, url, body, token = session.token) => requestFrom(app,method,url,body,token);
+  const start = (field, contact, token) => request('POST','/api/account/contact-code',{field,contact},token);
+  const finish = (challengeId, code = '123456', token) => request('PUT','/api/account/contact',{challengeId,code},token);
+  const me = async token => (await request('GET','/api/auth/me',undefined,token)).data.user;
+  await saveBirthProfile(account.id,{name:'Saved chart'});
+
+  assert.equal((await start('email',email,null)).status,401);
+  const missing = await finish('00000000-0000-0000-0000-000000000000');
+  assert.equal(missing.status,400);
+  const sent = await start('email',email);
+  assert.equal(sent.status,200);
+  assert.equal(sent.data.testCode,undefined);
+  assert.equal((await me()).email,null);
+  assert.equal((await start('phone','+12025550143')).status,400);
+  assert.equal((await finish(sent.data.challengeId,'123456',otherSession.token)).status,400);
+  assert.equal((await request('POST','/api/auth/otp/verify',{challengeId:sent.data.challengeId,code:'123456'})).status,400);
+  assert.equal((await finish(sent.data.challengeId,'111111')).status,400);
+  const added = await finish(sent.data.challengeId);
+  assert.equal(added.status,200);
+  assert.deepEqual(added.data.user,{id:account.id,name:account.name,email,phone});
+  assert.equal((await finish(sent.data.challengeId)).status,400);
+  assert.equal((await me()).email,email);
+  assert.equal((await createOtpAccount('email',email)).id,account.id);
+
+  const newPhone = '+12025550144';
+  const sms = await start('phone',newPhone);
+  assert.equal(sms.status,200);
+  assert.equal((await finish(sms.data.challengeId)).status,200);
+  assert.equal((await createOtpAccount('sms',newPhone)).id,account.id);
+  assert.notEqual((await createOtpAccount('sms',phone)).id,account.id);
+  assert.deepEqual(await loadBirthProfile(account.id),{name:'Saved chart'});
+  assert.equal((await start('email',email)).status,400);
+  const duplicate = await start('email',other.email);
+  assert.equal(duplicate.status,200);
+  assert.match((await finish(duplicate.data.challengeId)).data.error,/already linked/);
+  assert.equal((await me()).email,email);
+  assert.equal((await me(otherSession.token)).email,other.email);
+});
+
 test('deletion verifies the account and code purpose, then removes its profile, chat, sessions and reports', async t => {
   const oldTestMode = process.env.OTP_TEST_MODE;
   const oldToken = process.env.ASTROLOGY_ACCESS_TOKEN;

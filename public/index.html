@@ -2,114 +2,367 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Astrovaish · Personal Vedic Astrology</title>
-  <meta name="description" content="Personal Kundli reports, Rahu–Ketu guidance and daily Vedic forecasts.">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/otp.css?v=4">
-  <link rel="stylesheet" href="/site.css">
+  <meta name="description" content="Generate a Vedic astrology report from your birth details or ask an AI astrologer about your chart.">
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/otp.css?v=15">
+  <link rel="stylesheet" href="/site.css?v=39">
+  <link rel="stylesheet" href="/predictions.css?v=12">
+  <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
+  <script src="/app-shell.js?v=2" defer></script>
+  <script src="/home-gallery.js?v=5" defer></script>
   <script src="/reply-report.js" defer></script>
-  <script src="/app-otp.js?v=23" defer></script>
+  <script src="/app-language.js?v=1" defer></script>
+  <script src="/app-otp.js?v=63" defer></script>
+  <script src="/meera-voice.js?v=27" defer></script>
+  <script src="/predictions.js?v=17" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
     <div class="site-nav">
-      <a href="/" class="site-brand"><span class="site-logo" aria-hidden="true">✦</span> Astrovaish</a>
+      <a href="/" class="site-brand"><img src="/astrovaish-deepam-logo.webp" width="200" height="60" alt="Astrovaish"></a>
       <nav aria-label="Main navigation" class="site-links">
-        <a href="#app-workspace" data-open-service="kundli-panel">Kundli</a>
-        <a href="#app-workspace" data-open-service="rahu-panel">Rahu–Ketu</a>
-        <a href="#app-workspace" data-open-service="forecast-panel">Forecasts</a>
-        <a href="#astrologers">Astrologers</a>
-        <a href="/tarot">Tarot</a>
+        <a href="/reports">Birth Reports</a>
+        <a href="/predictions">Predictions</a>
+        <a href="/chat">AI Astrology Chat</a>
       </nav>
-      <button id="account-button" class="account-button" type="button" aria-haspopup="dialog">Sign in</button>
+      <div class="site-account-actions">
+        <button id="account-button" class="account-button" type="button" aria-haspopup="dialog" hidden>Sign in</button>
+        <a class="site-settings" href="/settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.6 2.4-2 .9-2.2-.9-2 3.4 1.7 1.8v2.8l-1.7 1.8 2 3.4 2.2-.9 2 .9L9 21h6l.6-2.4 2-.9 2.2.9 2-3.4-1.7-1.8v-2.8l1.7-1.8-2-3.4-2.2.9-2-.9L15 3z"/><circle cx="12" cy="12" r="3"/></svg>
+        </a>
+      </div>
     </div>
   </header>
   <div class="shell">
     <main id="main-content">
-      <section class="site-hero" aria-labelledby="home-title">
-        <div class="site-hero-copy">
-          <h1 id="home-title">Vedic astrology,<br><span>made personal.</span></h1>
-          <p>Explore your birth chart, see what’s changing, and ask an AI astrologer what it means for you.</p>
-          <div class="site-actions">
-            <a class="site-action" href="#app-workspace" data-open-service="kundli-panel">Create my Kundli</a>
-            <a class="site-text-link" href="#astrologers">Meet the astrologers <span aria-hidden="true">→</span></a>
+      <div id="site-home">
+        <section class="site-hero" aria-labelledby="home-title">
+          <h1 id="home-title" class="home-visually-hidden" tabindex="-1">Astrovaish Vedic Astrology</h1>
+          <div id="home-hero-slides" role="group" aria-label="Featured cards" tabindex="0">
+            <article class="home-gallery-card home-gallery-kundli" aria-labelledby="gallery-kundli-title" data-hero-slide>
+              <picture>
+                <source media="(max-width: 600px)" srcset="/site-perumal-portrait.webp">
+                <img src="/site-perumal-banner.webp" width="1536" height="512" fetchpriority="high" alt="">
+              </picture>
+              <div class="home-gallery-copy">
+                <h2 id="gallery-kundli-title">Full Horoscope</h2>
+                <p>Explore your birth chart, dashas and guidance across life.</p>
+                <a href="/reports?report=vedic-life">Generate My Kundli <span aria-hidden="true">→</span></a>
+              </div>
+            </article>
+            <article class="home-gallery-card home-gallery-chat" aria-labelledby="gallery-chat-title" data-hero-slide hidden>
+              <picture>
+                <img src="/site-arunachaleswarar.webp" width="768" height="960" alt="">
+              </picture>
+              <div class="home-gallery-copy">
+                <h2 id="gallery-chat-title">Chat with Meera</h2>
+                <p>Ask about your birth chart or a question on your mind.</p>
+                <a href="/chat?astrologer=meera">Start a Chat <span aria-hidden="true">→</span></a>
+              </div>
+            </article>
+            <article class="home-gallery-card home-gallery-annual" aria-labelledby="gallery-annual-title" data-hero-slide hidden>
+              <picture>
+                <img src="/site-ganesha-colour.webp" width="768" height="960" alt="">
+              </picture>
+              <div class="home-gallery-copy">
+                <h2 id="gallery-annual-title">2027 Horoscope</h2>
+                <p>Your year in work, money and relationships.</p>
+                <a href="/reports?report=horoscope-2027">Explore 2027 <span aria-hidden="true">→</span></a>
+              </div>
+            </article>
+          </div>
+          <div class="home-astrologer-controls home-hero-controls" role="group" aria-label="Featured banner controls" hidden>
+            <button type="button" data-hero-playback aria-controls="home-hero-slides" aria-label="Pause automatic rotation">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="gallery-pause-icon" d="M8 5v14m8-14v14"/><path class="gallery-play-icon" d="m8 5 11 7-11 7z"/></svg>
+            </button>
+          </div>
+        </section>
+        <section class="home-astrologers" aria-labelledby="home-astrologers-title">
+          <div class="home-section-heading">
+            <h2 id="home-astrologers-title">AI Astrologers</h2>
+            <div class="home-astrologer-controls" role="group" aria-label="Astrologer gallery controls" hidden>
+              <button type="button" data-gallery-playback aria-controls="home-astrologer-track" aria-label="Pause automatic scrolling">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path class="gallery-pause-icon" d="M8 5v14m8-14v14"/><path class="gallery-play-icon" d="m8 5 11 7-11 7z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="home-astrologer-track" class="home-astrologer-track">
+            <a href="/chat?astrologer=meera">
+              <img src="/site-meera.webp" width="640" height="640" alt="">
+              <span><strong>Meera</strong><small>General astrology</small></span>
+            </a>
+            <a href="/chat?astrologer=arjun">
+              <img src="/site-arjun.webp?v=2" width="640" height="640" alt="">
+              <span><strong>Arjun</strong><small>Career &amp; business</small></span>
+            </a>
+            <a href="/chat?astrologer=lakshmi">
+              <img src="/site-lakshmi.webp" width="420" height="420" alt="">
+              <span><strong>Lakshmi</strong><small>Wealth &amp; finance</small></span>
+            </a>
+            <a href="/chat?astrologer=ananya">
+              <img src="/site-ananya.webp" width="420" height="420" alt="">
+              <span><strong>Ananya</strong><small>Marriage &amp; family</small></span>
+            </a>
+            <a href="/chat?astrologer=rishi">
+              <img src="/site-rishi.webp?v=2" width="640" height="640" alt="">
+              <span><strong>Rishi</strong><small>Dasha &amp; remedies</small></span>
+            </a>
+          </div>
+        </section>
+        <section class="home-explore" aria-labelledby="home-reports-title">
+          <div class="home-section-heading">
+            <h2 id="home-reports-title">Birth Reports</h2>
+            <a href="/reports">View all <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="home-report-grid">
+            <a class="home-report" href="/reports?report=vedic-life">
+              <img src="/site-celestial-atlas.webp" width="810" height="810" alt="">
+              <span class="home-report-text"><strong>Full Horoscope</strong><small>Birth chart and dashas</small></span><span class="home-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="home-report" href="/reports?report=wealth">
+              <img src="/report-art/wealth.jpg" alt="">
+              <span class="home-report-text"><strong>Wealth &amp; Finance</strong><small>Income and savings</small></span><span class="home-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="home-report" href="/reports?report=marriage">
+              <img src="/report-art/relationships.jpg" alt="">
+              <span class="home-report-text"><strong>Marriage &amp; Family</strong><small>Relationships and home life</small></span><span class="home-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="home-report home-report-matching" href="/reports?report=matching">
+              <img src="/report-art/relationships.jpg" alt="">
+              <span class="home-report-text"><strong>Kundli Matching</strong><small>Compare two charts</small></span><span class="home-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="home-report" href="/reports?report=horoscope-2027">
+              <img src="/site-ganesha-colour.webp" alt="">
+              <span class="home-report-text"><strong>2027 Horoscope</strong><small>Your year ahead</small></span><span class="home-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </section>
+        <section class="home-feature-grid" aria-label="Predictions">
+          <article class="home-feature home-panchang">
+            <span class="home-moon" aria-hidden="true">☾</span>
+            <div class="home-feature-body">
+              <h2>Panchang &amp; Predictions</h2>
+              <p>Local timings and your daily reading.</p>
+              <div class="home-feature-links">
+                <a href="/predictions">Today <span aria-hidden="true">↗</span></a>
+              </div>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <section id="predictions-page" aria-labelledby="predictions-title" hidden>
+        <header class="prediction-header">
+          <h1 id="predictions-title" tabindex="-1">Predictions</h1>
+          <p>Daily Vedic guidance and Panchang timings</p>
+        </header>
+
+        <article class="prediction-card prediction-timing" aria-labelledby="prediction-timing-title" id="prediction-timing">
+          <div class="prediction-timing-heading">
+            <div>
+              <h2 id="prediction-timing-title">Auspicious Timings</h2>
+              <p class="prediction-caption" id="prediction-timing-tradition" hidden></p>
+              <p class="prediction-caption" id="prediction-location"></p>
+            </div>
+            <label class="prediction-timing-language">
+              <span id="prediction-display-label">Display language</span>
+              <select id="prediction-display-language"><option value="en" lang="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option><option value="ml" lang="ml">മലയാളം</option><option value="te" lang="te">తెలుగు</option></select>
+            </label>
+          </div>
+          <p id="prediction-timing-status" role="status"></p>
+          <button id="prediction-timing-sign-in" type="button" hidden>Sign in</button>
+          <button id="prediction-timing-retry" type="button" hidden>Try again</button>
+          <div id="prediction-timing-body" hidden>
+            <div class="prediction-timing-windows" id="prediction-timing-windows">
+              <section id="prediction-current-timing" class="prediction-timing-window" aria-labelledby="prediction-current-timing-label">
+                <span id="prediction-current-timing-label" class="prediction-timing-label"></span>
+                <strong id="prediction-current-timing-name"></strong>
+                <time id="prediction-current-timing-end"></time>
+                <span id="prediction-timing-countdown" class="prediction-timing-countdown" role="timer"></span>
+              </section>
+              <section class="prediction-timing-window" aria-labelledby="prediction-next-timing-label">
+                <span id="prediction-next-timing-label" class="prediction-timing-label"></span>
+                <strong id="prediction-next-timing-name"></strong>
+                <span id="prediction-next-timing-range"></span>
+              </section>
+            </div>
+            <section id="prediction-day-periods" class="prediction-day-periods" aria-labelledby="prediction-day-periods-title" hidden>
+              <h3 id="prediction-day-periods-title">Key Panchangam timings</h3>
+              <ul id="prediction-day-period-list"></ul>
+              <p id="prediction-day-period-status" class="prediction-caption" hidden></p>
+            </section>
+            <div id="prediction-timing-chart" class="prediction-timing-chart" hidden>
+              <div class="prediction-timing-axis" aria-hidden="true">
+                <span id="prediction-timing-marker" hidden></span>
+                <div id="prediction-timing-strip" class="prediction-timing-strip"></div>
+              </div>
+              <div class="prediction-timing-axis-labels">
+                <span id="prediction-timing-start"></span>
+                <span id="prediction-timing-middle"></span>
+                <span id="prediction-timing-end"></span>
+              </div>
+              <ul id="prediction-timing-legend" class="prediction-timing-legend"></ul>
+            </div>
+            <details id="prediction-timing-list" hidden>
+              <summary id="prediction-timing-list-label">See all periods</summary>
+              <ul></ul>
+            </details>
+            <details class="prediction-location-edit">
+              <summary id="prediction-location-edit">Change timing city</summary>
+              <form id="prediction-location-form" class="prediction-location-form">
+                <label><span id="prediction-city-label">City</span> <input name="city" type="search" maxlength="100" required placeholder="Search for a city"></label>
+                <button id="prediction-city-search" type="submit">Search</button>
+              </form>
+              <div id="prediction-places"></div>
+              <p id="prediction-city-status" role="status" hidden></p>
+              <button id="prediction-reset-city" type="button" hidden>Use default city</button>
+            </details>
+          </div>
+        </article>
+
+        <div class="prediction-grid">
+          <div class="prediction-column">
+            <article class="prediction-card prediction-reading" aria-labelledby="prediction-reading-title">
+              <div class="prediction-reading-head">
+                <div><h2 id="prediction-reading-title">Your daily reading</h2><p id="prediction-sign" hidden></p></div>
+              </div>
+              <p id="prediction-status" role="status"></p>
+              <button id="prediction-sign-in" type="button" hidden>Sign in</button>
+              <button id="prediction-retry" type="button" hidden>Try again</button>
+              <a class="prediction-profile-link" id="prediction-save-profile" href="/reports" hidden>Add birth details</a>
+              <div id="prediction-reading-body" hidden>
+                <p id="prediction-translation-status" class="prediction-caption" hidden>Reading available in English.</p>
+                <p id="prediction-attention"></p>
+                <details><summary>Read the full guidance</summary>
+                  <p id="prediction-action"></p>
+                  <p id="prediction-lunar" class="prediction-chart-note" hidden></p>
+                  <p id="prediction-natal" class="prediction-chart-note"></p>
+                </details>
+                <div class="prediction-lucky">
+                  <div><span>Lucky number</span><strong id="prediction-number"></strong></div>
+                  <div><span>Lucky colour</span><strong><i id="prediction-swatch" aria-hidden="true"></i><span id="prediction-colour"></span></strong></div>
+                </div>
+                <div class="prediction-switch" id="prediction-topics" role="group" aria-label="Areas of life">
+                  <button type="button" data-topic="career" aria-pressed="true">Career</button>
+                  <button type="button" data-topic="love" aria-pressed="false">Love</button>
+                  <button type="button" data-topic="emotion" aria-pressed="false">Emotion</button>
+                </div>
+                <p id="prediction-topic" aria-live="polite"></p>
+              </div>
+            </article>
+
+          </div>
+
+          <div class="prediction-column">
+            <article class="prediction-card prediction-mantra" aria-labelledby="prediction-mantra-title">
+              <h2 id="prediction-mantra-title">Daily mantra</h2>
+              <p id="prediction-mantra-text"></p>
+              <p id="prediction-mantra-meaning"></p>
+              <div class="prediction-mantra-controls" role="group" aria-label="Mantra controls">
+                <button id="prediction-play" type="button" aria-label="Play recitation" title="Play recitation" data-playing="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path class="mantra-play-icon" d="M8 5v14l11-7z"/><path class="mantra-pause-icon" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+                </button>
+                <div class="prediction-mantra-progress">
+                  <output id="prediction-count">0 / 108</output>
+                  <progress id="prediction-mantra-progress" aria-label="Mantra repetitions" value="0" max="108"></progress>
+                </div>
+                <button id="prediction-increment" type="button" aria-label="Count one repetition" title="Count one repetition">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>
+                </button>
+                <button id="prediction-reset" type="button" aria-label="Reset count" title="Reset count">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2 5.3M4 6v6h6"/></svg>
+                </button>
+              </div>
+              <p id="prediction-audio-status" role="status" hidden></p>
+              <audio id="prediction-audio" preload="none"></audio>
+            </article>
+
           </div>
         </div>
-        <figure class="site-hero-art">
-          <img src="/site-sage.webp" fetchpriority="high" width="1440" height="960" alt="A Vedic sage in saffron robes seated in a sandstone temple porch">
-        </figure>
+
       </section>
 
-      <section class="site-section" aria-labelledby="explore-title">
-        <h2 id="explore-title">Explore your chart and beyond.</h2>
-        <div class="site-feature-grid">
-          <article class="site-feature">
-            <img src="/site-ganesha.webp" width="1536" height="1024" loading="lazy" alt="Lord Ganesha carved in pale sandstone">
-            <div class="site-tile-body">
-              <h3>Personal Kundli</h3>
-              <p>Get your complete birth chart and a downloadable Vedic astrology report.</p>
-              <a class="site-text-link" href="#app-workspace" data-open-service="kundli-panel">Create my report <span aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="site-feature">
-            <img src="/site-shiva.webp" width="960" height="640" loading="lazy" alt="Lord Shiva meditating in the mountains">
-            <div class="site-tile-body">
-              <h3>Rahu–Ketu</h3>
-              <p>See what this transit brings into focus for work, money, and family.</p>
-              <a class="site-text-link" href="#app-workspace" data-open-service="rahu-panel">Explore the transit <span aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="site-feature">
-            <img src="/site-forecasts.webp" width="960" height="640" loading="lazy" alt="A brass model of celestial orbits">
-            <div class="site-tile-body">
-              <h3>Personal forecasts</h3>
-              <p>Get a daily, weekly, monthly, or yearly outlook based on your birth chart.</p>
-              <a class="site-text-link" href="#app-workspace" data-open-service="forecast-panel">View forecasts <span aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="site-feature">
-            <img src="/site-tarot.webp" width="960" height="640" loading="lazy" alt="Three illustrated tarot cards with gold details">
-            <div class="site-tile-body">
-              <h3>Tarot</h3>
-              <p>Draw cards for reflection, then ask the AI guide how they fit together.</p>
-              <a class="site-text-link" href="/tarot">Draw your cards <span aria-hidden="true">→</span></a>
-            </div>
-          </article>
+      <section id="settings-page" class="account-page" aria-labelledby="settings-title" hidden>
+        <h1 id="settings-title" tabindex="-1">Settings</h1>
+        <section id="settings-profile" class="account-section" aria-labelledby="settings-profile-title">
+          <h2 id="settings-profile-title"><a href="/profile">Profile</a></h2>
+          <ul class="settings-list">
+            <li><a href="/profile?section=birth-details">Birth details</a></li>
+            <li><a href="/profile?section=contact-info">Contact info</a></li>
+            <li><a href="/profile?section=delete-account">Delete account</a></li>
+          </ul>
+        </section>
+        <section class="account-section" aria-labelledby="settings-language-title">
+          <h2 id="settings-language-title">App language</h2>
+          <select id="settings-language" aria-labelledby="settings-language-title"><option value="en" lang="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option><option value="ml" lang="ml">മലയാളം</option><option value="te" lang="te">తెలుగు</option></select>
+          <p id="settings-language-status" class="form-message" role="status"></p>
+        </section>
+        <section class="account-section" aria-labelledby="settings-policies-title">
+          <h2 id="settings-policies-title">Policies</h2>
+          <ul class="settings-list">
+            <li><a href="/privacy">Privacy policy</a></li>
+          </ul>
+        </section>
+        <div id="settings-session" class="account-section" hidden>
+          <button class="text-button settings-sign-out" type="button" data-sign-out>Sign out</button>
+          <p id="logout-message" class="form-message" role="status"></p>
         </div>
       </section>
 
-      <section class="site-section site-astrologers" id="astrologers" aria-labelledby="astrologers-title">
-        <h2 id="astrologers-title">Meet your AI astrologers.</h2>
-        <p class="site-section-intro">Choose one, or ask the same question and compare all three interpretations.</p>
-        <div class="site-astrologer-grid">
-          <article class="site-astrologer">
-            <img src="/site-rishi.webp?v=2" width="640" height="640" loading="lazy" alt="Portrait representing Rishi Dev">
-            <div class="site-tile-body"><h3>Rishi Dev</h3><p>Vedic chart readings with practical takeaways.</p>
-              <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="rishi-dev">Ask Rishi Dev <span aria-hidden="true">→</span></a></div>
-          </article>
-          <article class="site-astrologer">
-            <img src="/site-meera.webp" width="640" height="640" loading="lazy" alt="Portrait representing Meera">
-            <div class="site-tile-body"><h3>Meera</h3><p>A conversational take on relationships, work, and timing.</p>
-              <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="meera">Ask Meera <span aria-hidden="true">→</span></a></div>
-          </article>
-          <article class="site-astrologer">
-            <img src="/site-arjun.webp" width="640" height="640" loading="lazy" alt="Portrait representing Arjun">
-            <div class="site-tile-body"><h3>Arjun</h3><p>Chart-based answers to focused questions about timing and life choices.</p>
-              <a class="site-text-link" href="#app-workspace" data-open-service="ai-panel" data-specialist="astro-chat">Ask Arjun <span aria-hidden="true">→</span></a></div>
-          </article>
+      <section id="app-workspace" aria-labelledby="workspace-title" hidden>
+        <div class="workspace-intro">
+          <h1 id="workspace-title" tabindex="-1"></h1>
+          <p id="workspace-description"></p>
         </div>
-      </section>
-
-      <section id="app-workspace" aria-labelledby="welcome-name">
-        <div class="welcome-row"><div><h2 id="welcome-name" tabindex="-1">Enter your birth details</h2><p id="account-note">No account is needed until you generate a report.</p></div></div>
+        <section id="report-catalog" class="report-catalog" aria-label="Choose a report" hidden>
+          <button type="button" class="report-card" data-panel="vedic-life-panel" aria-controls="vedic-life-panel" aria-pressed="true" data-report-type="vedic-life">
+            <img src="/site-celestial-atlas.webp" alt="" loading="lazy"><span class="report-card-body">
+              <span class="report-card-meta"><span>Complete chart</span><span data-report-price></span></span>
+              <strong>Full Horoscope</strong><span>Birth chart, dashas and guidance across life.</span>
+            </span>
+          </button>
+          <button type="button" class="report-card" data-panel="horoscope-2027-panel" aria-controls="horoscope-2027-panel" aria-pressed="false" data-report-type="horoscope-2027">
+            <img src="/site-ganesha-colour.webp" alt="" loading="lazy"><span class="report-card-body">
+              <span class="report-card-meta"><span>Vedic astrology</span><span data-report-price></span></span>
+              <strong>Personalized Horoscope 2027</strong><span>Career, finances and relationships through 2027.</span>
+            </span>
+          </button>
+          <button type="button" class="report-card" data-panel="wealth-panel" aria-controls="wealth-panel" aria-pressed="false" data-report-type="wealth">
+            <img src="/report-art/wealth.jpg" alt="" loading="lazy"><span class="report-card-body">
+              <span class="report-card-meta"><span>Money &amp; work</span><span data-report-price></span></span>
+              <strong>Wealth &amp; Finance</strong><span>Income, savings and financial timing.</span>
+            </span>
+          </button>
+          <button type="button" class="report-card" data-panel="marriage-panel" aria-controls="marriage-panel" aria-pressed="false" data-report-type="marriage">
+            <img src="/report-art/relationships.jpg" alt="" loading="lazy"><span class="report-card-body">
+              <span class="report-card-meta"><span>One chart</span><span data-report-price></span></span>
+              <strong>Marriage &amp; Family</strong><span>Relationship themes and family conversations.</span>
+            </span>
+          </button>
+          <button type="button" class="report-card" data-panel="matching-panel" aria-controls="matching-panel" aria-pressed="false" data-report-type="matching">
+            <img src="/report-art/relationships.jpg" alt="" loading="lazy"><span class="report-card-body">
+              <span class="report-card-meta"><span>Two charts</span><span data-report-price></span></span>
+              <strong>Kundli Matching</strong><span>Compare two birth charts using Tamil Porutham.</span>
+            </span>
+          </button>
+          <button type="button" class="report-card" data-panel="doshas-remedies-panel" aria-controls="doshas-remedies-panel" aria-pressed="false" data-report-type="doshas-remedies">
+            <img src="/site-arunachaleswarar.webp" alt="" loading="lazy"><span class="report-card-body">
+              <span class="report-card-meta"><span>Dosha check</span><span data-report-price></span></span>
+              <strong>Doshas &amp; Remedies</strong><span>Pitru, Mangal, Kaal Sarpa and Sade Sati findings with traditional remedies.</span>
+            </span>
+          </button>
+        </section>
+        <div class="welcome-row"><div><h2 id="welcome-name" tabindex="-1">Your Astrovaish profile</h2><p id="account-note">Sign in when you’re ready to continue.</p></div></div>
         <div class="workspace-grid">
-          <section class="panel details-panel" aria-labelledby="details-title">
-            <div class="panel-heading"><div><span class="section-number">BIRTH PROFILE</span><h2 id="details-title">Your birth details</h2></div><span class="pill">VEDIC</span></div>
-            <p class="hint">These details are used for Kundli, Rahu–Ketu and Nakshatra forecasts.</p>
+          <section id="birth-details-panel" class="panel details-panel" aria-labelledby="details-title">
+            <div class="panel-heading"><div><h2 id="details-title">Your birth details</h2></div></div>
+            <p class="hint">Enter your date, local time and place of birth so we can calculate your chart.</p>
             <form id="birth-form">
               <div class="field-grid">
-                <label class="wide">Name for report <input name="name" type="text" autocomplete="name" maxlength="80" required></label>
+                <label class="wide">Full name <input name="name" type="text" autocomplete="name" maxlength="80" required></label>
                 <label class="wide">Date of birth <input name="date" type="date" required></label>
                 <label>Time of birth <input name="time" type="time" required></label>
                 <label>Gender <select name="gender" required><option value="" selected disabled>Select</option><option value="male">Male</option><option value="female">Female</option></select></label>
@@ -121,33 +374,67 @@
             </form>
           </section>
           <section class="services">
-            <nav class="service-tabs" aria-label="Astrovaish services"><button class="service-tab active" aria-pressed="true" aria-controls="kundli-panel" data-panel="kundli-panel" type="button">Kundli</button><button class="service-tab" aria-pressed="false" aria-controls="rahu-panel" data-panel="rahu-panel" type="button">Rahu–Ketu</button><button class="service-tab" aria-pressed="false" aria-controls="forecast-panel" data-panel="forecast-panel" type="button">Forecasts</button><button class="service-tab" aria-pressed="false" aria-controls="wealth-panel" data-panel="wealth-panel" type="button">Wealth</button><button class="service-tab" aria-pressed="false" aria-controls="ai-panel" data-panel="ai-panel" type="button">AI astrologer</button></nav>
-            <div id="kundli-panel" class="service-panel panel">
+            <div id="vedic-life-panel" class="service-panel panel" hidden>
+              <h2>Full Horoscope</h2>
+              <p>Explore the major themes and periods in your birth chart in an illustrated PDF.</p>
+              <button class="secondary-button" type="button" data-open-legacy-kundli>Open classic Premium Kundli</button>
+            </div>
+            <div id="kundli-panel" class="service-panel panel" hidden>
               <h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
               <label class="report-language">Report language <select id="kundli-language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label>
-              <button id="kundli-button" type="button">Generate my Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
+              <button id="kundli-button" type="button">Generate My Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
             </div>
             <div id="rahu-panel" class="service-panel panel" hidden>
               <h2>Rahu–Ketu report</h2><p>See where Rahu and Ketu are moving through your chart, with original guidance for career, money, relationships, family and wellbeing.</p>
               <label class="report-language">Report language <select id="rahu-language"><option value="en">English</option><option value="ta">தமிழ்</option></select></label>
-              <label class="report-language">Interpretation <select id="rahu-interpretation"><option value="astrovaish">Astrovaish</option><option value="claude">Claude · chart first</option></select></label>
-              <p id="rahu-claude-note" hidden>Claude receives the calculated chart placements to write the interpretation.</p>
+              <label class="report-language">Interpretation <select id="rahu-interpretation"><option value="astrovaish">Astrovaish</option><option value="claude">Chart-first reading</option></select></label>
+              <p id="rahu-claude-note" hidden>This reading starts with your calculated chart placements.</p>
               <button id="rahu-button" type="button">Create Rahu–Ketu report</button><p id="rahu-message" class="form-message" role="status"></p>
             </div>
-            <div id="wealth-panel" class="service-panel panel" hidden>
-              <h2>Wealth Report</h2>
-              <p>Explore income sources, business, property, and Dasha timing in a personalised PDF.</p>
-              <p>To generate your report, Astrovaish shares your saved name, gender, and birth details with DivineAPI.</p>
-              <label class="report-language">Report language
-                <select id="wealth-language">
-                  <option value="en">English</option>
-                  <option value="ta" lang="ta">தமிழ்</option>
-                  <option value="hi" lang="hi">हिन्दी</option>
-                </select>
-              </label>
-              <button id="wealth-button" type="button">Download my Wealth Report</button>
-              <p id="wealth-message" class="form-message" role="status"></p>
+            <div id="horoscope-2027-panel" class="service-panel panel" hidden>
+              <h2>Personalized Horoscope 2027</h2>
+              <p>Explore your Vedic birth chart, 2027 Dasha periods, and the year ahead for work, finances, family, and wellbeing.</p>
+              <p id="annual-report-status" class="form-message" role="status" hidden>The report is temporarily unavailable.</p>
             </div>
+            <div id="wealth-panel" class="service-panel panel" hidden>
+              <h2>Wealth &amp; Finance</h2>
+              <p>Explore income sources, business, property, and Dasha timing in a personalised PDF.</p>
+            </div>
+            <div id="marriage-panel" class="service-panel panel" hidden>
+              <h2>Marriage &amp; Family</h2>
+              <p>Explore relationship themes in one chart, with practical topics for family conversations.</p>
+            </div>
+            <div id="matching-panel" class="service-panel panel" hidden>
+              <h2>Kundli Matching</h2>
+              <p>Compare a bride and groom across ten Tamil Porutham factors.</p>
+              <form id="partner-birth" class="field-grid">
+                <h3 class="wide">Second person’s birth details</h3>
+                <label class="wide">Full name <input name="name" maxlength="80" required></label>
+                <label>Date of birth <input name="date" type="date" min="1800-01-01" required></label>
+                <label>Local time of birth <input name="time" type="time" required></label>
+                <label>Gender <select name="gender" required><option value="">Select</option><option value="male">Male</option><option value="female">Female</option></select></label>
+                <label class="wide">Place of birth <input name="place" list="partner-place-options" maxlength="160" autocomplete="off" required><datalist id="partner-place-options"></datalist></label>
+                <p class="hint wide" role="status" data-partner-place-status>Type a town or city, then choose a match.</p>
+              </form>
+            </div>
+            <div id="doshas-remedies-panel" class="service-panel panel" hidden>
+              <h2>Doshas &amp; Remedies</h2>
+              <p>See your Pitru, Mangal and Kaal Sarpa findings, plus your current Sade Sati status. The report includes optional traditional remedies where applicable.</p>
+              <p id="dosha-report-status" class="form-message" role="status" hidden>The report is temporarily unavailable.</p>
+            </div>
+            <section id="report-order" class="panel report-order" aria-label="Generate report" hidden>
+              <label class="report-language">Report language <select id="catalog-language">
+                <option value="en">English</option><option value="ta">தமிழ் (Tamil)</option><option value="hi">हिन्दी (Hindi)</option>
+              </select></label>
+              <label class="report-language">Vedic chart layout <select id="catalog-chart-layout">
+                <option value="south">South Indian</option>
+                <option value="north">North Indian</option>
+              </select></label>
+              <p class="hint">Choose a chart layout independently of the report language.</p>
+              <button id="catalog-generate" type="button">Generate report</button>
+              <a id="catalog-download" class="site-action report-download" hidden>Download PDF</a>
+              <p id="catalog-status" class="form-message" role="status"></p>
+            </section>
             <div id="forecast-panel" class="service-panel panel" hidden>
               <h2>Your birth-chart forecast</h2>
               <p>Choose a period starting today. Readings use your saved birth details.</p>
@@ -159,7 +446,7 @@
               </div>
               <div id="forecast-result" class="forecast-result" hidden></div><p id="forecast-message" class="form-message" role="status"></p>
               <h3>Numerology</h3>
-              <p>See your preferred, neutral, and less favourable numbers. AstrologyAPI uses the name and birth date on your saved profile.</p>
+              <p>See your preferred, neutral, and less favourable numbers.</p>
               <button data-forecast="numerology" type="button" aria-pressed="false">Show my numbers</button>
               <div id="numerology-result" class="forecast-result" hidden></div><p id="numerology-message" class="form-message" role="status"></p>
               <details>
@@ -170,75 +457,186 @@
               </details>
             </div>
             <div id="ai-panel" class="service-panel panel ai-panel" hidden>
-              <h2>Ask an AI astrologer</h2>
-              <div class="field-grid">
-                <label for="ai-specialist">Astrologer
-                  <select id="ai-specialist">
-                    <option value="rishi-dev">Rishi Dev</option>
-                    <option value="meera">Meera</option>
-                    <option value="astro-chat">Arjun</option>
-                    <option value="compare">Compare all three</option>
-                  </select>
-                </label>
-                <label for="ai-language">Reply language
-                  <select id="ai-language">
-                    <option value="auto">Automatic</option>
-                    <option value="en" lang="en">English</option>
-                    <option value="ta" lang="ta">தமிழ் (Tamil)</option>
-                    <option value="hi" lang="hi">हिन्दी (Hindi)</option>
-                  </select>
-                </label>
+              <fieldset id="chat-astrologers" class="chat-astrologers">
+                <legend>Choose an AI astrologer</legend>
+                <div class="chat-astrologer-grid">
+                  <button type="button" data-astrologer="meera" aria-pressed="true">
+                    <img src="/site-meera.webp" width="60" height="60" alt="" loading="lazy">
+                    <strong>Meera</strong><span>General astrology</span>
+                  </button>
+                  <button type="button" data-astrologer="arjun" aria-pressed="false">
+                    <img src="/site-arjun.webp?v=2" width="60" height="60" alt="" loading="lazy">
+                    <strong>Arjun</strong><span>Career &amp; business</span>
+                  </button>
+                  <button type="button" data-astrologer="lakshmi" aria-pressed="false">
+                    <img src="/site-lakshmi.webp" width="60" height="60" alt="" loading="lazy">
+                    <strong>Lakshmi</strong><span>Wealth &amp; finance</span>
+                  </button>
+                  <button type="button" data-astrologer="ananya" aria-pressed="false">
+                    <img src="/site-ananya.webp" width="60" height="60" alt="" loading="lazy">
+                    <strong>Ananya</strong><span>Marriage &amp; family</span>
+                  </button>
+                  <button type="button" data-astrologer="rishi" aria-pressed="false">
+                    <img src="/site-rishi-avatar.webp" width="60" height="60" alt="" loading="lazy">
+                    <strong>Rishi</strong><span>Dasha &amp; remedies</span>
+                  </button>
+                </div>
+              </fieldset>
+              <div class="chat-toolbar">
+                <div class="chat-identity">
+                  <h2 class="ai-meera-heading"><img src="/site-meera.webp" width="40" height="40" alt=""><span id="chat-astrologer-title">Chat with Meera</span></h2>
+                <button id="meera-call-start" type="button" hidden title="Call Meera AI">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2 16 16 0 0 0 16 16 2 2 0 0 0 2-2v-3l-5-2-1.5 2a12 12 0 0 1-6.5-6.5l2-1.5z"/></svg>
+                  <span class="chat-call-label">Call Meera AI</span>
+                </button>
+                </div>
+                <div class="chat-settings" role="group" aria-label="Chat settings">
+                  <button id="chat-edit-birth" type="button" aria-controls="birth-details-panel" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2"/></svg>
+                    <span>Birth details</span>
+                  </button>
+                  <label class="chat-language-control" for="ai-language">
+                    <svg class="chat-language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9c-3-3-4-6-4-9s1-6 4-9Z"/></svg>
+                    <select id="ai-language" aria-label="Reply language">
+                      <option value="auto">Automatic</option>
+                      <option value="en" lang="en">English</option>
+                      <option value="ta" lang="ta">தமிழ் (Tamil)</option>
+                      <option value="hi" lang="hi">हिन्दी (Hindi)</option>
+                    </select>
+                    <svg class="chat-language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                  </label>
+                </div>
               </div>
-              <p id="ai-mode-note">Ask one focused question about your birth chart or current Dasha.</p>
-              <div id="ai-chat-log" class="ai-chat-log" role="log" aria-live="polite" aria-label="Conversation. Scroll up for earlier messages." tabindex="0">
-                <div class="ai-bubble assistant"><strong>Rishi Dev</strong><p>Complete your birth details, then ask what you would like to understand.</p></div>
+
+              <div id="meera-call" class="meera-call" hidden>
+                <div id="meera-call-indicator" class="meera-call-indicator" hidden>
+                  <span class="meera-call-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                  <span id="meera-call-state" role="status"></span>
+                  <span id="meera-call-timer" class="meera-call-timer" role="timer" aria-label="Elapsed call time" hidden></span>
+                </div>
+                <button id="meera-call-resume" type="button" hidden>Resume call</button>
+                <button id="meera-call-send" type="button" aria-label="Send question" title="Send question" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+                </button>
+                <p id="meera-call-error" role="status" hidden></p>
               </div>
+              <div id="meera-voice" class="meera-voice" hidden>
+                <button id="meera-voice-start" type="button">Talk to Meera</button>
+                <button id="meera-voice-cancel" class="text-button" type="button" hidden>Cancel</button>
+                <p id="meera-voice-status" class="form-message" role="status"></p>
+              </div>
+              <div id="ai-chat-log" class="ai-chat-log" role="log" aria-live="polite" aria-label="Conversation"></div>
+              <section id="ai-followups" class="ai-followups" aria-label="Suggested questions" hidden></section>
               <form id="ai-chat-form" class="ai-chat-form">
-                <label>Read from
-                  <select id="ai-chart-source" name="chart-source">
-                    <option value="own">My birth chart</option>
-                    <option value="child">My child’s birth chart</option>
-                  </select>
-                </label>
-                <fieldset id="ai-child-fields" hidden disabled>
-                  <legend>Child’s birth details</legend>
-                  <div class="field-grid">
-                    <label>Child’s birth date <input name="child-date" type="date" required></label>
-                    <label>Child’s birth time <input name="child-time" type="time" required></label>
-                    <label class="wide">Child’s birthplace <input name="child-place" type="text" placeholder="Type a town or city and choose a match" maxlength="160" autocomplete="off" list="ai-child-places" required><datalist id="ai-child-places"></datalist></label>
-                    <label id="ai-child-gender-label" hidden>Gender for Arjun
-                      <select name="child-gender" disabled><option value="">Select</option><option value="male">Male</option><option value="female">Female</option></select>
-                    </label>
-                  </div>
-                  <p class="hint">These details are used for the reading and stay separate from your saved birth profile.</p>
-                </fieldset>
                 <label for="ai-question">Your question</label>
-                <textarea id="ai-question" name="question" rows="3" maxlength="600" aria-describedby="ai-question-shortcut" required></textarea>
-                <span id="ai-question-shortcut" hidden>Press Tab in the empty question box to accept the suggestion, or type your own question.</span>
-                <button id="ai-send" type="submit">Ask Rishi Dev</button>
+                <div class="ai-question-field">
+                  <textarea id="ai-question" name="question" rows="3" maxlength="600" placeholder="Type a message…" required></textarea>
+                </div>
+                <button id="ai-send" type="submit">Ask Meera</button>
               </form>
               <p id="ai-message" class="form-message" role="status"></p>
-              <p class="ai-disclaimer">AI guidance for personal reflection. It does not replace medical, legal or financial advice.</p>
             </div>
           </section>
         </div>
       </section>
-      <dialog id="profile-dialog" class="otp-dialog profile-dialog" aria-labelledby="profile-title">
-        <button id="profile-close" class="dialog-close" type="button" aria-label="Close profile">×</button>
-        <h2 id="profile-title">Your profile</h2>
-        <dl id="profile-contact" class="profile-data"></dl>
-        <button id="logout-button" class="text-button" type="button" hidden>Sign out</button>
-        <p id="logout-message" class="form-message" role="status"></p>
-        <h3>Saved birth details</h3>
-        <dl id="profile-birth" class="profile-data" hidden></dl>
-        <p id="profile-birth-message" class="form-message" role="status"></p>
-        <section id="profile-chart-section" aria-labelledby="profile-chart-title" hidden>
-          <h3 id="profile-chart-title">Your Vedic chart</h3>
-          <dl id="profile-chart" class="profile-data" hidden></dl>
-          <p id="profile-chart-message" class="form-message" role="status"></p>
-        </section>
-        <button id="profile-edit" type="button">Edit birth details</button>
-        <button id="profile-delete" class="text-button delete-account-button" type="button">Delete account</button>
+      <section id="profile-page" class="account-page" aria-labelledby="profile-page-title" hidden>
+        <h1 id="profile-page-title" tabindex="-1">My profile</h1>
+        <button id="profile-page-open" type="button" hidden>Sign in</button>
+        <div id="profile-details" hidden>
+          <section class="account-section" aria-labelledby="profile-birth-title">
+            <h2 id="profile-birth-title" tabindex="-1">Birth details</h2>
+            <dl id="profile-birth" class="profile-data" hidden></dl>
+            <p id="profile-birth-message" class="form-message" role="status"></p>
+            <section id="profile-chart-section" aria-labelledby="profile-chart-title" hidden>
+              <h3 id="profile-chart-title">Your Vedic chart</h3>
+              <dl id="profile-chart" class="profile-data" hidden></dl>
+              <p id="profile-chart-message" class="form-message" role="status"></p>
+            </section>
+            <a id="profile-edit" class="profile-privacy" href="/reports?edit=birth-details">Edit birth details</a>
+          </section>
+          <section class="account-section" aria-labelledby="profile-contact-title">
+            <h2 id="profile-contact-title" tabindex="-1">Contact info</h2>
+            <dl id="profile-contact" class="profile-data"></dl>
+            <div class="profile-contact-actions">
+              <button class="text-button" type="button" data-edit-contact="phone">Edit mobile</button>
+              <button class="text-button" type="button" data-edit-contact="email">Edit email</button>
+            </div>
+            <p id="contact-change-result" class="form-message" role="status"></p>
+          </section>
+          <section class="account-section" aria-labelledby="profile-preferences-title">
+            <h2 id="profile-preferences-title">Chart and language</h2>
+            <form id="profile-preferences-form">
+              <label>Chart style
+                <select name="chartLayout" required>
+                  <option value="">Choose a chart style</option>
+                  <option value="south">South Indian</option><option value="north">North Indian</option>
+                </select>
+              </label>
+              <label>Display language
+                <select name="language" required>
+                  <option value="">Choose a language</option>
+                  <option value="en" lang="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option><option value="ml" lang="ml">മലയാളം</option><option value="te" lang="te">తెలుగు</option>
+                </select>
+              </label>
+              <button type="submit">Save preferences</button>
+              <p class="form-message" role="status"></p>
+            </form>
+          </section>
+          <section class="account-section" aria-labelledby="profile-delete-title">
+            <h2 id="profile-delete-title" tabindex="-1">Delete account</h2>
+            <p>Permanently remove your profile, saved birth details and chat history.</p>
+            <button id="profile-delete" class="text-button delete-account-button" type="button">Delete account</button>
+          </section>
+        </div>
+      </section>
+      <dialog id="contact-change-dialog" class="otp-dialog" aria-labelledby="contact-change-title">
+        <h2 id="contact-change-title"></h2>
+        <form id="contact-change-request">
+          <label id="contact-change-label" for="new-contact"></label>
+          <input id="new-contact" name="contact" maxlength="180" required>
+          <button type="submit">Send verification code</button>
+        </form>
+        <form id="contact-change-verify" hidden>
+          <label>Verification code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,9}" maxlength="9" required></label>
+          <button type="submit">Verify and save</button>
+          <button id="contact-change-restart" class="text-button" type="button">Change destination or send a new code</button>
+        </form>
+        <p id="contact-change-message" class="form-message" role="status"></p>
+        <button id="contact-change-cancel" class="text-button" type="button">Cancel</button>
+      </dialog>
+      <dialog id="onboarding-dialog" class="otp-dialog profile-dialog" aria-labelledby="onboarding-title">
+        <h2 id="onboarding-title" tabindex="-1">Set up Astrovaish</h2>
+        <p id="onboarding-copy">Choose your chart style and preferred language. You can change both in your profile.</p>
+        <form id="onboarding-preferences-form">
+          <fieldset id="onboarding-birth" class="field-grid" hidden disabled>
+            <legend>Your birth details</legend>
+            <label class="wide">Full name <input name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
+            <label>Date of birth <input name="date" type="date" min="1800-01-01" required></label>
+            <label>Local time of birth <input name="time" type="time" required></label>
+            <label class="wide">Gender
+              <select name="gender" required>
+                <option value="">Select</option><option value="male">Male</option><option value="female">Female</option>
+              </select>
+            </label>
+            <label class="wide">Place of birth <input name="place" autocomplete="off" maxlength="160" aria-describedby="onboarding-place-status" required></label>
+            <p class="hint wide" id="onboarding-place-status" role="status">Type a city or town and choose a match.</p>
+            <ul class="birthplace-results wide" id="onboarding-places" aria-label="Birthplace matches" hidden></ul>
+          </fieldset>
+          <label>Chart style
+            <select name="chartLayout" required>
+              <option value="">Choose a chart style</option>
+              <option value="south">South Indian</option><option value="north">North Indian</option>
+            </select>
+          </label>
+          <label>Display language
+            <select name="language" required>
+              <option value="">Choose a language</option>
+              <option value="en" lang="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option><option value="ml" lang="ml">മലയാളം</option><option value="te" lang="te">తెలుగు</option>
+            </select>
+          </label>
+          <button type="submit">Continue</button>
+          <p class="form-message" role="status"></p>
+        </form>
       </dialog>
       <dialog id="delete-account-dialog" class="otp-dialog" aria-labelledby="delete-account-title">
         <form id="delete-account-form">
@@ -260,17 +658,18 @@
       <dialog id="otp-dialog" class="otp-dialog" aria-labelledby="otp-title">
         <button id="otp-close" class="dialog-close" type="button" aria-label="Close">×</button>
         <div class="eyebrow">ONE-TIME VERIFICATION</div>
-        <h2 id="otp-title">Continue to your report</h2>
+        <h2 id="otp-title" tabindex="-1">Continue to your report</h2>
         <p id="otp-copy">Choose where you would like to receive your verification code. Your account is created automatically after verification.</p>
+        <a id="otp-privacy" class="profile-privacy" href="/privacy" hidden>Privacy policy</a>
         <form id="otp-contact-form">
-          <div class="channel-options" role="radiogroup" aria-label="Verification method">
-            <label><input type="radio" name="channel" value="email" checked><span>Email</span></label>
-            <label><input type="radio" name="channel" value="sms"><span>SMS</span></label>
-            <label><input type="radio" name="channel" value="whatsapp"><span>WhatsApp</span></label>
+          <div class="channel-options" role="group" aria-label="Verification method">
+            <button type="button" data-otp-channel="email" aria-pressed="true">Email</button>
+            <button type="button" data-otp-channel="sms" aria-pressed="false">SMS</button>
+            <button type="button" data-otp-channel="whatsapp" aria-pressed="false">WhatsApp</button>
           </div>
-          <label id="otp-contact-label">
-            <span id="otp-contact-caption">Email address</span>
-            <span id="otp-contact-fields" class="otp-contact-fields">
+          <div class="otp-contact-group">
+            <label id="otp-contact-caption" for="otp-contact">Email address</label>
+            <div class="otp-contact-fields">
               <select id="otp-country" name="countryCode" aria-label="Country code" hidden>
                 <option value="+91" selected>India (+91)</option>
                 <option value="+1">United States / Canada (+1)</option>
@@ -300,8 +699,8 @@
                 <option value="+27">South Africa (+27)</option>
               </select>
               <input id="otp-contact" name="contact" type="email" autocomplete="email" required>
-            </span>
-          </label>
+            </div>
+          </div>
           <button id="otp-send" type="submit">Send verification code</button>
         </form>
         <form id="otp-code-form" hidden>
@@ -312,14 +711,42 @@
         </form>
         <p id="otp-message" class="form-message" role="status"></p>
       </dialog>
-      <footer class="site-footer">
-        <a class="site-brand" href="/"><span class="site-logo" aria-hidden="true">✦</span> Astrovaish</a>
-        <nav class="legal-links" aria-label="Privacy and account">
-          <a href="/privacy">Privacy policy</a>
-          <a href="/delete-account">Delete account</a>
-        </nav>
-      </footer>
     </main>
   </div>
+  <nav class="site-bottom-nav" aria-label="Quick navigation">
+    <div class="site-bottom-destinations">
+      <a href="/" aria-current="page">
+        <span class="site-bottom-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7M5 9v12h5v-6h4v6h5V9"/></svg>
+        </span>
+        <span>Home</span>
+      </a>
+      <a href="/reports">
+        <span class="site-bottom-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7m-7 4h7"/></svg>
+        </span>
+        <span>Birth Reports</span>
+      </a>
+      <a href="/chat">
+        <span class="site-bottom-icon"><img src="/site-meera.webp" width="40" height="40" alt=""></span>
+        <span>Chat</span>
+      </a>
+      <a href="/predictions">
+        <span class="site-bottom-icon site-bottom-calendar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7.5 3v4m9-4v4M4 9h16M6 5h12q2 0 2 2v12q0 2-2 2H6q-2 0-2-2V7q0-2 2-2z"/>
+            <path class="site-bottom-star" d="m12 10.5 1.1 3.5 3.4 1.3-3.4 1.3-1.1 3.4-1.1-3.4-3.4-1.3 3.4-1.3z"/>
+          </svg>
+        </span>
+        <span>Predictions</span>
+      </a>
+      <a href="/profile">
+        <span class="site-bottom-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M5 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/></svg>
+        </span>
+        <span>Profile</span>
+      </a>
+    </div>
+  </nav>
 </body>
 </html>

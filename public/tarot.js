@@ -10,7 +10,6 @@ const COPY = {
     prompts:['Where does this show up in your situation?', 'What have you been overlooking?', 'What’s one small action you could try?'],
     guideTitle:'Tarot guide', guideIntro:'See how the cards connect, then ask what they mean for your question.',
     explain:'Ask about my spread', followUp:'Follow-up question', ask:'Ask', you:'You',
-    guidePrivacy:'Sarvam AI receives your cards and chat to write the reply.',
     placeholder:'What do the cards suggest I reflect on?', waiting:'Reading your spread…',
     busy:'The guide is busy. Try again shortly.', unavailable:'The guide is temporarily unavailable. Your cards are still here.'
   },
@@ -23,7 +22,6 @@ const COPY = {
     prompts:['இது உங்கள் சூழலில் எங்கு தெரிகிறது?', 'எதைக் கவனிக்காமல் விட்டிருக்கிறீர்கள்?', 'நீங்கள் முயற்சிக்கக்கூடிய ஒரு சிறிய செயல் என்ன?'],
     guideTitle:'டாரோ வழிகாட்டி', guideIntro:'அட்டைகள் ஒன்றாகத் தரும் பொருளைப் புரிந்துகொண்டு, உங்கள் கேள்வியைக் கேளுங்கள்.',
     explain:'என் அட்டைகள் பற்றிக் கேள்', followUp:'தொடர் கேள்வி', ask:'கேள்', you:'நீங்கள்',
-    guidePrivacy:'பதில் எழுத உங்கள் அட்டைகளும் உரையாடலும் Sarvam AI க்கு அனுப்பப்படும்.',
     placeholder:'இந்த அட்டைகள் எதைப் பற்றி சிந்திக்கச் சொல்கின்றன?', waiting:'அட்டைகளின் பொருள் படிக்கப்படுகிறது…',
     busy:'இப்போது வழிகாட்டி பரபரப்பாக உள்ளது. சிறிது நேரம் கழித்து முயற்சிக்கவும்.', unavailable:'இப்போது வழிகாட்டி கிடைக்கவில்லை. உங்கள் அட்டைகள் இங்கேயே உள்ளன.'
   },
@@ -36,7 +34,6 @@ const COPY = {
     prompts:['यह बात आपकी स्थिति में कहाँ दिखती है?', 'किस बात पर आपका ध्यान नहीं गया है?', 'आप कौन सा छोटा कदम आज़मा सकते हैं?'],
     guideTitle:'टैरो गाइड', guideIntro:'समझें कि कार्ड आपस में कैसे जुड़ते हैं, फिर अपने सवाल के बारे में पूछें।',
     explain:'अपने कार्डों के बारे में पूछें', followUp:'अगला सवाल', ask:'पूछें', you:'आप',
-    guidePrivacy:'जवाब लिखने के लिए आपके कार्ड और बातचीत Sarvam AI को भेजे जाते हैं।',
     placeholder:'इन कार्डों से किस बात पर विचार करना चाहिए?', waiting:'आपके कार्डों को पढ़ रहे हैं…',
     busy:'गाइड अभी व्यस्त है। थोड़ी देर में फिर कोशिश करें।', unavailable:'गाइड अभी उपलब्ध नहीं है। आपके कार्ड यहीं हैं।'
   }

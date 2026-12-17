@@ -39,28 +39,49 @@ async function requestReport(url, options, fetchImpl) {
 }
 
 export async function startDivineWealth({ birth, name, gender, language }, env = process.env, fetchImpl = fetch) {
+  return startDivineReport({birth,name,gender,language},'wealth-finance-report','Astrovaish Wealth & Finance Report',env,fetchImpl);
+}
+
+export async function startDivineLife(profile,env=process.env,fetchImpl=fetch) {
+  return startDivineReport(profile,'vedic-life-report','Astrovaish Full Horoscope',env,fetchImpl);
+}
+
+export function startDivineMarriage(profile,env=process.env,fetchImpl=fetch) {
+  return startDivineReport(profile,'marriage-love-life-report','Astrovaish Marriage & Family',env,fetchImpl);
+}
+
+export function startDivineDoshas(profile,env=process.env,fetchImpl=fetch) {
+  return startDivineReport({...profile,language:'en'},'comprehensive-dosha-remedies-report','Astrovaish Doshas & Remedies',env,fetchImpl);
+}
+
+async function startDivineReport({ birth, name, gender, language },reportType,reportName,env,fetchImpl) {
   if (!divineWealthConfigured(env)) throw new Error('The Wealth Report service is not configured yet.');
   if (!Object.hasOwn(LANGUAGES,language)) throw new Error('Choose English, Tamil or Hindi.');
   if (!birth.place || !['male','female'].includes(gender)) throw new Error('Save your birthplace and gender to create the Wealth Report.');
   const {day,month,year,hour,min,place,lat,lon,tzone} = birth;
-  const result = await requestReport(`${ORIGIN}/api/v1/reports/generate`,{
+  const result = await requestReport(ORIGIN+'/api/v1/reports/generate',{
     method:'POST',
     headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${env.DIVINEAPI_ACCESS_TOKEN.trim()}`, 'x-api-key':env.DIVINEAPI_API_KEY.trim() },
     body:JSON.stringify({
-      report_type:'wealth-finance-report', full_name:name, gender, day, month, year, hour, min, sec:0,
-      place,lat,lon,tzone,lan:LANGUAGES[language], remedy:false,
+      report_type:reportType, full_name:name, gender, day, month, year, hour, min, sec:0,
+      place,lat,lon,tzone,lan:LANGUAGES[language],
+      remedy:reportType==='comprehensive-dosha-remedies-report' || reportType==='vedic-life-report'&&language!=='ta',
       company_name:'Astrovaish',company_url:'https://astrovaish.com',
       company_email:env.ASTROVAISH_COMPANY_EMAIL || 'contact@astrovaish.com',
       company_mobile:env.DIVINEAPI_COMPANY_MOBILE?.trim() || '',
       company_bio:'Personal Vedic astrology reports from Astrovaish.',
       footer_text:'Astrovaish',logo_url:'https://astrovaish.com/assets/report/ganesha-cover.png',
-      report_name:'Astrovaish Wealth & Finance Report', background_color:'#FFFFFF',
+      report_name:reportName, background_color:'#FFFFFF',
       theme_color:'#9C681E', heading_color:'#514036', text_primary_color:'#433B35', text_secondary_color:'#62564D'
     })
   },fetchImpl);
   if (result.status === 'completed') return {pdfUrl:pdfUrl(result.pdfUrl)};
   if (result.status !== 'processing') throw new Error('The Wealth Report service could not start the report.');
-  return { statusUrl:reportUrl(result.statusUrl,/^\/api\/v1\/reports\/[a-z0-9-]+\/status$/i) };
+  return {
+    statusUrl:reportUrl(result.statusUrl,/^\/api\/v1\/reports\/[a-z0-9-]+\/status$/i),
+    ...(reportType==='comprehensive-dosha-remedies-report' && result.pdfUrl ?
+      {pendingPdfUrl:pdfUrl(result.pdfUrl)} : {})
+  };
 }
 
 export async function refreshDivineWealth(job, fetchImpl = fetch) {

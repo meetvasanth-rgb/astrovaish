@@ -4,7 +4,6 @@ import {signNames} from './kundli-timeline.mjs';
 
 const api = 'https://api.sarvam.ai';
 const jobs = '/translate/document/jobs';
-const target = 'ta-IN';
 const pdfType = 'application/pdf';
 
 function signedUrl(value) {
@@ -26,8 +25,11 @@ export async function buildTranslatedKundli(pdf, options) {
 
 export async function translateKundliDocument(pdf, {
   key = process.env.SARVAM_API_KEY, fetchImpl = fetch,
-  signal = AbortSignal.timeout(15 * 60_000), pollInterval = 12_000, onStage = () => {}
+  signal = AbortSignal.timeout(15 * 60_000), pollInterval = 12_000, onStage = () => {},
+  language = 'ta', westernYearly = false, format = 'pdf'
 } = {}) {
+  const target = {ta:'ta-IN',hi:'hi-IN'}[language];
+  if (!target) throw new Error('Choose Tamil or Hindi for PDF translation.');
   if (!key?.trim()) throw new Error('Set SARVAM_API_KEY before translating a PDF.');
   if (pdf.subarray(0,5).toString() !== '%PDF-') throw new Error('The source must be a PDF.');
   const send = async (url, options, stage) => {
@@ -52,15 +54,17 @@ export async function translateKundliDocument(pdf, {
     return response.json();
   };
   const job = await request(jobs,'create job','POST',{
-    job_name:'Astrovaish Kundli translation',
-    original_filename:'kundli.pdf',
+    job_name:westernYearly?'Astrovaish yearly horoscope translation':'Astrovaish Kundli translation',
+    original_filename:westernYearly?'horoscope-2027.pdf':'kundli.pdf',
     source_language_code:'en-IN',
     target_language_codes:[target],
     genre:'RELIGIOUS',
     use_native_numerals:false,
     style_guidelines:'Preserve the order and layout of headings, tables, charts and images. Copy every name, date, time, degree, coordinate and numerical value exactly. Translate the report without adding or omitting content.',
     language_specific_guidelines:{
-      [target]:`Use clear Tamil and consistent Vedic astrology terms. Use these zodiac names in charts and interpretations: ${Object.entries(signNames).map(([en,ta])=>en+' = '+ta).join(', ')}. In astrology Cancer means கடகம்.`
+      [target]:westernYearly
+        ? `Use clear ${language==='ta'?'Tamil':'Hindi'} and consistent Western astrology terminology. Keep the Western signs, placements, houses and aspects as given. Translate headings and interpretations. Keep all dates, times, degrees, signs and numerical values accurate. Leave the Astrovaish brand and artwork credits intact.`
+        : `Use clear Tamil and consistent Vedic astrology terms. Use these zodiac names in charts and interpretations: ${Object.entries(signNames).map(([en,ta])=>en+' = '+ta).join(', ')}. In astrology Cancer means கடகம்.`
     }
   });
   if (typeof job.job_id !== 'string' || !/^[\w-]+$/.test(job.job_id)) {
@@ -82,14 +86,19 @@ export async function translateKundliDocument(pdf, {
     }
     await delay(pollInterval,undefined,{signal});
   }
-  await request(path+`/export?lang=${target}`,'start PDF export','POST');
+  const exportOptions = new URLSearchParams({
+    lang:target, format, ...(format==='pdf'?{fit_line_height:'false',fit_font_shrink:'true'}:{})
+  });
+  const started = await request(path+`/export?${exportOptions}`,'start translated export','POST');
+  if (!started.export_id) throw new Error('Sarvam did not return a PDF export ID.');
   while (true) {
-    const exported = await request(path+`/export/status?lang=${target}`,'check PDF export');
-    if (exported?.export_state === 'Failed') throw new Error('Sarvam could not export the Tamil PDF.');
+    const exported = await request(path+`/export/status?${new URLSearchParams({export_id:started.export_id})}`,'check translated export');
+    if (exported?.export_state === 'Failed') throw new Error('Sarvam could not export the translated PDF.');
     if (exported?.export_state === 'Completed') {
-      const response = await send(signedUrl(exported.download_url),{},'download Tamil PDF');
+      const response = await send(signedUrl(exported.download_url),{},'download translated report');
       const translated = Buffer.from(await response.arrayBuffer());
-      if (translated.subarray(0,5).toString() !== '%PDF-') throw new Error('Sarvam did not return a PDF.');
+      if (translated.length>35*1024*1024) throw new Error('The translated document exceeds the size limit.');
+      if (format==='pdf' && translated.subarray(0,5).toString() !== '%PDF-') throw new Error('Sarvam did not return a PDF.');
       return translated;
     }
     await delay(pollInterval,undefined,{signal});

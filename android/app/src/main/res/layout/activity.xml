@@ -19,6 +19,7 @@
             android:visibility="gone">
 
             <LinearLayout
+                android:id="@+id/reader_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
@@ -33,7 +34,7 @@
                     android:layout_height="48dp"
                     android:text="@string/back_home"
                     android:textAllCaps="false"
-                    android:textColor="@color/teal" />
+                    android:textColor="@color/accent" />
 
                 <TextView
                     android:id="@+id/page_title"
@@ -47,14 +48,6 @@
                     android:textColor="@color/ink"
                     android:textSize="18sp" />
 
-                <Button
-                    android:id="@+id/reader_sign_out"
-                    style="@android:style/Widget.Material.Button.Borderless"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:text="@string/sign_out"
-                    android:textAllCaps="false"
-                    android:textColor="@color/teal" />
             </LinearLayout>
 
             <ProgressBar
@@ -104,7 +97,7 @@
     </FrameLayout>
 
     <View android:layout_width="match_parent" android:layout_height="1dp"
-        android:background="#C7D2CC" />
+        android:background="@color/line" />
 
     <LinearLayout
         android:id="@+id/app_navigation"
@@ -125,12 +118,14 @@
             android:drawableTop="@drawable/ic_nav_reports" android:text="@string/nav_reports" />
 
         <Button android:id="@+id/nav_chat" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_chat" android:text="@string/nav_chat" />
+            android:drawableTop="@drawable/nav_meera" android:paddingTop="2dp"
+            android:paddingBottom="4dp" android:text="@string/nav_chat" />
 
-        <Button android:id="@+id/nav_forecasts" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_forecast" android:text="@string/nav_forecasts" />
+        <Button android:id="@+id/nav_predictions" style="@style/BottomDestination"
+            android:drawableTop="@drawable/ic_nav_calendar" android:text="@string/nav_predictions" />
 
-        <Button android:id="@+id/nav_tarot" style="@style/BottomDestination"
-            android:drawableTop="@drawable/ic_nav_tarot" android:text="@string/nav_tarot" />
+        <Button android:id="@+id/nav_profile" style="@style/BottomDestination"
+            android:drawableTop="@drawable/ic_nav_profile" android:text="@string/nav_profile" />
+
     </LinearLayout>
 </LinearLayout>

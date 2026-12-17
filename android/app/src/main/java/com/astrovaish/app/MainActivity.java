@@ -1,16 +1,19 @@
 package com.astrovaish.app;
 
 import android.annotation.SuppressLint;
+import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
@@ -21,6 +24,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
@@ -30,27 +34,30 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.text.DateFormat;
-import java.util.Date;
 import java.util.UUID;
-import javax.net.ssl.HttpsURLConnection;
 
 public final class MainActivity extends Activity {
     private static final Uri SITE = Uri.parse("https://astrovaish.com");
     private static final String SESSION_COOKIE = "astrovaish_session=";
-    private static final String KUNDLI = "kundli-panel";
-    private static final String RAHU = "rahu-panel";
-    private static final String WEALTH = "wealth-panel";
-    private static final String FORECASTS = "forecast-panel";
-    private static final String CHAT = "ai-panel";
-    private final Screen portal = new Screen("/", R.string.app_name);
-    private final Screen tarot = new Screen("/tarot", R.string.open_tarot);
-    private final Screen privacy = new Screen("/privacy", R.string.privacy_policy);
+    private static final int CHAT_MIC_PERMISSION = 41;
+    private final Screen reports = new Screen("/reports", R.string.nav_reports, R.id.nav_reports);
+    private final Screen predictions = new Screen("/predictions", R.string.nav_predictions, R.id.nav_predictions);
+    private final Screen chat = new Screen("/chat", R.string.nav_chat, R.id.nav_chat);
+    private final Screen profile = new Screen("/profile", R.string.nav_profile, R.id.nav_profile);
+    private final Screen settingsScreen = new Screen("/settings", R.string.settings, View.NO_ID);
+    private final Screen privacy = new Screen("/privacy", R.string.privacy_policy, View.NO_ID);
+    private final Screen onboarding = new Screen("/onboarding", R.string.app_name, View.NO_ID);
+    private boolean needsOnboarding = true;
+    private boolean inForeground;
     private Screen active;
+    private WebMessagePort pendingChatMicPort;
+    private String pendingChatMicId;
+    private boolean pendingChatSpeechDetection;
+    private ChatRecorder chatRecorder;
     private View home;
     private View reader;
+    private View readerToolbar;
     private View progress;
     private View retry;
     private FrameLayout pages;
@@ -64,11 +71,13 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity);
         home = findViewById(R.id.home);
         reader = findViewById(R.id.reader);
+        readerToolbar = findViewById(R.id.reader_toolbar);
         pages = findViewById(R.id.pages);
         progress = findViewById(R.id.page_progress);
         retry = findViewById(R.id.page_retry);
         title = findViewById(R.id.page_title);
         pdf = new PdfSaver(this);
+        chatRecorder = new ChatRecorder(this);
 
         try (InputStream stream = getAssets().open("pdf-download.js");
              ByteArrayOutputStream script = new ByteArrayOutputStream()) {
@@ -81,85 +90,135 @@ public final class MainActivity extends Activity {
         }
 
         View root = findViewById(R.id.app_root);
+        View navigation = findViewById(R.id.app_navigation);
+        navigation.setVisibility(View.GONE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            View navigation = findViewById(R.id.app_navigation);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
-                navigation.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
+                navigation.setVisibility(needsOnboarding || insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
                 return insets;
             });
         }
 
-        findViewById(R.id.open_today).setOnClickListener(view -> show(portal, FORECASTS));
-        findViewById(R.id.open_kundli).setOnClickListener(view -> show(portal, KUNDLI));
-        findViewById(R.id.open_rahu).setOnClickListener(view -> show(portal, RAHU));
-        findViewById(R.id.open_wealth).setOnClickListener(view -> show(portal, WEALTH));
-        findViewById(R.id.open_astrologers).setOnClickListener(view -> show(portal, CHAT));
-        findViewById(R.id.open_tarot).setOnClickListener(view -> show(tarot, null));
-        findViewById(R.id.open_privacy).setOnClickListener(view -> show(privacy, null));
+        wireHomeGalleries();
+        findViewById(R.id.open_reports).setOnClickListener(view -> show(reports));
+        findViewById(R.id.home_settings).setOnClickListener(view -> show(settingsScreen));
         findViewById(R.id.nav_home).setOnClickListener(view -> showHome());
-        findViewById(R.id.nav_reports).setOnClickListener(view -> show(portal, KUNDLI));
-        findViewById(R.id.nav_chat).setOnClickListener(view -> show(portal, CHAT));
-        findViewById(R.id.nav_forecasts).setOnClickListener(view -> show(portal, FORECASTS));
-        findViewById(R.id.nav_tarot).setOnClickListener(view -> show(tarot, null));
+        findViewById(R.id.nav_reports).setOnClickListener(view -> show(reports));
+        findViewById(R.id.nav_predictions).setOnClickListener(view -> show(predictions));
+        findViewById(R.id.open_predictions).setOnClickListener(view -> show(predictions, "day=today"));
+        findViewById(R.id.nav_chat).setOnClickListener(view -> show(chat));
+        findViewById(R.id.nav_profile).setOnClickListener(view -> show(profile));
         findViewById(R.id.back_home).setOnClickListener(view -> showHome());
-        findViewById(R.id.home_sign_out).setOnClickListener(view -> signOut());
-        findViewById(R.id.reader_sign_out).setOnClickListener(view -> signOut());
         findViewById(R.id.retry_page).setOnClickListener(view -> {
-            if (active != null) active.web.loadUrl(SITE.toString() + active.path);
+            if (active != null) active.web.reload();
         });
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
-        selectDestination(R.id.nav_home);
+        show(onboarding);
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        TextView date = findViewById(R.id.home_date);
-        date.setText(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()));
+    private void wireHomeGalleries() {
+        HomeGallery hero = findViewById(R.id.home_hero_gallery);
+        hero.setCardAction(R.id.open_full_horoscope, () -> show(reports, "report=vedic-life"));
+        hero.setCardAction(R.id.open_hero_meera, () -> show(chat, "astrologer=meera"));
+        hero.setCardAction(R.id.open_hero_annual, () -> show(reports, "report=horoscope-2027"));
+        wireGalleryPlayback(hero, R.id.home_banner_playback);
+
+        HomeGallery astrologers = findViewById(R.id.home_astrologer_gallery);
+        astrologers.setCardAction(R.id.home_chat_meera, () -> show(chat, "astrologer=meera"));
+        astrologers.setCardAction(R.id.home_chat_arjun, () -> show(chat, "astrologer=arjun"));
+        astrologers.setCardAction(R.id.home_chat_lakshmi, () -> show(chat, "astrologer=lakshmi"));
+        astrologers.setCardAction(R.id.home_chat_ananya, () -> show(chat, "astrologer=ananya"));
+        astrologers.setCardAction(R.id.home_chat_rishi, () -> show(chat, "astrologer=rishi"));
+        wireGalleryPlayback(astrologers, R.id.home_astrologer_playback);
+        home.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+            hero.refreshRotation();
+            astrologers.refreshRotation();
+        });
+
+        HomeGallery stack = findViewById(R.id.home_report_stack);
+        stack.setCardAction(R.id.open_wealth, () -> show(reports, "report=wealth"));
+        stack.setCardAction(R.id.open_marriage, () -> show(reports, "report=marriage"));
+        stack.setCardAction(R.id.open_matching, () -> show(reports, "report=matching"));
+        stack.setCardAction(R.id.open_annual, () -> show(reports, "report=horoscope-2027"));
+
+        View previous = findViewById(R.id.home_previous_report);
+        View next = findViewById(R.id.home_next_report);
+        TextView position = findViewById(R.id.home_report_position);
+        previous.setOnClickListener(view -> stack.moveBy(-1));
+        next.setOnClickListener(view -> stack.moveBy(1));
+        stack.setPageListener((index, count) -> {
+            position.setText(getString(R.string.home_report_position, index + 1, count));
+            previous.setEnabled(index > 0);
+            next.setEnabled(index < count - 1);
+            previous.setAlpha(previous.isEnabled() ? 1f : 0.42f);
+            next.setAlpha(next.isEnabled() ? 1f : 0.42f);
+        });
     }
 
-    private void show(Screen screen, String panel) {
+    private void wireGalleryPlayback(HomeGallery gallery, int playbackId) {
+        ImageButton playback = findViewById(playbackId);
+        playback.setVisibility(gallery.supportsAutomaticRotation() ? View.VISIBLE : View.GONE);
+        playback.setOnClickListener(view -> {
+            boolean enabled = !gallery.isRotationEnabled();
+            gallery.setRotationEnabled(enabled);
+            playback.setImageResource(enabled ? R.drawable.ic_home_pause : R.drawable.ic_home_play);
+            playback.setContentDescription(getString(enabled ? R.string.home_pause_rotation : R.string.home_start_rotation));
+        });
+    }
+
+    private void show(Screen screen) {
+        show(screen, null);
+    }
+
+    private void show(Screen screen, String query) {
         home.setVisibility(View.GONE);
         reader.setVisibility(View.VISIBLE);
-        if (active != null && active != screen) active.web.setVisibility(View.GONE);
+        readerToolbar.setVisibility(screen == privacy ? View.VISIBLE : View.GONE);
+        if (active != null && active != screen) hideActiveScreen();
         active = screen;
-        title.setText(panel == null ? screen.title : switch (panel) {
-            case RAHU -> R.string.open_rahu;
-            case WEALTH -> R.string.open_wealth;
-            case FORECASTS -> R.string.open_forecasts;
-            case CHAT -> R.string.open_astrologers;
-            default -> R.string.open_kundli;
-        });
-        int destination = panel == null ? (screen == tarot ? R.id.nav_tarot : View.NO_ID) : switch (panel) {
-            case CHAT -> R.id.nav_chat;
-            case FORECASTS -> R.id.nav_forecasts;
-            default -> R.id.nav_reports;
-        };
-        selectDestination(destination);
-        screen.panel = panel;
+        title.setText(screen.title);
+        selectDestination(screen.destination);
+        String url = SITE.toString() + screen.path + (query == null ? "" : "?" + query);
         if (screen.web == null) {
             screen.web = createWebView(screen);
             pages.addView(screen.web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            screen.web.loadUrl(SITE.toString() + screen.path);
-        } else if (screen.web.getUrl() != null &&
-            !screen.path.equals(Uri.parse(screen.web.getUrl()).getPath())) {
-            screen.web.loadUrl(SITE.toString() + screen.path);
-        } else if (!screen.loading && !screen.failed) {
-            selectPanel(screen);
+            screen.web.loadUrl(url);
+        } else if (query != null || screen == profile || (screen.web.getUrl() != null &&
+            !screen.path.equals(Uri.parse(screen.web.getUrl()).getPath()))) {
+            screen.web.loadUrl(url);
         }
         screen.web.setVisibility(View.VISIBLE);
+        if (screen == predictions && query == null && !screen.loading) {
+            screen.web.evaluateJavascript("window.dispatchEvent(new Event('astrovaish-predictions-foreground'))", null);
+        } else if (screen == chat && query == null && !screen.loading) {
+            screen.web.evaluateJavascript("window.dispatchEvent(new Event('astrovaish-chat-foreground'))", null);
+        }
         showStatus(screen);
     }
 
+    private void hideActiveScreen() {
+        if (active == chat) {
+            stopChatRecording();
+        }
+        if (active == predictions) {
+            active.web.evaluateJavascript("window.dispatchEvent(new Event('astrovaish-predictions-background'))", null);
+        }
+        active.web.setVisibility(View.GONE);
+    }
+
     private void showHome() {
-        if (active != null) active.web.setVisibility(View.GONE);
+        if (needsOnboarding) {
+            show(onboarding);
+            return;
+        }
+        if (active != null) hideActiveScreen();
         reader.setVisibility(View.GONE);
         home.setVisibility(View.VISIBLE);
         active = null;
@@ -167,50 +226,13 @@ public final class MainActivity extends Activity {
     }
 
     private void selectDestination(int selectedId) {
-        for (int id : new int[] {R.id.nav_home, R.id.nav_reports, R.id.nav_chat, R.id.nav_forecasts, R.id.nav_tarot}) {
+        for (int id : new int[] {R.id.nav_home, R.id.nav_reports, R.id.nav_chat, R.id.nav_predictions, R.id.nav_profile}) {
             View destination = findViewById(id);
             destination.setSelected(id == selectedId);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 destination.setStateDescription(id == selectedId ? getString(R.string.nav_selected) : null);
             }
         }
-    }
-
-    private void signOut() {
-        CookieManager cookies = CookieManager.getInstance();
-        String session = sessionCookie(cookies.getCookie(SITE.toString()));
-        if (session == null) {
-            finishSignOut(R.string.already_signed_out);
-            return;
-        }
-        AlertDialog progressDialog = new AlertDialog.Builder(this)
-            .setMessage(R.string.signing_out).setCancelable(false).show();
-        new Thread(() -> {
-            String expiredCookie = null;
-            try {
-                expiredCookie = endSession(session);
-            } catch (IOException ignored) {
-                // Keep the app signed in when the server cannot confirm logout.
-            }
-            String result = expiredCookie;
-            runOnUiThread(() -> {
-                if (isDestroyed() || isFinishing()) return;
-                if (result == null) {
-                    progressDialog.dismiss();
-                    Toast.makeText(this, R.string.sign_out_failed, Toast.LENGTH_LONG).show();
-                    return;
-                }
-                cookies.setCookie(SITE.toString(), result, applied -> {
-                    if (isDestroyed() || isFinishing()) return;
-                    progressDialog.dismiss();
-                    if (Boolean.TRUE.equals(applied) || sessionCookie(cookies.getCookie(SITE.toString())) == null) {
-                        finishSignOut(R.string.signed_out);
-                    } else {
-                        Toast.makeText(this, R.string.sign_out_failed, Toast.LENGTH_LONG).show();
-                    }
-                });
-            });
-        }, "Astrovaish sign out").start();
     }
 
     private static String sessionCookie(String cookies) {
@@ -222,34 +244,27 @@ public final class MainActivity extends Activity {
         return null;
     }
 
-    private static String endSession(String session) throws IOException {
-        URL endpoint = new URL(SITE + "/api/auth/logout");
-        HttpsURLConnection request = (HttpsURLConnection) endpoint.openConnection();
-        try {
-            request.setConnectTimeout(12_000);
-            request.setReadTimeout(12_000);
-            request.setInstanceFollowRedirects(false);
-            request.setRequestMethod("POST");
-            request.setRequestProperty("Cookie", session);
-            if (request.getResponseCode() != 200) return null;
-            String cookie = request.getHeaderField("Set-Cookie");
-            return cookie != null && cookie.startsWith(SESSION_COOKIE + ";") ? cookie : null;
-        } finally {
-            request.disconnect();
-        }
-    }
-
     private void finishSignOut(int notice) {
-        showHome();
-        destroyScreen(portal);
-        destroyScreen(tarot);
+        needsOnboarding = true;
+        findViewById(R.id.app_navigation).setVisibility(View.GONE);
+        show(onboarding);
+        destroyScreen(reports);
+        destroyScreen(chat);
+        destroyScreen(predictions);
         destroyScreen(privacy);
+        destroyScreen(profile);
+        destroyScreen(settingsScreen);
         pdf.onDestination(null);
         Toast.makeText(this, notice, Toast.LENGTH_SHORT).show();
     }
 
     private void back() {
-        if (active == null) finish();
+        if (active == onboarding && onboarding.web != null
+                && "/privacy".equals(Uri.parse(onboarding.web.getUrl() == null ? "" : onboarding.web.getUrl()).getPath())) {
+            onboarding.web.goBack();
+            return;
+        }
+        if (active == null || active == onboarding) finish();
         else showHome();
     }
 
@@ -265,16 +280,60 @@ public final class MainActivity extends Activity {
         WebView web = new WebView(this);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setUserAgentString(settings.getUserAgentString() + " AstrovaishAndroid/5");
+        if (screen == chat) settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                if (screen == chat && active == chat && chat.web == web && web.getUrl() != null
+                        && isSite(request.getOrigin()) && isSite(Uri.parse(web.getUrl()))
+                        && chat.path.equals(Uri.parse(web.getUrl()).getPath())
+                        && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        && request.getResources().length == 1
+                        && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(request.getResources()[0])) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    request.deny();
+                }
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !isSite(request.getUrl());
+                if (!isSite(request.getUrl())) return true;
+                if (!request.isForMainFrame()) return false;
+                String path = request.getUrl().getPath();
+                if (needsOnboarding) {
+                    if (screen == onboarding && "/".equals(path)
+                            && "complete".equals(request.getUrl().getQueryParameter("onboarding"))
+                            && sessionCookie(CookieManager.getInstance().getCookie(SITE.toString())) != null) {
+                        needsOnboarding = false;
+                        findViewById(R.id.app_navigation).setVisibility(View.VISIBLE);
+                        findViewById(R.id.app_root).requestApplyInsets();
+                        showHome();
+                        destroyScreen(onboarding);
+                        return true;
+                    }
+                    return !"/onboarding".equals(path) && !"/privacy".equals(path);
+                }
+                if ("/".equals(path) && request.getUrl().getQuery() == null) {
+                    showHome();
+                    return true;
+                }
+                Screen target = "/reports".equals(path) ? reports : "/chat".equals(path) ? chat
+                    : "/predictions".equals(path) ? predictions : "/profile".equals(path) ? profile
+                    : "/settings".equals(path) ? settingsScreen
+                    : "/privacy".equals(path) ? privacy : null;
+                String query = request.getUrl().getEncodedQuery();
+                if (target == null || target == screen || (query != null && target != profile && target != reports)) return false;
+                if (view.getUrl() != null && "/delete-account".equals(Uri.parse(view.getUrl()).getPath())) return false;
+                show(target, query);
+                return true;
             }
 
             @Override
@@ -284,10 +343,17 @@ public final class MainActivity extends Activity {
                 Uri page = Uri.parse(url);
                 if (isSite(page) && ("1".equals(page.getQueryParameter("signed-out")) ||
                     ("/delete-account".equals(page.getPath()) && "1".equals(page.getQueryParameter("deleted"))))) {
+                    if (active == screen && screen != onboarding) {
+                        finishSignOut(R.string.signed_out);
+                        return;
+                    }
                     if (active != null && active != screen) showHome();
-                    if (screen != portal) destroyScreen(portal);
-                    if (screen != tarot) destroyScreen(tarot);
+                    if (screen != reports) destroyScreen(reports);
+                    if (screen != chat) destroyScreen(chat);
+                    if (screen != predictions) destroyScreen(predictions);
                     if (screen != privacy) destroyScreen(privacy);
+                    if (screen != profile) destroyScreen(profile);
+                    if (screen != settingsScreen) destroyScreen(settingsScreen);
                     pdf.onDestination(null);
                 }
                 screen.loading = true;
@@ -301,8 +367,7 @@ public final class MainActivity extends Activity {
                 screen.loading = false;
                 showStatus(screen);
                 if (screen.failed) return;
-                if (screen == portal) connectReports(screen);
-                selectPanel(screen);
+                if (screen == reports || screen == chat) connectReports(screen);
             }
 
             @Override
@@ -318,6 +383,88 @@ public final class MainActivity extends Activity {
         return web;
     }
 
+    private boolean isChatVoicePort(WebMessagePort port) {
+        if (active != chat || port != chat.reportPort || chat.web == null || chat.web.getUrl() == null) return false;
+        Uri page = Uri.parse(chat.web.getUrl());
+        return isSite(page) && chat.path.equals(page.getPath());
+    }
+
+    private void stopChatRecording() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        pendingChatMicPort = null;
+        pendingChatMicId = null;
+        chatRecorder.cancel();
+        if (chat.web != null) {
+            chat.web.evaluateJavascript("window.dispatchEvent(new Event('astrovaish-chat-background'))", null);
+        }
+    }
+
+    private void handleChatRecording(WebMessagePort port, JSONObject command) {
+        if (!isChatVoicePort(port)) return;
+        String type = command.optString("type");
+        if ("voice-call-start".equals(type)) {
+            if (inForeground) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            return;
+        }
+        if ("voice-call-end".equals(type)) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            return;
+        }
+        String id = command.optString("id");
+        if (!id.matches("[a-f0-9-]{36}")) return;
+        switch (type) {
+            case "voice-start":
+            case "voice-listen":
+                boolean detectSpeech = "voice-listen".equals(command.optString("type"));
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    startChatRecording(port, id, detectSpeech);
+                } else if (pendingChatMicPort == null) {
+                    pendingChatMicPort = port;
+                    pendingChatMicId = id;
+                    pendingChatSpeechDetection = detectSpeech;
+                    requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, CHAT_MIC_PERMISSION);
+                }
+                break;
+            case "voice-finish":
+                if (chatRecorder.matches(id)) chatRecorder.finish();
+                break;
+            case "voice-cancel":
+                if (id.equals(pendingChatMicId)) {
+                    pendingChatMicPort = null;
+                    pendingChatMicId = null;
+                }
+                if (chatRecorder.matches(id)) chatRecorder.cancel();
+                break;
+        }
+    }
+
+    private void startChatRecording(WebMessagePort port, String id, boolean detectSpeech) {
+        chatRecorder.start(id, detectSpeech, (type, value) -> sendChatRecording(port, id, type, value));
+    }
+
+    private void sendChatRecording(WebMessagePort port, String id, String type, String value) {
+        if (!isChatVoicePort(port)) return;
+        port.postMessage(new WebMessage("{\"id\":" + JSONObject.quote(id) + ",\"type\":"
+            + JSONObject.quote(type) + ",\"value\":" + JSONObject.quote(value) + "}"));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != CHAT_MIC_PERMISSION || pendingChatMicPort == null) return;
+        WebMessagePort port = pendingChatMicPort;
+        String id = pendingChatMicId;
+        boolean detectSpeech = pendingChatSpeechDetection;
+        pendingChatMicPort = null;
+        pendingChatMicId = null;
+        if (!isChatVoicePort(port)) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startChatRecording(port, id, detectSpeech);
+        } else {
+            sendChatRecording(port, id, "error", "permission");
+        }
+    }
+
     private static boolean isSite(Uri uri) {
         return uri != null && "https".equals(uri.getScheme())
             && SITE.getHost().equals(uri.getHost()) && uri.getUserInfo() == null
@@ -325,6 +472,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showFailure(Screen screen) {
+        if (screen == chat) stopChatRecording();
         screen.failed = true;
         screen.loading = false;
         showStatus(screen);
@@ -334,16 +482,6 @@ public final class MainActivity extends Activity {
         if (active != screen) return;
         retry.setVisibility(screen.failed ? View.VISIBLE : View.GONE);
         progress.setVisibility(screen.loading ? View.VISIBLE : View.GONE);
-    }
-
-    private void selectPanel(Screen screen) {
-        if (screen.panel == null || screen.web.getUrl() == null ||
-            !isSite(Uri.parse(screen.web.getUrl()))) return;
-        String selector = JSONObject.quote("button.service-tab[data-panel='" + screen.panel + "']");
-        String scrollTarget = JSONObject.quote(FORECASTS.equals(screen.panel) ? "#forecast-panel" : "#app-workspace");
-        screen.web.evaluateJavascript("(() => { const tab = document.querySelector(" + selector
-            + "); if (!tab) return false; tab.click();"
-            + " document.querySelector(" + scrollTarget + ")?.scrollIntoView(); return true; })()", null);
     }
 
     private void connectReports(Screen screen) {
@@ -356,7 +494,19 @@ public final class MainActivity extends Activity {
             public void onMessage(WebMessagePort port, WebMessage message) {
                 if (screen.reportPort == port && screen.web.getUrl() != null
                     && isSite(Uri.parse(screen.web.getUrl()))) {
-                    pdf.accept(message.getData());
+                    String data = message.getData();
+                    if (screen == chat && data != null && data.length() < 200) {
+                        try {
+                            JSONObject command = new JSONObject(data);
+                            if (command.optString("type").startsWith("voice-")) {
+                                handleChatRecording(port, command);
+                                return;
+                            }
+                        } catch (org.json.JSONException ignored) {
+                            // Preserve the PDF handler for non-voice messages.
+                        }
+                    }
+                    pdf.accept(data);
                 }
             }
         });
@@ -372,6 +522,7 @@ public final class MainActivity extends Activity {
 
     private void disconnectReports(Screen screen) {
         if (screen.reportPort == null) return;
+        if (screen == chat) stopChatRecording();
         screen.reportPort.close();
         screen.reportPort = null;
         pdf.clearTransfer();
@@ -387,10 +538,27 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        inForeground = true;
+    }
+
+    @Override
+    protected void onStop() {
+        inForeground = false;
+        stopChatRecording();
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
-        destroyScreen(portal);
-        destroyScreen(tarot);
+        destroyScreen(reports);
+        destroyScreen(chat);
+        destroyScreen(predictions);
         destroyScreen(privacy);
+        destroyScreen(profile);
+        destroyScreen(settingsScreen);
+        destroyScreen(onboarding);
         super.onDestroy();
     }
 
@@ -409,13 +577,14 @@ public final class MainActivity extends Activity {
         final int title;
         WebView web;
         WebMessagePort reportPort;
-        String panel;
+        final int destination;
         boolean loading = true;
         boolean failed;
 
-        Screen(String path, int title) {
+        Screen(String path, int title, int destination) {
             this.path = path;
             this.title = title;
+            this.destination = destination;
         }
     }
 }

@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import test from 'node:test';
+import { astrovaishAstrologers } from './ai-chat.mjs';
+import { createSession, registerUser } from './auth.mjs';
+import { createServer } from './server.mjs';
+
+test('each astrologer answers using the verified chart and keeps a separate history and voice', async t => {
+  const configuration = {
+    CLAUDE_API_KEY:'test-chat', ASTROLOGY_ACCESS_TOKEN:'test-chart',
+    SARVAM_API_KEY:'test-voice', MEERA_VOICE_PUBLIC:'true', ASTROVAISH_AI_DAILY_LIMIT:'0'
+  };
+  for (const [key, value] of Object.entries(configuration)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  const user = await registerUser({name:'Astrologer Test', email:'astrologer-test@example.test', password:'local-test-password'});
+  const session = await createSession(user.id);
+  const birth = {day:15, month:3, year:1990, hour:10, min:0, lat:13, lon:80, tzone:5.5};
+  const question = 'What does my second house suggest?';
+  const speakers = {arjun:'ratan', lakshmi:'shruti', ananya:'ritu', rishi:'rohan'};
+  const speakersUsed = [];
+  let astrologer;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const endpoint = String(url);
+    if (endpoint.endsWith('/planets')) return Response.json([{name:'Ascendant',sign:'Aries'}, {name:'Moon',sign:'Virgo'}]);
+    if (endpoint.endsWith('/current_vdasha')) return Response.json({major:{planet:'Jupiter',start:'1-1-2023',end:'31-12-2038'}});
+    if (endpoint === 'https://api.anthropic.com/v1/messages') {
+      const {system, messages} = JSON.parse(options.body);
+      assert.ok(system.includes(astrologer.focus));
+      assert.match(system, /Ascendant.*Aries/);
+      assert.deepEqual(messages, [{role:'user', content:question}]);
+      return Response.json({content:[{type:'text',text:`${astrologer.name} considers this a long-term theme.`}]});
+    }
+    if (endpoint === 'https://api.sarvam.ai/text-to-speech') {
+      const {speaker, language_code} = JSON.parse(options.body);
+      assert.equal(language_code, 'en-IN');
+      speakersUsed.push(speaker);
+      return Response.json({audios:[Buffer.from(`ID3 ${speaker}`).toString('base64')]});
+    }
+    assert.fail(`Unexpected upstream endpoint ${endpoint}`);
+  });
+  const server = createServer();
+  const request = (url, body) => new Promise(resolve => {
+    const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
+    Object.assign(req, {method:body ? 'POST' : 'GET', url,
+      headers:{'content-type':'application/json', cookie:`astrovaish_session=${session.token}`}});
+    server.emit('request', req, {
+      writeHead(status) { this.status = status; },
+      end(body) { resolve({status:this.status, body}); }
+    });
+  });
+  for (const [specialist, profile] of Object.entries(astrovaishAstrologers)) {
+    astrologer = profile;
+    const suffix = `?specialist=${specialist}`;
+    const response = await request('/api/ai-chat', {birth, question, specialist, language:'en'});
+    assert.equal(response.status, 200, String(response.body));
+    const {reply} = JSON.parse(response.body);
+    assert.match(reply, new RegExp(`^${profile.name} `));
+    const history = await request(`/api/ai-chat/history${suffix}`);
+    assert.equal(history.status, 200);
+    assert.deepEqual(JSON.parse(history.body).messages, [{role:'user',content:question}, {role:'assistant',content:reply}]);
+    if (specialist === 'meera') continue;
+    const speech = await request(`/api/ai-chat/voice/reply${suffix}`, {question, reply, language:'en'});
+    assert.equal(speech.status, 200);
+    assert.equal(String(speech.body), `ID3 ${speakers[specialist]}`);
+    const otherVoice = specialist === 'ananya' ? 'rishi' : 'ananya';
+    const wrongSpeaker = await request(`/api/ai-chat/voice/reply?specialist=${otherVoice}`, {question, reply, language:'en'});
+    assert.equal(wrongSpeaker.status, 409);
+    const greeting = await request(`/api/ai-chat/voice/greeting${suffix}&language=en`);
+    assert.equal(greeting.status, 200);
+    assert.equal(String(greeting.body), `ID3 ${speakers[specialist]}`);
+  }
+  assert.deepEqual(speakersUsed, Object.values(speakers).flatMap(speaker => [speaker, speaker]));
+});
+
+test('Tamil and Hindi calls use the selected language across transcription, greetings, cues, and replies', async t => {
+  const settings={CLAUDE_API_KEY:'tamil-hindi-chat',ASTROLOGY_ACCESS_TOKEN:'test-chart',SARVAM_API_KEY:'sarvam-fixture',
+    ELEVENLABS_API_KEY:'eleven-fixture',MEERA_VOICE_ID:'voice-fixture',MEERA_VOICE_PUBLIC:'true'};
+  for(const [key,value] of Object.entries(settings)) {
+    const previous=process.env[key];
+    process.env[key]=value;
+    t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous;});
+  }
+  const user=await registerUser({name:'Language Tester',email:'astrologer-voice-language@example.test',password:'local-test-password'});
+  const session=await createSession(user.id);
+  const requestVoice=createServer();
+  const birth={day:15,month:3,year:1990,hour:10,min:0,lat:13,lon:80,tzone:5.5};
+  const voiceTable={
+    ta:{arjun:'gokul_ta_narration',lakshmi:'ishita',ananya:'ritu',rishi:'vijay_ta_narration'},
+    hi:{meera:'ishita_hi_social',arjun:'aditya_hi_conversational',lakshmi:'ritu_hi_customer_warm',
+      ananya:'sanchita_hi_assistant',rishi:'ratan_hi_latenight_warm'}
+  };
+  const speechParts={ta:{script:/\p{Script=Tamil}/u,question:'என் ஜாதகத்தில் வேலை எப்படி இருக்கும்?',reply:'உங்கள் வேலைக்கு திட்டமிட்ட முயற்சி உதவும்.'},
+    hi:{script:/\p{Script=Devanagari}/u,question:'मेरी कुंडली में काम के बारे में क्या दिखता है?',reply:'काम में योजनाबद्ध प्रयास आपके लिए मददगार रहेगा।'}};
+  let language, expectedSpeaker, audioRequests;
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    if(url.endsWith('/speech-to-text')) {
+      assert.equal(options.body.get('language_code'),`${language}-IN`);
+      return Response.json({transcript:speechParts[language].question});
+    }
+    if(url.endsWith('/planets')) return Response.json([{name:'Ascendant',sign:'Aries'},{name:'Moon',sign:'Virgo'}]);
+    if(url.endsWith('/current_vdasha')) return Response.json({major:{planet:'Jupiter',start:'1-1-2023',end:'31-12-2038'}});
+    const body=JSON.parse(options.body);
+    if(url.endsWith('/messages')) {
+      if(body.system.startsWith('Classify')) return Response.json({content:[{type:'text',text:'ASTROLOGY'}]});
+      assert.match(body.system,language==='ta'?/natural, respectful conversational Tamil/:/conversational Hindi as spoken in northern India/);
+      return Response.json({content:[{type:'text',text:speechParts[language].reply}]});
+    }
+    assert.ok(url.endsWith('/text-to-speech'));
+    assert.equal(body.speaker,expectedSpeaker);
+    assert.equal(body.language_code,`${language}-IN`);
+    assert.equal(body.model,expectedSpeaker.includes('_')?'bulbul:v4-flash':'bulbul:v3');
+    assert.match(body.text,speechParts[language].script);
+    audioRequests++;
+    return Response.json({audios:[Buffer.from(`ID3 ${expectedSpeaker}`).toString('base64')]});
+  });
+  const request=(url,body,type='application/json')=>new Promise(resolve=>{
+    const req=Readable.from(body?[Buffer.from(type==='application/json'?JSON.stringify(body):body)]:[]);
+    Object.assign(req,{method:body?'POST':'GET',url,headers:{'content-type':type,'x-meera-language':language,
+      cookie:`astrovaish_session=${session.token}`}});
+    requestVoice.emit('request',req,{
+      writeHead(status){this.status=status;},end(body){resolve({status:this.status,body});}
+    });
+  });
+  for (const [locale,voices] of Object.entries(voiceTable)) {
+    language=locale;
+    for (const [specialist,speaker] of Object.entries(voices)) {
+      expectedSpeaker=speaker;
+      audioRequests=0;
+      const query=`?specialist=${specialist}&language=${locale}`;
+      for (const line of ['greeting','checking']) {
+        const clip=await request('/api/ai-chat/voice/'+line+query);
+        assert.equal(clip.status,200);
+        assert.equal(String(clip.body),`ID3 ${speaker}`);
+      }
+      const transcribed=await request('/api/ai-chat/voice/transcribe'+query,'sample','audio/mp4');
+      assert.equal(transcribed.status,200);
+      const {question}=JSON.parse(transcribed.body);
+      const answer=await request('/api/ai-chat',{birth,question,specialist,language:locale,voice:true});
+      assert.equal(answer.status,200,String(answer.body));
+      const {reply}=JSON.parse(answer.body);
+      const audio=await request('/api/ai-chat/voice/reply'+query,{question,reply,language:locale});
+      assert.equal(audio.status,200);
+      assert.equal(String(audio.body),`ID3 ${speaker}`);
+      assert.equal(audioRequests,3);
+    }
+  }
+});

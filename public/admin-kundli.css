@@ -1,10 +1,23 @@
 main.shell { max-width: 740px; padding-top: 32px; padding-bottom: 48px; }
-.brand, #test-download { color: var(--teal); }
+.brand, #test-download { color: var(--accent); }
 h1 { font: 500 clamp(2rem, 6vw, 2.75rem)/1.1 Georgia, serif; margin: 4px 0 14px; }
 fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
-#place-status { margin: -10px 0 0; }
+.birthplace .hint { margin: 6px 0 0; }
+.birthplace-results { margin: 6px 0 0; padding: 0; list-style: none; }
+.birthplace-results li + li { margin-top: 4px; }
+.birthplace-results button {
+  justify-content: flex-start;
+  padding: 8px 12px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+  color: var(--heading);
+  text-align: start;
+  font-size: .88rem;
+}
+.birthplace-results button:hover, .birthplace-results button:focus-visible { background: var(--accent-soft); }
+.admin-birth-time { display: grid; align-content: start; gap: 7px; color: var(--soft); font-size: .78rem; font-weight: 600; }
+.admin-birth-time > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(74px,1.2fr); gap: 5px; }
+.admin-birth-time input, .admin-birth-time select { min-width: 0; padding-inline: 7px; font-size: 1rem; }
 #test-download:not([hidden]) { display: inline-block; margin-top: 6px; font-weight: 700; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-.chapter-preview:not([hidden]) { display: flex; flex-direction: row; align-items: flex-start; }
-.chapter-preview[hidden] { display: none; }
-.chapter-preview input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; }

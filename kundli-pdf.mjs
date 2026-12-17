@@ -1,3 +1,4 @@
+import { makeVedicChartPages } from './vedic-chart-addon.mjs';
 import {hindiPlanets,hindiSigns} from './kundli-hindi.mjs';
 import PDFKit from 'pdfkit';
 import {fileURLToPath} from 'node:url';
@@ -261,6 +262,30 @@ export async function renderPersonalKundli(options) {
     const source=await PDFDocument.load(options.providerPdf);
     const pages=await output.copyPages(source,source.getPageIndices().slice(1));
     for(const page of pages)output.addPage(page);
+  }
+  if (options.chartLayout==='north') {
+    const toChart = (placements,division) => ({
+      name:options.name, division, ascendant:placements.find(row=>row.planet==='Ascendant').sign,
+      rows:placements.map(({planet,sign})=>({name:planet,sign}))
+    });
+    const charts = [toChart([options.chart.ascendant,...options.chart.natal_planets])];
+    const navamsa = options.navamsa?.flatMap(row=>(row.planet ?? []).flatMap(value=>{
+      const planet = Object.keys(planetNames).find(name=>name.toLowerCase()===String(value).trim().toLowerCase());
+      const sign = Object.keys(signNames).find(name=>name.toLowerCase()===String(row.sign_name).toLowerCase());
+      return planet && sign ? [{planet,sign}] : [];
+    }));
+    if (navamsa && Object.keys(planetNames).every(name=>navamsa.some(row=>row.planet===name))) charts.push(toChart(navamsa,9));
+    const rendered=await makeVedicChartPages(charts,'north',options.language);
+    const [birthChart,navamsaChart]=await output.copyPages(rendered,rendered.getPageIndices());
+    const replacements = [[1,birthChart]];
+    if (navamsaChart) {
+      const entry=contents.find(({title})=>title==='நவாம்சக் கட்டம்');
+      if (entry) replacements.push([entry.page,navamsaChart]);
+    }
+    for (const [index,page] of replacements) {
+      output.removePage(index);
+      output.insertPage(index,page);
+    }
   }
   const indexPage=output.getPage(3);
   const annotations=indexPage.node.lookupMaybe(PDFName.of('Annots'),PDFArray)??output.context.obj([]);

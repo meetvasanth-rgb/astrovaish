@@ -540,7 +540,7 @@ const TA_HOUSES={
 const TA_MONTHS=['ஜனவரி','பிப்ரவரி','மார்ச்','ஏப்ரல்','மே','ஜூன்','ஜூலை','ஆகஸ்ட்','செப்டம்பர்','அக்டோபர்','நவம்பர்','டிசம்பர்'];
 function taDate(value){const d=new Date(`${String(value).slice(0,10)}T00:00:00Z`);return Number.isNaN(d.getTime())?clean(value):`${d.getUTCDate()} ${TA_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;}
 function taSign(value){return TA_SIGNS[value]||clean(value);}
-function taStar(value){return TA_NAKSHATRAS[value]||clean(value);}
+export function taStar(value){return TA_NAKSHATRAS[value]||clean(value);}
 function taPlanet(value){return TA_PLANETS[value]||clean(value);}
 function taHouse(value){return TA_HOUSES[value]||['பாவ விளக்கம் கிடைக்கவில்லை','பிறந்த விவரங்களை சரிபார்க்கவும்.','முழுமையற்ற தரவின் அடிப்படையில் முடிவு எடுக்க வேண்டாம்.'];}
 function taContentPage(doc){
