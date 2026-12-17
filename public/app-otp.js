@@ -1820,7 +1820,7 @@ async function openRazorpayCheckout(order) {
     let isVerifying = false;
     const checkout = new window.Razorpay({
       key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,
-      image:new URL('/astrovaish-apple-touch-icon.png',location.origin).href,
+      image:new URL('/astrovaish-checkout-logo.png',location.origin).href,
       name:'Astrovaish',description:order.title+' · Test Mode',theme:{color:'#79501e'},
       modal:{ondismiss:()=>{
         if (isVerifying) return;
