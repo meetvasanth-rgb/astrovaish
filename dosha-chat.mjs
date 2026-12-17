@@ -1,14 +1,14 @@
 import { doshaFinding, doshaFindingOrder, needsDoshaRemedy } from './dosha-remedies.mjs';
 
 const topics = {
-  pitru:/\b(?:pitru|pitra|pitri|pithru|pithra)\b|(?:பித்ரு|பித்ரி|பிதிர்|பிதுர்)\s*தோஷ|पितृ\s*दोष|पित्र\s*दोष/iu,
-  mangal:/\b(?:manglik|(?:mangal|kuja|chevvai|sevvai)\s+dos(?:h|ha|ham))\b|செவ்வாய்\s*தோஷ|மங்களிக்|मंगल\s*दोष|मांगलिक/iu,
-  kaalSarpa:/\bkaa?l[\s-]*sarp(?:a)?\b|கால\s*சர்ப்ப|काल\s*सर्प/iu,
-  sadeSati:/\bsaa?dh?e[\s-]*saati\b|\bsaa?dh?e[\s-]*sati\b|ஏழரை(?:ச்|ச்\s*|\s*)சனி|साढ़े\s*साती|साढ़े\s*साती/iu
+  pitru:/\b(?:pitru|pitra|pitri|pithru|pithra)\b|(?:பித்ரு|பித்ரி|பிதிர்|பிதுர்)\s*தோஷ|पितृ\s*दोष|पित्र\s*दोष|പിതൃ\s*ദോഷ|పితృ\s*దోష/iu,
+  mangal:/\b(?:manglik|(?:mangal|kuja|chevvai|sevvai)\s+dos(?:h|ha|ham))\b|செவ்வாய்\s*தோஷ|மங்களிக்|मंगल\s*दोष|मांगलिक|ചൊവ്വ\s*ദോഷ|കുജ\s*ദോഷ|కుజ\s*దోష/iu,
+  kaalSarpa:/\bkaa?l[\s-]*sarp(?:a)?\b|கால\s*சர்ப்ப|काल\s*सर्प|കാല\s*സർപ്പ|కాల\s*సర్ప/iu,
+  sadeSati:/\bsaa?dh?e[\s-]*saati\b|\bsaa?dh?e[\s-]*sati\b|ஏழரை(?:ச்|ச்\s*|\s*)சனி|साढ़े\s*साती|साढ़े\s*साती|ഏഴര\s*ശനി|ఏలినాటి\s*శని/iu
 };
-const remedy = /\b(?:parigaara?m|parigaram|parikaram|pariharam|parihar|remed(?:y|ies)|upay(?:a)?|shanti puja)\b|பரிகாரம்|பரிகார(?:ம்|ங்கள்|த்துக்கு)|உபாயம்|उपाय|निवारण/iu;
-const visit = /\b(?:temples?|kovils?|koils?|mandirs?|darshan|pilgrimage|puja|pooja|tarpanam|shraddh(?:a)?)\b|கோயில்|கோவில்|தரிசனம்|தர்ப்பணம்|मंदिर|मन्दिर|दर्शन|तीर्थ|पूजा|तर्पण/iu;
-const chart = /\b(?:dosha|dosh|dosham|kundl[ai]|horoscope|(?:birth|my|natal) chart)\b|தோஷ|ஜாதக|दोष|कुंडली|कुण्डली/iu;
+const remedy = /\b(?:parigaara?m|parigaram|parikaram|pariharam|parihar|remed(?:y|ies)|upay(?:a)?|shanti puja)\b|பரிகாரம்|பரிகார(?:ம்|ங்கள்|த்துக்கு)|உபாயம்|उपाय|निवारण|പരിഹാര|నివారణ|పరిహార/iu;
+const visit = /\b(?:temples?|kovils?|koils?|mandirs?|darshan|pilgrimage|puja|pooja|tarpanam|shraddh(?:a)?)\b|கோயில்|கோவில்|தரிசனம்|தர்ப்பணம்|मंदिर|मन्दिर|दर्शन|तीर्थ|पूजा|तर्पण|ക്ഷേത്ര|അമ്പല|దేవాలయ|గుడి|పూజ/iu;
+const chart = /\b(?:dosha|dosh|dosham|kundl[ai]|horoscope|(?:birth|my|natal) chart)\b|தோஷ|ஜாதக|दोष|कुंडली|कुण्डली|ദോഷ|ജാതക|దోష|జాతక/iu;
 const genericRemedy = /^(?:(?:what(?: is| are)?|give me|suggest|tell me)\s+)?(?:(?:the|my|a)\s+)?(?:parigaram|parikaram|pariharam|remed(?:y|ies)|upay(?:a)?)(?:\s+(?:please|for me|tell me|should i do))?[?.!]*$|^(?:என்ன\s*)?(?:பரிகாரம்|உபாயம்)(?:\s+(?:சொல்லுங்க|சொல்லுங்கள்|வேண்டும்))?[?.!]*$|^(?:क्या\s+)?(?:उपाय|निवारण)(?:\s+(?:बताइए|बताओ))?[?.!।]*$/iu;
 const otherSubject = /\b(?:my (?:son|daughter|wife|husband|child|father|mother|friend|partner)|someone else)\b|என்\s*(?:மகன்|மகள்|மனைவி|கணவர்|குழந்தை|அப்பா|அம்மா|நண்பர்)|मेरे (?:बेटे|पति|पिता|दोस्त)|मेरी (?:बेटी|पत्नी|माँ)/iu;
 
@@ -60,6 +60,20 @@ const copy = {
     confirm:'यात्रा से पहले अनुष्ठान की व्यवस्था पूछ लें।',
     voiceVisit:title=>`आप ${title} जा सकते हैं।`,
     voiceTravel:title=>`यदि यात्रा करना चाहें तो आप ${title} जा सकते हैं।`
+  },
+  ml:{
+    ask:'ഇപ്പോൾ ഏത് നഗരത്തിലോ ജില്ലയിലോ ആണ്? ജാതകത്തിൽ ഒരു ദോഷം സ്ഥിരീകരിച്ചാൽ, അതുമായി ബന്ധപ്പെട്ട ക്ഷേത്രം നിർദേശിക്കാം.',
+    compare:'ക്ഷേത്ര നിർദേശം ലഭിക്കാൻ ഒരു ജ്യോതിഷിയുമായി ചാറ്റ് തുറന്ന് നിങ്ങളുടെ നഗരം പറയൂ.',
+    again:'ആ നഗരമോ ജില്ലയോ കണ്ടെത്താനായില്ല. സംസ്ഥാനത്തിന്റെ പേര് കൂടി പറയാമോ?',
+    locationDown:'ഇപ്പോൾ സ്ഥലം കണ്ടെത്താനായില്ല. അൽപ്പം കഴിഞ്ഞ് പേര് വീണ്ടും പറയാമോ?',
+    birth:'ക്ഷേത്രം നിർദേശിക്കുന്നതിന് മുമ്പ്, പ്രൊഫൈലിൽ ജനനവിവരങ്ങൾ ചേർക്കൂ.'
+  },
+  te:{
+    ask:'మీరు ఇప్పుడు ఏ పట్టణంలో లేదా జిల్లాలో ఉన్నారు? మీ జాతకంలో దోషం ఉన్నట్లు తేలితే, దానికి సంబంధించిన దేవాలయం సూచిస్తాను.',
+    compare:'దేవాలయ సూచనల కోసం జ్యోతిషితో చాట్ తెరిచి మీ పట్టణం చెప్పండి.',
+    again:'ఆ పట్టణం లేదా జిల్లా కనిపించలేదు. రాష్ట్రం పేరు కూడా చెబుతారా?',
+    locationDown:'ప్రస్తుతం ఆ ప్రాంతాన్ని వెతకలేకపోయాను. కాసేపటికి పేరు మళ్లీ చెబుతారా?',
+    birth:'దేవాలయం సూచించే ముందు, మీ జన్మ వివరాలను ప్రొఫైల్‌లో నమోదు చేయండి.'
   }
 };
 
@@ -79,13 +93,13 @@ export function doshaLocationTurn(question,history) {
   const last = history.at(-1);
   if (last?.role!=='assistant' || !isDoshaLocationPrompt(last.content)) return null;
   const place = question.trim().replace(/[.!?।]+$/u,'')
-    .replace(/^(?:i (?:am|live|stay) (?:in|at|from) |i['’]m (?:in|at|from) |(?:my city is|currently in|from|near|in) |நான்\s+|मैं\s+)/iu,'')
-    .replace(/\s+(?:இருக்கிறேன்|இருக்கேன்|வசிக்கிறேன்|में हूँ|से हूँ|में रहता हूँ|में रहती हूँ)$/u,'')
+    .replace(/^(?:i (?:am|live|stay) (?:in|at|from) |i['’]m (?:in|at|from) |(?:my city is|currently in|from|near|in) |நான்\s+|मैं\s+|ഞാൻ\s+|నేను\s+)/iu,'')
+    .replace(/\s+(?:இருக்கிறேன்|இருக்கேன்|வசிக்கிறேன்|में हूँ|से हूँ|में रहता हूँ|में रहती हूँ|ആണ്|താമസിക്കുന്നു|ఉన్నాను|ఉంటాను)$/u,'')
     .replace(/^(.{3,})(?:யில்|வில்|த்தில்)$/u,'$1')
     .trim();
   if (place.length<2 || place.length>90 || place.split(/\s+/u).length>8 ||
       !/^[\p{L}\p{M}\s,'’.-]+$/u.test(place) ||
-      /\b(?:what|why|when|how|should|could|tell|explain|recommend|will|can|career|money|family|business|year|forget|stop|no|skip|today|temple)\b|எப்படி|என்ன|வேண்டாம்|சொல்லு|बताओ|नहीं|कैसे|क्या/u.test(place.toLowerCase())) return null;
+      /\b(?:what|why|when|how|should|could|tell|explain|recommend|will|can|career|money|family|business|year|forget|stop|no|skip|today|temple)\b|எப்படி|என்ன|வேண்டாம்|சொல்லு|बताओ|नहीं|कैसे|क्या|എങ്ങനെ|എന്ത്|വേണ്ട|എപ്പോൾ|ఎలా|ఏమిటి|వద్దు|ఎప్పుడు/u.test(place.toLowerCase())) return null;
   for (let index=history.length-2;index>=0;index-=2) {
     const item = history[index];
     if (item?.role!=='user') return null;

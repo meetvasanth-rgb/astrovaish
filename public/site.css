@@ -433,8 +433,10 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .report-card-body > span:last-child { color: var(--soft); font-size: .82rem; font-weight: 400; }
 .report-card-body strong { color: var(--heading); font-size: clamp(1.02rem, 2vw, 1.25rem); line-height: 1.15; }
 .report-card-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-.report-card-meta span:not(:empty) { background: var(--accent-soft); color: var(--heading); padding: 3px 8px; border-radius: 6px; font-size: .69rem; }
+.report-card-meta > span:not(:empty) { background: var(--accent-soft); color: var(--heading); padding: 3px 8px; border-radius: 6px; font-size: .69rem; }
 .report-card-meta [data-report-price]:not(:empty) { background: var(--gold-soft); color: var(--heading); }
+.report-card-meta del, .product-site .report-price del { color: var(--soft); font-weight: 400; }
+.product-site .report-price { color: var(--heading); margin: 0 0 12px; }
 .product-site .report-order { margin-top: 12px; }
 .product-site .report-download:not([hidden]) {
   display: inline-flex;

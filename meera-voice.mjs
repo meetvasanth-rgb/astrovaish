@@ -9,13 +9,13 @@ const elevenLabsErrorCodes = new Set([
 ]);
 const audioTypes = new Map([['audio/webm','webm'],['audio/ogg','ogg'],['audio/mp4','m4a'],['audio/wav','wav']]);
 
-export const meeraVoiceLanguages = Object.freeze({ta:'ta-IN',en:'en-IN',hi:'hi-IN'});
+export const meeraVoiceLanguages = Object.freeze({ta:'ta-IN',en:'en-IN',hi:'hi-IN',ml:'ml-IN',te:'te-IN'});
 const specialistSpeakers = Object.freeze({
-  meera:{hi:'ishita_hi_social'},
-  arjun:{en:'ratan',ta:'gokul_ta_narration',hi:'aditya_hi_conversational'},
-  lakshmi:{en:'shruti',ta:'ishita',hi:'ritu_hi_customer_warm'},
-  ananya:{en:'ritu',ta:'ritu',hi:'sanchita_hi_assistant'},
-  rishi:{en:'rohan',ta:'vijay_ta_narration',hi:'ratan_hi_latenight_warm'}
+  meera:{hi:'ishita_hi_social',ml:'pooja',te:'kavitha_te_conversation'},
+  arjun:{en:'ratan',ta:'gokul_ta_narration',hi:'aditya_hi_conversational',ml:'shubh',te:'shubh'},
+  lakshmi:{en:'shruti',ta:'ishita',hi:'ritu_hi_customer_warm',ml:'ritu_hi_customer_warm',te:'pooja_te_conversation'},
+  ananya:{en:'ritu',ta:'ritu',hi:'sanchita_hi_assistant',ml:'kavitha_te_conversation',te:'priya'},
+  rishi:{en:'rohan',ta:'vijay_ta_narration',hi:'ratan_hi_latenight_warm',ml:'gokul_ta_narration',te:'tarun_te_narration'}
 });
 
 export function astrologerVoiceKey(specialist, language) {

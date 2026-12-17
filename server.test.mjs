@@ -175,6 +175,62 @@ test('Kundli admin requires its own credential on the page, generation and downl
   }
 });
 
+test('admin saves optional report offers and independent rates per minute without enabling billing', async t => {
+  const password = 'pricing-admin-test';
+  const previousPassword = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+  process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD = password;
+  t.after(() => {
+    if (previousPassword === undefined) delete process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+    else process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD = previousPassword;
+  });
+  const server = createServer();
+  const headers = {authorization:'Basic '+Buffer.from('astrovaish-admin:'+password).toString('base64'),'content-type':'application/json'};
+  const call = (url,{method='GET',headers={},body}={}) => new Promise(resolve => {
+    const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []),{url,method,headers});
+    server.emit('request',req,{
+      writeHead(status) { this.status=status; },
+      end(data) { resolve({status:this.status,body:String(data)}); }
+    });
+  });
+  const path = '/admin/report-pricing/catalog';
+  const save = (item,regularPaise,offerPaise) => call(path,{method:'PUT',headers,body:{item,regularPaise,offerPaise}});
+  assert.equal((await call('/admin/report-pricing')).status,401);
+  assert.equal((await call('/admin/report-pricing.js')).status,401);
+  assert.equal((await call(path,{method:'PUT',body:{item:'marriage',regularPaise:1,offerPaise:null}})).status,401);
+  assert.equal((await call('/admin/report-pricing',{headers})).status,200);
+  const {items} = JSON.parse((await call(path,{headers})).body);
+  assert.equal(items.filter(entry=>entry.unit==='report').length,7);
+  assert.equal(items.filter(entry=>entry.unit==='minute').length,10);
+  const originalMarriage = items.find(({item})=>item==='marriage');
+  const arjunChat = items.find(({item})=>item==='chat:arjun');
+  const arjunCall = items.find(({item})=>item==='call:arjun');
+  t.after(async () => {
+    for (const entry of [originalMarriage,arjunChat,arjunCall]) await save(entry.item,entry.regularPaise,entry.offerPaise);
+  });
+  assert.equal((await call(path,{method:'PUT',headers:{...headers,'sec-fetch-site':'cross-site'},body:{item:'marriage',regularPaise:100,offerPaise:null}})).status,403);
+  assert.equal((await save('marriage',39900,39900)).status,400);
+  assert.equal((await save('marriage',399.5,null)).status,400);
+  assert.equal((await save('unknown',39900,null)).status,400);
+  assert.equal((await save('marriage',39900,24950)).status,200);
+  const catalog = async () => JSON.parse((await call('/api/report-catalog')).body);
+  assert.deepEqual((await catalog()).marriage,{amount:249.5,currency:'INR',label:'₹249.50',originalLabel:'₹399.00'});
+  const user = await registerUser({name:'Price Test',email:'pricing-test@example.test',password:'test-price-password'});
+  const session = await createSession(user.id);
+  const response = await call('/api/birth-reports',{method:'POST',
+    headers:{cookie:`astrovaish_session=${session.token}`,'content-type':'application/json'},
+    body:{report:'marriage',language:'en',name:user.name,gender:'male',birth:{...birth,place:'Chennai, India',timeZone:'Asia/Kolkata'}}});
+  assert.equal(response.status,402);
+  assert.equal((await save('marriage',39900,null)).status,200);
+  assert.deepEqual((await catalog()).marriage,{amount:399,currency:'INR',label:'₹399.00'});
+  assert.equal((await save('marriage',39900,0)).status,200);
+  assert.deepEqual((await catalog()).marriage,{amount:0,currency:'INR',label:'Free',originalLabel:'₹399.00'});
+  assert.equal((await save('chat:arjun',1200,null)).status,200);
+  assert.equal((await save('call:arjun',2000,1500)).status,200);
+  const updated = JSON.parse((await call(path,{headers})).body).items;
+  assert.deepEqual(updated.filter(({item})=>item.endsWith(':arjun')).map(({regularPaise,offerPaise})=>[regularPaise,offerPaise]),[[1200,null],[2000,1500]]);
+  assert.equal(Object.hasOwn(await catalog(),'call:arjun'),false);
+});
+
 test('Birth Reports bypass prior daily usage, and admin can download the 2027 horoscope', async t => {
   const settings = {
     ASTROVAISH_KUNDLI_ADMIN_PASSWORD:'test-admin12',

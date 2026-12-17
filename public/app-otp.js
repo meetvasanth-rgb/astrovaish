@@ -1010,7 +1010,7 @@ function renderSitePage() {
   if (isReports && !isChat) {
     applyReportAvailability();
     document.querySelector('#details-title').textContent = reportPanel === 'matching-panel' ? 'First person’s birth details' : 'Your birth details';
-    loadCatalogPricing();
+    loadCatalogPricing(routeChanged);
   } else {
     document.querySelector('#details-title').textContent = appLanguage.t('Your birth details');
   }
@@ -1240,19 +1240,41 @@ function contextualFollowups(topic, language, question, reply) {
 const chartFollowup = {
   en: 'Which part of my birth chart points to this?',
   ta: 'என் பிறப்பு ஜாதகத்தில் எந்த அமைப்பு இதைக் குறிக்கிறது?',
-  hi: 'मेरी जन्म कुंडली का कौन-सा योग इस ओर संकेत करता है?'
+  hi: 'मेरी जन्म कुंडली का कौन-सा योग इस ओर संकेत करता है?',
+  ml: 'എന്റെ ജാതകത്തിലെ ഏത് സ്ഥാനമാണ് ഇത് സൂചിപ്പിക്കുന്നത്?',
+  te: 'నా జాతకంలో ఏ స్థానం దీన్ని సూచిస్తోంది?'
+};
+const regionalStarterQuestions = {
+  ml: {
+    meera:'ഇപ്പോഴത്തെ ദശയിൽ എന്തിലാണ് ശ്രദ്ധിക്കേണ്ടത്?',
+    arjun:'ഇപ്പോൾ ജോലിയിലോ ബിസിനസിലോ ഏത് അവസരത്തിലാണ് ശ്രദ്ധിക്കേണ്ടത്?',
+    lakshmi:'വരുമാനവും സമ്പാദ്യവും സംബന്ധിച്ച് എന്റെ ജാതകം എന്താണ് പറയുന്നത്?',
+    ananya:'കുടുംബബന്ധങ്ങളിൽ എന്തിലാണ് ശ്രദ്ധിക്കേണ്ടത്?',
+    rishi:'എന്റെ അടുത്ത അന്തർദശ തുടങ്ങുമ്പോൾ എന്ത് മാറും?'
+  },
+  te: {
+    meera:'ప్రస్తుత దశలో దేనిపై దృష్టి పెట్టాలి?',
+    arjun:'ఇప్పుడు ఉద్యోగంలో లేదా వ్యాపారంలో ఏ అవకాశంపై దృష్టి పెట్టాలి?',
+    lakshmi:'ఆదాయం, పొదుపు గురించి నా జాతకం ఏం చెబుతోంది?',
+    ananya:'కుటుంబ సంబంధాల్లో దేనిపై దృష్టి పెట్టాలి?',
+    rishi:'నా తదుపరి అంతర్దశ మొదలైనప్పుడు ఏం మారుతుంది?'
+  }
 };
 
 function updateAiSuggestion() {
   const language = aiLanguage.value !== 'auto' ? aiLanguage.value
     : /\p{Script=Tamil}/u.test(aiLastAnsweredQuestion) ? 'ta'
-      : /\p{Script=Devanagari}/u.test(aiLastAnsweredQuestion) ? 'hi' : 'en';
+      : /\p{Script=Devanagari}/u.test(aiLastAnsweredQuestion) ? 'hi'
+        : /\p{Script=Malayalam}/u.test(aiLastAnsweredQuestion) ? 'ml'
+          : /\p{Script=Telugu}/u.test(aiLastAnsweredQuestion) ? 'te' : 'en';
   const topic = aiLastSuggestionTopic;
-  const contextual = contextualFollowups(topic, language, aiLastAnsweredQuestion, aiLastReply);
+  const regional = regionalStarterQuestions[language];
+  const contextual = regional ? null : contextualFollowups(topic, language, aiLastAnsweredQuestion, aiLastReply);
   const generated = aiFollowupResult?.key === aiFollowupKey(language) ? aiFollowupResult.questions : [];
   const starter = topic === 'starter' ? specialistStarters[chatSpecialist]?.[{en:0,ta:1,hi:2}[language]] : null;
-  const questions = generated.length ? generated : contextual ?? (starter ? [starter] : [...astrologerQuestions[language][topic]]);
-  if (!generated.length && !contextual && topic !== 'starter') questions.push(chartFollowup[language]);
+  const fallback = regional ? [topic === 'starter' ? regional[chatSpecialist] : chartFollowup[language]]
+    : starter ? [starter] : [...astrologerQuestions[language][topic],...(topic === 'starter' ? [] : [chartFollowup[language]])];
+  const questions = generated.length ? generated : contextual ?? fallback;
   const rows = [...new Set(questions)].filter(question => question !== aiLastAnsweredQuestion).map(question => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1422,8 +1444,9 @@ for (const button of astrologerButtons) {
   });
 }
 
-async function askAstrologer(details, question, language, voice, signal) {
+async function askAstrologer(details, question, language, voice, signal, deferReply) {
   const user = currentUser;
+  const specialist = chatSpecialist;
   aiSend.disabled = true;
   aiLanguage.disabled = true;
   let typing;
@@ -1449,23 +1472,31 @@ async function askAstrologer(details, question, language, voice, signal) {
     });
     if (currentUser !== user || signal?.aborted) return;
     if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error(activeAstrologer().name + ' could not prepare a reply.');
-    const followReply = chatAtLatest();
     typing.remove();
     if (voice) {
       thread.messages.push(entry);
       appendAiMessage(entry);
     }
-    const answer = { role:'assistant', content:result.reply };
-    thread.messages.push(answer);
-    appendAiMessage(answer);
-    message(aiMessage, 'Answer ready.', 'success');
     if (aiQuestion.value.trim() === question) aiQuestion.value = '';
-    aiLastAnsweredQuestion = question;
-    aiLastReply = result.reply;
-    aiLastSuggestionTopic = suggestionTopic(question, aiLastSuggestionTopic);
-    updateAiSuggestion();
-    loadContextualFollowups();
-    if (followReply) requestAnimationFrame(scrollChatToLatest);
+    let shown = false;
+    const showReply = () => {
+      if (shown || currentUser !== user) return;
+      shown = true;
+      const answer = {role:'assistant',content:result.reply};
+      thread.messages.push(answer);
+      if (chatSpecialist !== specialist) return;
+      const followReply = chatAtLatest();
+      appendAiMessage(answer);
+      message(aiMessage,'Answer ready.','success');
+      aiLastAnsweredQuestion = question;
+      aiLastReply = result.reply;
+      aiLastSuggestionTopic = suggestionTopic(question,aiLastSuggestionTopic);
+      updateAiSuggestion();
+      loadContextualFollowups();
+      if (followReply) requestAnimationFrame(scrollChatToLatest);
+    };
+    if (deferReply) deferReply(showReply);
+    else showReply();
     return result.reply;
   } catch (error) {
     if (voice) throw error;
@@ -1482,7 +1513,7 @@ aiChatForm.addEventListener('submit', event => {
   sendAiQuestion(aiQuestion.value.trim());
 });
 
-async function sendAiQuestion(question, language = aiLanguage.value, voice = false, signal) {
+async function sendAiQuestion(question, language = aiLanguage.value, voice = false, signal, deferReply) {
   if (aiSend.disabled || !question) return;
   const specialist = chatSpecialist;
   if (!voice) document.dispatchEvent(new Event('meera-typed-turn'));
@@ -1511,7 +1542,7 @@ async function sendAiQuestion(question, language = aiLanguage.value, voice = fal
       }
       const details = saved || await birthPayload();
       message(aiMessage);
-      return await askAstrologer(details, question, language, voice, signal);
+      return await askAstrologer(details, question, language, voice, signal, deferReply);
     } catch (error) {
       if (voice) throw error;
       message(aiMessage, error.message, 'error');
@@ -1564,6 +1595,10 @@ async function generateKundli(details) {
 }
 
 kundliButton.addEventListener('click', async () => {
+  if (kundliButton.getAttribute('aria-disabled') === 'true') {
+    message(kundliMessage,'Online purchase is not available for this report yet.');
+    return;
+  }
   message(kundliMessage,'Checking your birth details…');
   try { const details=await birthPayload(); message(kundliMessage); await withVerifiedAccount(()=>generateKundli(details)); }
   catch(error) { message(kundliMessage,error.message,'error'); }
@@ -1604,14 +1639,45 @@ function applyReportAvailability() {
   if (unavailable || doshas) reportOrder.hidden = true;
 }
 
-function loadCatalogPricing() {
-  if (currentPrices || priceRequest) return;
+function showReportPrice(element, offer) {
+  element.replaceChildren();
+  element.hidden = !offer?.label;
+  if (!offer?.label) return;
+  if (offer.originalLabel) {
+    const original = document.createElement('del');
+    original.textContent = offer.originalLabel;
+    original.setAttribute('aria-label',`Original price ${offer.originalLabel}`);
+    element.append(original,' ');
+  }
+  const payable = document.createElement('strong');
+  payable.textContent = offer.label;
+  if (offer.originalLabel) payable.setAttribute('aria-label',`Offer price ${offer.label}`);
+  element.append(payable);
+}
+
+function updateSelectedReportPrice() {
+  const selected = serviceTabs.find(card=>card.dataset.panel === reportPanel)?.dataset.reportType;
+  for (const [id,button,offer,label] of [
+    ['selected-report-price',catalogGenerate,currentPrices?.[selected],'Generate report'],
+    ['kundli-price',kundliButton,currentPrices?.kundli,'Generate My Kundli']
+  ]) {
+    showReportPrice(document.getElementById(id),offer);
+    button.textContent = appLanguage.t(offer?.amount > 0 ? 'Checkout unavailable' : label);
+    if (offer?.amount > 0) button.setAttribute('aria-disabled','true');
+    else button.removeAttribute('aria-disabled');
+  }
+}
+
+function loadCatalogPricing(refresh) {
+  updateSelectedReportPrice();
+  if ((!refresh && currentPrices) || priceRequest) return;
   priceRequest = requestJson('/api/report-catalog').then(result => {
     currentPrices = result;
     for (const card of serviceTabs) {
-      card.querySelector('[data-report-price]').textContent = result[card.dataset.reportType]?.label || '';
+      showReportPrice(card.querySelector('[data-report-price]'),result[card.dataset.reportType]);
     }
     applyReportAvailability();
+    updateSelectedReportPrice();
   }).catch(() => {}).finally(() => { priceRequest = null; });
 }
 
@@ -1711,6 +1777,10 @@ async function generateCatalogReport(input) {
 
 catalogGenerate.addEventListener('click', async () => {
   if (catalogGenerate.disabled) return;
+  if (catalogGenerate.getAttribute('aria-disabled') === 'true') {
+    message(catalogStatus,'Online purchase is not available for this report yet.');
+    return;
+  }
   const report = serviceTabs.find(card => card.dataset.panel===reportPanel)?.dataset.reportType;
   if (!report) return;
   catalogGenerate.disabled = true;

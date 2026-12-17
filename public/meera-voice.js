@@ -36,7 +36,7 @@
       const minutes = String(Math.floor(seconds/60)).padStart(2,'0');
       callTimer.textContent = `${minutes}:${String(seconds%60).padStart(2,'0')}`;
     };
-    callTimer.setAttribute('aria-label',{en:'Elapsed call time',ta:'அழைப்பு நேரம்',hi:'कॉल का समय'}[session.language]);
+    callTimer.setAttribute('aria-label',{en:'Elapsed call time',ta:'அழைப்பு நேரம்',hi:'कॉल का समय',ml:'കോൾ സമയം',te:'కాల్ సమయం'}[session.language]);
     update();
     callTimer.hidden = false;
     callTimerInterval = setInterval(update,1000);
@@ -45,24 +45,25 @@
   const voiceUrl = (path = '', params = {}) => '/api/ai-chat/voice' + path + '?' +
     new URLSearchParams({specialist:chatSpecialist,...params});
   const callStates = {
-    calling:[() => 'Calling ' + astrologerName(), 'அழைப்பு இணைகிறது','कॉल जुड़ रही है'],
-    listening:['Listening','கேட்கிறேன்','सुन रहे हैं'],
-    checking:['Checking your chart','ஜாதகத்தைப் பார்க்கிறார்','कुंडली देख रहे हैं'],
-    speaking:[() => astrologerName() + ' is speaking', 'பேசுகிறார்','बोल रहे हैं'],
-    paused:['Ready to resume','தொடரத் தயார்','कॉल फिर शुरू करें'],
-    retry:['Question on hold','கேள்வி காத்திருக்கிறது','सवाल रुका हुआ है'],
-    playback:['Reply ready','பதில் தயார்','जवाब तैयार है']
+    calling:[() => 'Calling ' + astrologerName(), 'அழைப்பு இணைகிறது','कॉल जुड़ रही है','കോൾ ബന്ധിപ്പിക്കുന്നു','కాల్ కలుస్తోంది'],
+    listening:['Listening','கேட்கிறேன்','सुन रहे हैं','കേൾക്കുന്നു','వింటున్నాను'],
+    checking:['Checking your chart','ஜாதகத்தைப் பார்க்கிறார்','कुंडली देख रहे हैं','ജാതകം നോക്കുന്നു','జాతకం చూస్తున్నాను'],
+    preparing:['Preparing your reply','பதில் தயாராகிறது','जवाब तैयार हो रहा है','മറുപടി തയ്യാറാക്കുന്നു','సమాధానం సిద్ధమవుతోంది'],
+    speaking:[() => astrologerName() + ' is speaking', 'பேசுகிறார்','बोल रहे हैं','സംസാരിക്കുന്നു','మాట్లాడుతున్నారు'],
+    paused:['Ready to resume','தொடரத் தயார்','कॉल फिर शुरू करें','കോൾ തുടരാം','కాల్ కొనసాగించండి'],
+    retry:['Question on hold','கேள்வி காத்திருக்கிறது','सवाल रुका हुआ है','ചോദ്യം കാത്തിരിക്കുന്നു','ప్రశ్న వేచి ఉంది'],
+    playback:['Reply ready','பதில் தயார்','जवाब तैयार है','മറുപടി തയ്യാറാണ്','సమాధానం సిద్ధంగా ఉంది']
   };
   function setCallState(state, error='') {
-    const locale = {en:0,ta:1,hi:2}[session?.language] ?? 0;
+    const locale = {en:0,ta:1,hi:2,ml:3,te:4}[session?.language] ?? 0;
     const label = callStates[state];
     callIndicator.hidden = !label;
     resumeCall.hidden = !['paused','retry','playback'].includes(state);
-    resumeCall.textContent = (state==='retry' ? ['Retry answer','மீண்டும் முயல்க','फिर कोशिश करें']
-      : state==='playback' ? ['Play reply','பதிலைக் கேட்க','जवाब सुनें']
-        : ['Resume call','அழைப்பைத் தொடர்க','कॉल जारी रखें'])[locale];
+    resumeCall.textContent = (state==='retry' ? ['Retry answer','மீண்டும் முயல்க','फिर कोशिश करें','വീണ്ടും ശ്രമിക്കുക','మళ్లీ ప్రయత్నించండి']
+      : state==='playback' ? ['Play reply','பதிலைக் கேட்க','जवाब सुनें','മറുപടി കേൾക്കുക','సమాధానం వినండి']
+        : ['Resume call','அழைப்பைத் தொடர்க','कॉल जारी रखें','കോൾ തുടരുക','కాల్ కొనసాగించండి'])[locale];
     sendCall.hidden = state!=='listening';
-    const sendLabel = ['Send question','கேள்வியை அனுப்புக','सवाल भेजें'][locale];
+    const sendLabel = ['Send question','கேள்வியை அனுப்புக','सवाल भेजें','ചോദ്യം അയയ്ക്കുക','ప్రశ్న పంపండి'][locale];
     sendCall.setAttribute('aria-label',sendLabel);
     sendCall.title = sendLabel;
     callIndicator.dataset.state = state ?? '';
@@ -172,6 +173,7 @@
     }
     turn?.playback?.disconnect();
     if (turn?.url) URL.revokeObjectURL(turn.url);
+    turn?.showReply?.();
     if (!keepSession) {
       connecting?.abort();
       connecting = null;
@@ -248,7 +250,7 @@
       start.textContent = 'Send recording';
       start.disabled = false;
     }
-    status.textContent = {ta:'தமிழில் பேசுங்கள்…',en:'Listening…',hi:'हिन्दी में बोलिए…'}[session.language];
+    status.textContent = {ta:'தமிழில் பேசுங்கள்…',en:'Listening…',hi:'हिन्दी में बोलिए…',ml:'മലയാളത്തിൽ സംസാരിക്കൂ…',te:'తెలుగులో మాట్లాడండి…'}[session.language];
   }
 
   function watchForSpeech(turn) {
@@ -483,8 +485,11 @@
           turn.audioSource.stop();
           turn.audioSource.disconnect();
           turn.audioSource = null;
+          turn.showReply?.();
+          turn.showReply = null;
           turn.finishing = false;
           turn.acknowledged = false;
+          turn.followup = undefined;
           panel.classList.remove('meera-voice-speaking');
           start.hidden = true;
           start.disabled = true;
@@ -561,7 +566,8 @@
   async function holdForReply(turn, opening) {
     const {signal}=turn.controller;
     const context=opening.context;
-    const buffer=await opening.checkingBuffer;
+    const cue = opening.cues[turn.followup ? 'hold' : 'checking'];
+    const buffer=await cue.buffer;
     if (!belongs(turn) || turn.replyReady) return;
     if (buffer && context?.state==='running') {
       turn.cuePlaying = new Promise(resolve=>{
@@ -585,7 +591,7 @@
       await turn.cuePlaying;
       if (!belongs(turn) || turn.replyReady) return;
     } else {
-      const clip=await opening.checking;
+      const clip=await cue.clip;
       if (!belongs(turn) || turn.replyReady) return;
       if (clip) {
         turn.holdUrl=URL.createObjectURL(clip);
@@ -635,7 +641,7 @@
   async function playHoldMusic(turn,opening) {
     const buffer=await opening.holdBuffer;
     if (!belongs(turn) || turn.replyReady) return;
-    setCallState('checking');
+    setCallState(turn.followup ? 'preparing' : 'checking');
     const context=opening.context;
     if (buffer && context?.state==='running') {
       const source=context.createBufferSource();
@@ -682,7 +688,8 @@
     const opening=session;
     turn.replyReady=false;
     if (opening.call) {
-      setCallState('checking');
+      turn.followup ??= opening.answered;
+      setCallState(turn.followup ? 'preparing' : 'checking');
       if (!turn.acknowledged && turn.clip?.size) {
         turn.acknowledged=true;
         holdForReply(turn,opening).catch(()=>stopHold(turn));
@@ -703,9 +710,12 @@
       if (!turn.reply) {
         status.textContent = astrologerName() + ' is preparing your reply…';
         const signal=AbortSignal.any([turn.controller.signal,AbortSignal.timeout(90_000)]);
-        turn.reply=await sendAiQuestion(turn.question,language,true,signal);
+        turn.reply=await sendAiQuestion(turn.question,language,true,signal,reveal => {
+          turn.showReply = reveal;
+        });
         if (!belongs(turn)) return;
         if (!turn.reply) throw new Error('The answer was unavailable. Please try again.');
+        opening.answered=true;
       }
       if (!turn.file) {
         const response = await fetch(voiceUrl('/reply'),{
@@ -759,6 +769,7 @@
       if (handsFree || session.call) {
         turn.audio.addEventListener('error',() => {
           if (!belongs(turn)) return;
+          turn.showReply?.();
           if (session.call) {
             URL.revokeObjectURL(turn.url);
             turn.url=null;
@@ -790,6 +801,7 @@
       await turn.cuePlaying;
       if (!belongs(turn)) return;
       stopHold(turn);
+      turn.showReply?.();
       const problem=error.name==='TimeoutError' ? astrologerName() + ' took too long to respond. Please try again.'
         : error.message || 'Voice is temporarily unavailable.';
       if (session?.call) {
@@ -831,9 +843,9 @@
   }
 
   async function openSession(call=false) {
-    const preferred = aiLanguage.value==='auto' ? accountPreferences?.language : aiLanguage.value;
-    const language = ['en','ta','hi'].includes(preferred) ? preferred : 'ta';
-    const opening = session = {language,call};
+    const preferred = aiLanguage.value==='auto' ? accountPreferences?.language ?? appLanguage.current : aiLanguage.value;
+    const language = ['en','ta','hi','ml','te'].includes(preferred) ? preferred : 'ta';
+    const opening = session = {language,call,answered:false};
     setVoiceAudioMode('playback');
     if (VoiceAudioContext && (call || (handsFree && !nativeRecording) || (canInterrupt && nativeInterruption))) {
       try {
@@ -895,18 +907,16 @@
     const opening=session;
     opening.callAudio=new AbortController();
     const callAudioSignal=opening.callAudio.signal;
-    const promptQuery = {v:'5',language:opening.language};
-    opening.checking=fetch(voiceUrl('/checking',promptQuery),{
-      signal:AbortSignal.any([callAudioSignal,AbortSignal.timeout(8500)])
-    })
-      .then(response=>response.ok?response.blob():null).catch(()=>null);
+    const promptQuery = {v:'6',language:opening.language};
     const greeting = fetch(voiceUrl('/greeting',promptQuery),{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
       .then(response=>response.ok?response.blob():null,()=>null);
-    opening.checkingBuffer=ready.then(async opened=>{
-      if (!opened || !opening.context) return null;
-      const clip=await opening.checking;
-      return clip ? opening.context.decodeAudioData(await clip.arrayBuffer()) : null;
-    }).catch(()=>null);
+    opening.cues = Object.fromEntries(['checking','hold'].map(line => {
+      const clip = fetch(voiceUrl('/'+line,promptQuery),{signal:AbortSignal.any([callAudioSignal,AbortSignal.timeout(8500)])})
+        .then(response=>response.ok?response.blob():null,()=>null);
+      const buffer = Promise.all([ready,clip]).then(([opened,file])=>opened && file && opening.context
+        ? file.arrayBuffer().then(bytes=>opening.context.decodeAudioData(bytes)) : null).catch(()=>null);
+      return [line,{clip,buffer}];
+    }));
     if (opening.context) opening.holdBuffer=fetch(holdUrl,{signal:AbortSignal.any([callAudioSignal,AbortSignal.timeout(5000)])})
       .then(response=>response.ok?response.arrayBuffer():null)
       .then(bytes=>bytes && opening.context?opening.context.decodeAudioData(bytes):null).catch(()=>null);
@@ -1013,7 +1023,7 @@
       }
       turn.recording=false;
     } else return false;
-    if (session.call && !turn.finishing) setCallState('checking');
+    if (session.call && !turn.finishing) setCallState(session.answered ? 'preparing' : 'checking');
     return true;
   }
 

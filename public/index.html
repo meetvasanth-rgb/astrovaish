@@ -7,16 +7,16 @@
   <meta name="description" content="Generate a Vedic astrology report from your birth details or ask an AI astrologer about your chart.">
   <link rel="stylesheet" href="/styles.css?v=6">
   <link rel="stylesheet" href="/otp.css?v=15">
-  <link rel="stylesheet" href="/site.css?v=39">
+  <link rel="stylesheet" href="/site.css?v=40">
   <link rel="stylesheet" href="/predictions.css?v=12">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
   <script src="/app-shell.js?v=2" defer></script>
   <script src="/home-gallery.js?v=5" defer></script>
   <script src="/reply-report.js" defer></script>
-  <script src="/app-language.js?v=1" defer></script>
-  <script src="/app-otp.js?v=63" defer></script>
-  <script src="/meera-voice.js?v=27" defer></script>
+  <script src="/app-language.js?v=3" defer></script>
+  <script src="/app-otp.js?v=65" defer></script>
+  <script src="/meera-voice.js?v=28" defer></script>
   <script src="/predictions.js?v=17" defer></script>
 </head>
 <body class="product-site">
@@ -381,6 +381,7 @@
             </div>
             <div id="kundli-panel" class="service-panel panel" hidden>
               <h2>Complete birth-chart report</h2><p>A comprehensive personalised report covering charts, Dashas, Yogas, career, marriage, finance, health and relationships.</p>
+              <p class="report-price" id="kundli-price" hidden></p>
               <label class="report-language">Report language <select id="kundli-language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label>
               <button id="kundli-button" type="button">Generate My Kundli</button><button id="kundli-download" class="secondary-button" type="button" hidden>Download Kundli</button><p id="kundli-message" class="form-message" role="status"></p>
             </div>
@@ -423,6 +424,7 @@
               <p id="dosha-report-status" class="form-message" role="status" hidden>The report is temporarily unavailable.</p>
             </div>
             <section id="report-order" class="panel report-order" aria-label="Generate report" hidden>
+              <p class="report-price" id="selected-report-price" hidden></p>
               <label class="report-language">Report language <select id="catalog-language">
                 <option value="en">English</option><option value="ta">தமிழ் (Tamil)</option><option value="hi">हिन्दी (Hindi)</option>
               </select></label>
@@ -502,6 +504,8 @@
                       <option value="en" lang="en">English</option>
                       <option value="ta" lang="ta">தமிழ் (Tamil)</option>
                       <option value="hi" lang="hi">हिन्दी (Hindi)</option>
+                      <option value="ml" lang="ml">മലയാളം (Malayalam)</option>
+                      <option value="te" lang="te">తెలుగు (Telugu)</option>
                     </select>
                     <svg class="chat-language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
                   </label>

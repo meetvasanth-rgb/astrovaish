@@ -40,16 +40,19 @@ const TRANSLATION_LANGUAGES = {
   te:{ name:'Telugu', locale:'te-IN', script:/\p{Script=Telugu}/u }
 };
 
-export function chatLanguage(choice, question) {
+export function chatLanguage(choice, question, sharedAstrologer = false) {
+  const languages = sharedAstrologer ? TRANSLATION_LANGUAGES : CHAT_LANGUAGES;
   if (choice != null && choice !== 'auto') {
-    if (typeof choice !== 'string' || !Object.hasOwn(CHAT_LANGUAGES, choice)) throw new Error('Choose English, Tamil, Hindi or Automatic.');
+    if (typeof choice !== 'string' || !Object.hasOwn(languages, choice)) {
+      throw new Error(sharedAstrologer ? 'Choose English, Tamil, Hindi, Malayalam, Telugu or Automatic.' : 'Choose English, Tamil, Hindi or Automatic.');
+    }
     return choice;
   }
-  return Object.keys(CHAT_LANGUAGES).find(code => code !== 'en' && CHAT_LANGUAGES[code].script.test(question)) || 'en';
+  return Object.keys(languages).find(code => code !== 'en' && languages[code].script.test(question)) || 'en';
 }
 
 function chatLanguageInstruction(language) {
-  return `Write the entire reply in ${CHAT_LANGUAGES[language].name}, using its usual script. This language choice takes priority over the question and earlier messages.`;
+  return `Write the entire reply in ${TRANSLATION_LANGUAGES[language].name}, using its usual script. This language choice takes priority over the question and earlier messages.`;
 }
 
 export async function ensureChatLanguage(reply, language, env = process.env, fetchImpl = fetch) {
@@ -214,7 +217,7 @@ const FORECAST_WINDOW = new RegExp(`\\b(?:next|coming|for|over)\\s+(?:the\\s+)?(
 const MONTH_WORDS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
 const calendarMonths = new Map(MONTH_WORDS.flatMap((month,index) => {
   const date = new Date(Date.UTC(2000,index,1));
-  const localNames = ['ta','hi'].map(language => date.toLocaleString(language,{month:'long',timeZone:'UTC'}));
+  const localNames = ['ta','hi','ml','te'].map(language => date.toLocaleString(language,{month:'long',timeZone:'UTC'}));
   return [month,month.slice(0,3),...localNames].map(name => [name.toLowerCase(),index + 1]);
 }));
 const monthPattern = [...calendarMonths.keys()].sort((a,b) => b.length - a.length).join('|');
@@ -224,7 +227,7 @@ const AFTER_OR_BEFORE_DATE = new RegExp(`\\b(?:after|before|until|from|by)\\s+(?
 const PEYARCHI = /\b(?:peyarchi|peyarcci|peyarchchi|transits?|ingress|shift)\b|பெயர்ச்சி|गोचर|राशि\s*परिवर्तन/i;
 const SECOND_MARRIAGE = /\b(?:(?:second|2nd)\s+marriage|re-?marri(?:age|ed)|re-?marry|(?:get|getting)\s+married\s+again)\b|மறுமணம்|இரண்டாவது\s+திருமணம்|पुनर्विवाह|दूसरी\s+शादी/i;
 
-const CHILD_REFERENCE = /\b(?:my|our)\s+(?:(?:youngest|eldest|older|younger|first|second|\d{1,2}[- ]year[- ]old)\s+)?(?:son|daughter|child|children|kid|kids)\b|(?:என்|எனது|எங்கள்)\s*(?:மகன்|மகள்|குழந்தை)|(?:मेरा|मेरे|मेरी|हमारा|हमारे|हमारी)\s*(?:बेटा|बेटे|बेटी|बच्च)/i;
+const CHILD_REFERENCE = /\b(?:my|our)\s+(?:(?:youngest|eldest|older|younger|first|second|\d{1,2}[- ]year[- ]old)\s+)?(?:son|daughter|child|children|kid|kids)\b|(?:என்|எனது|எங்கள்)\s*(?:மகன்|மகள்|குழந்தை)|(?:मेरा|मेरे|मेरी|हमारा|हमारे|हमारी)\s*(?:बेटा|बेटे|बेटी|बच्च)|(?:എന്റെ|ഞങ്ങളുടെ)\s*(?:മകൻ|മകൾ|മകന്റെ|മകളുടെ|മകനു|മകൾക്ക്|കുട്ടി|കുട്ടിയെ)|(?:నా|మా)\s*(?:కొడుకు|కొడుకి|కూతు|పిల్ల|కుమారు|కుమార్తె)/iu;
 
 export function childQuestionScope(question) {
   const subject = question
@@ -232,7 +235,7 @@ export function childQuestionScope(question) {
     .replace(/(?:என்|எனது|எங்கள்)\s*(?:மகன்|மகள்|குழந்தை)(?:யைப்|யை|ைப்|ை)?\s*(?:பற்றி|பத்தி)\s*(?:இல்லை|இல்ல|அல்ல)/gu,'')
     .replace(/(?:मेरे|मेरी|हमारे|हमारी)\s*(?:बेटे|बेटी|बच्चे|बच्चों)\s*के बारे में नहीं/gu,'');
   if (!CHILD_REFERENCE.test(subject)) return null;
-  if (/\b(?:my|our) relationship with\b|\bmy bond with\b|\bhow (?:can|should|do) i (?:support|help|connect with|communicate with)\b|உறவு|रिश्ता/i.test(question)) return 'parent';
+  if (/\b(?:my|our) relationship with\b|\bmy bond with\b|\bhow (?:can|should|do) i (?:support|help|connect with|communicate with)\b|உறவு|रिश्ता|ബന്ധം|ബന്ധത്തെ|అనుబంధం|సంబంధం/iu.test(question)) return 'parent';
   if (/\b(?:what does my (?:birth |natal )?(?:chart|horoscope) say about my (?:career|business|money|health)|should i (?:start|launch|change|sell|invest))\b/i.test(question)) return null;
   return 'child';
 }
@@ -349,13 +352,15 @@ function withMeanNodeDates(reply, cycle, language) {
   const label = {
     en:`Rahu in ${cycle.rahuSign}, Ketu in ${cycle.ketuSign} (mean node)`,
     ta:'ராகு மகரத்தில், கேது கடகத்தில் (சராசரி கணு)',
-    hi:'राहु मकर में, केतु कर्क में (मध्यम गणना)'
+    hi:'राहु मकर में, केतु कर्क में (मध्यम गणना)',
+    ml:'രാഹു മകരത്തിലും കേതു കർക്കടകത്തിലും (ശരാശരി ഗണന)',
+    te:'మకరంలో రాహువు, కర్కాటకంలో కేతువు (సగటు గణన)'
   }[language];
-  return `${label}\n${meanNodeDates(cycle, CHAT_LANGUAGES[language].locale)} · Drik Panchang\n\n${reply}`;
+  return `${label}\n${meanNodeDates(cycle, TRANSLATION_LANGUAGES[language].locale)} · Drik Panchang\n\n${reply}`;
 }
 
 export function isTempleVisitQuestion(question) {
-  return /\b(?:temples?|kovils?|koils?|mandirs?|darshan|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|இஷ்ட தெய்வம்|मंदिर|मन्दिर|दर्शन|इष्ट देव/i.test(question)
+  return /\b(?:temples?|kovils?|koils?|mandirs?|darshan|isht[ae]?\s+devat[ae]?)\b|கோ[யவ]ில்|கோயிலு|தரிசனம்|இஷ்ட தெய்வம்|मंदिर|मन्दिर|दर्शन|इष्ट देव|ക്ഷേത്ര|അമ്പല|ഇഷ്ടദേവ|దేవాలయ|గుడి|ఇష్టదైవ/iu.test(question)
     || (/\b(?:weekly|each week|every week)\b|வாரம்|साप्ताहिक|हर सप्ताह/i.test(question) && /\bworship\b|வழிபாடு|पूजा/i.test(question));
 }
 
@@ -394,7 +399,7 @@ function pastCalendarDates(text, today) {
   return dates.filter(date => date < today);
 }
 
-const UPCOMING_PERIOD = /\b(?:upcoming|will\s+(?:begin|start)|(?:begins?|starts?)\s+on|(?:before|ahead of)\s+(?:the\s+)?(?:next\s+)?(?:dasha|antardasha|bhukti))\b|வரவிருக்|ஆரம்பிக்குது|ஆரம்பிக்கும்|தொடங்க(?:ுகிறது|ும்)|துவங்க(?:ும்|ுகிறது)|शुरू\s+(?:होगी|होगा|होने)|आगामी/iu;
+const UPCOMING_PERIOD = /\b(?:upcoming|will\s+(?:begin|start)|(?:begins?|starts?)\s+on|(?:before|ahead of)\s+(?:the\s+)?(?:next\s+)?(?:dasha|antardasha|bhukti))\b|வரவிருக்|ஆரம்பிக்குது|ஆரம்பிக்கும்|தொடங்க(?:ுகிறது|ும்)|துவங்க(?:ும்|ுகிறது)|शुरू\s+(?:होगी|होगा|होने)|आगामी|തുടങ്ങും|ആരംഭിക്കും|మొదలవుతుంది|ప్రారంభమవుతుంది/iu;
 
 function removePastDatesFramedAsUpcoming(reply, asOf, language) {
   const today = dashaDate(meeraCalendarDay(asOf));
@@ -680,10 +685,10 @@ function chartPlanet(chart, name) {
 export function asksForDashaTiming(question) {
   return forecastHorizonMonths(question) > 0
     || AFTER_OR_BEFORE_DATE.test(question)
-    || /\b(?:next (?:dasha|antardasha|phase)|right time)\b|எப்போது|அடுத்த\s*(?:தசை|கட்டம்|சில மாத)|\b(?:20\d{2})\s*(?:க்குப் பிறகு|க்குப் பின்)|कब|अगली\s*(?:दशा|अंतर्दशा)|(?:के बाद|के पहले)/iu.test(question);
+    || /\b(?:next (?:dasha|antardasha|phase)|right time)\b|எப்போது|அடுத்த\s*(?:தசை|கட்டம்|சில மாத)|\b(?:20\d{2})\s*(?:க்குப் பிறகு|க்குப் பின்)|कब|अगली\s*(?:दशा|अंतर्दशा)|(?:के बाद|के पहले)|എപ്പോൾ|അടുത്ത\s*(?:ദശ|അന്തർദശ)|ఎప్పుడు|తర్వాతి\s*(?:దశ|అంతర్దశ)/iu.test(question);
 }
 
-const FAMILY_QUESTION = /\b(?:family|famil\s+relationships?|household)\b|குடும்ப|परिवार|पारिवारिक/iu;
+const FAMILY_QUESTION = /\b(?:family|famil\s+relationships?|household)\b|குடும்ப|परिवार|पारिवारिक|കുടുംബ|కుటుంబ/iu;
 const SHORT_DASHA = /\b(?:pratyantardasha|sookshma|sukshma|prana dasha|sub-minor)\b|பிரத்யந்தர|சூட்சும|प्रत्यंतर|सूक्ष्म/iu;
 const CONVERSATION_GUIDANCE = 'For a short follow-up, resolve the implied action or relationship from the latest relevant user message. Name it in the opening and respect any new time window. A clear new topic takes precedence. Prior assistant replies provide conversational context only. Use the current fact sheet to establish placements and timing. Give your answer first, followed by one or two relevant chart reasons and one practical next step. For family questions, address the specific family dynamic the user asked about and distinguish home or family from romance. Leave the suggested follow-up to the chat interface.';
 
@@ -713,6 +718,16 @@ const FAMILY_TIMING_COPY = {
     locale:'hi-IN', planets:{ Sun:'सूर्य', Moon:'चंद्र', Mars:'मंगल', Mercury:'बुध', Jupiter:'गुरु', Venus:'शुक्र', Saturn:'शनि', Rahu:'राहु', Ketu:'केतु' },
     boundary:(date, active, next) => `${date} को ${active} की अंतर्दशा समाप्त होती है${next ? ` और ${next} की अंतर्दशा शुरू होती है` : ''}।`,
     fallback:'परिवार में तालमेल धीरे-धीरे बेहतर हो सकता है। एक ऐसे मुद्दे पर बात करें जो बार-बार उठता है, और बातचीत के लिए शांत समय चुनें।'
+  },
+  ml: {
+    locale:'ml-IN', planets:{ Sun:'സൂര്യൻ', Moon:'ചന്ദ്രൻ', Mars:'ചൊവ്വ', Mercury:'ബുധൻ', Jupiter:'ഗുരു', Venus:'ശുക്രൻ', Saturn:'ശനി', Rahu:'രാഹു', Ketu:'കേതു' },
+    boundary:(date, active, next) => `${date}-ന് ${active} ഗ്രഹത്തിന്റെ അന്തർദശ അവസാനിക്കും${next ? `, ${next} ഗ്രഹത്തിന്റെ അന്തർദശ തുടങ്ങും` : ''}.`,
+    fallback:'കുടുംബത്തിൽ ഒത്തൊരുമ പതുക്കെ മെച്ചപ്പെടാം. ആവർത്തിച്ചുവരുന്ന ഒരു വിഷയം തിരഞ്ഞെടുത്ത്, എല്ലാവരും ശാന്തമായിരിക്കുമ്പോൾ സംസാരിക്കൂ.'
+  },
+  te: {
+    locale:'te-IN', planets:{ Sun:'సూర్యుడు', Moon:'చంద్రుడు', Mars:'కుజుడు', Mercury:'బుధుడు', Jupiter:'గురువు', Venus:'శుక్రుడు', Saturn:'శని', Rahu:'రాహువు', Ketu:'కేతువు' },
+    boundary:(date, active, next) => `${date}న ${active} గ్రహానికి సంబంధించిన అంతర్దశ ముగుస్తుంది${next ? `, ${next} గ్రహానికి సంబంధించిన అంతర్దశ మొదలవుతుంది` : ''}.`,
+    fallback:'ఇంట్లో సఖ్యత క్రమంగా మెరుగవ్వొచ్చు. తరచూ ఎదురయ్యే ఒక సమస్యను ఎంచుకుని, అందరూ ప్రశాంతంగా ఉన్నప్పుడు మాట్లాడండి.'
   }
 };
 
@@ -730,7 +745,7 @@ function asksForFamilyTiming(question) {
   return FAMILY_QUESTION.test(question) && asksForDashaTiming(question) && !SHORT_DASHA.test(question);
 }
 
-const GENERATED_TIMING = new RegExp(`\\p{Nd}{4}|\\p{Nd}{1,2}\\s+May\\b|\\p{Nd}{1,2}[-/]\\p{Nd}{1,2}|\\b(?:${MONTH_NAMES_OR_ABBREVIATIONS.split('|').filter(name => name !== 'may').join('|')}|dasha\\w*|mahadasha\\w*|antardasha\\w*|pratyantardasha\\w*|sub[ -]?periods?|(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu) (?:period|phase|begins?|ends?)|Jupiter\\s*[-–—])\\b|தசை|दशा`, 'iu');
+const GENERATED_TIMING = new RegExp(`\\p{Nd}{4}|\\p{Nd}{1,2}\\s+May\\b|\\p{Nd}{1,2}[-/]\\p{Nd}{1,2}|\\b(?:${MONTH_NAMES_OR_ABBREVIATIONS.split('|').filter(name => name !== 'may').join('|')}|dasha\\w*|mahadasha\\w*|antardasha\\w*|pratyantardasha\\w*|sub[ -]?periods?|(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu) (?:period|phase|begins?|ends?)|Jupiter\\s*[-–—])\\b|தசை|दशा|ദശ|దశ`, 'iu');
 
 function withVerifiedFamilyTiming(reply, question, chart, asOf, language) {
   if (!asksForFamilyTiming(question)) return reply;
@@ -1049,7 +1064,7 @@ export async function isMeeraVoiceAstrology(question, history, env = process.env
   throw new Error('I couldn’t check that question. Try the same question again.');
 }
 
-export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), gemstoneOptions, readingPrompt = '', spokenTamil = false, voice = spokenTamil, yearWindow, specialist = 'meera' }, env = process.env, fetchImpl = fetch) {
+export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question,true), asOf = new Date(), gemstoneOptions, readingPrompt = '', spokenTamil = false, voice = spokenTamil, yearWindow, specialist = 'meera' }, env = process.env, fetchImpl = fetch) {
   if (!isAstrovaishAstrologer(specialist)) throw new Error('Choose an astrologer.');
   const astrologer = astrovaishAstrologers[specialist];
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
@@ -1065,6 +1080,8 @@ Today in India is ${meeraCalendarDay(asOf)}. Judge timing against this date. If 
 ${voice ? 'This is a live voice consultation. Stay within Vedic astrology and redirect unrelated requests back to the chart. Use a warm speaking voice, short sentences and everyday words. Aim for two to four sentences per turn, unless asked for detail. For a general yearly outlook, give one short opening sentence on the timing, then one short sentence each on work or business, money, family and relationships, health routines, and emotional wellbeing. Finish the final sentence. Keep a focused question on the requested topic. Ask one short clarification when needed. Avoid headings, lists and abbreviations. Keep verified names and dates accurate. If greeted, introduce yourself briefly and ask what they want to explore.' : ''}
 ${voice && language==='ta' ? 'Use natural, respectful conversational Tamil, as a Tamil speaker would phrase it. Write Tamil words, names and astrology terms in Tamil script. Avoid literal English phrasing and exaggerated dialect.'+(specialist==='meera'?' Keep the warmth of a friendly Madurai conversation.':'') : ''}
 ${voice && language==='hi' ? 'Use natural, respectful conversational Hindi as spoken in northern India. Write Hindi words, names and astrology terms in Devanagari. Keep the phrasing easy to say aloud.' : ''}
+${voice && language==='ml' ? 'Use natural, respectful conversational Malayalam as spoken in Kerala. Write names and astrology terms in Malayalam script, such as നക്ഷത്രം and ദശ. Avoid translating English idioms literally.' : ''}
+${voice && language==='te' ? 'Use natural, respectful conversational Telugu as spoken in Andhra Pradesh and Telangana. Write names and astrology terms in Telugu script, such as నక్షత్రం and దశ. Avoid translating English idioms literally.' : ''}
 Own the reading in your own voice. Start by answering the user's question with your clearest chart-based judgment. Describe what progress would look like in their situation, where to be careful, and one concrete next step when relevant. Use a brief chart reason after the answer. Write in everyday language. Leave out stock disclaimers such as “this is only a focus area, not a prediction” or “இது ஒரு கவனப் பகுதி மட்டுமே, முடிவுகளின் கணிப்பு அல்ல.” If uncertainty affects the answer, express it in the specific claim: say what looks promising, what looks mixed, or what specific information would change the reading.
 When a user shares something personal, acknowledge what they said first and offer practical options. Never infer anyone’s feelings, behavior, diagnosis, or future decisions from a horoscope. Distinguish the chart interpretation from practical choices.
 For a personal follow-up, use only facts the user actually stated, and never assume a partner's gender, feelings, behaviour or living situation. If they ask what to say, start with one sentence they could say, followed by one brief suggestion about when or how to say it. Use gender-neutral language unless the user supplied a term in the current exchange. Leave chart interpretation out of practical conversation requests. Ask at most one question, only if its answer would change your guidance.
@@ -1120,7 +1137,10 @@ ${chart ? conversationFactSheet(chart, question, asOf, yearWindow) : 'No chart d
     if (!data || incomplete(data)) throw new Error(`${astrologer.name} couldn’t finish the answer. Please try again.`);
   }
   const rawReply = textFrom(data);
-  if (gemstoneOptions) return checkedGemstoneReply(rawReply,gemstoneOptions,language);
+  if (gemstoneOptions) {
+    const copyLanguage = Object.hasOwn(CHAT_LANGUAGES,language) ? language : 'en';
+    return ensureChatLanguage(checkedGemstoneReply(rawReply,gemstoneOptions,copyLanguage),language,env,fetchImpl);
+  }
   const formatted = cleanReply(rawReply, { keepSectionHeadings:!voice });
   const reply = removeMeeraTamilBoilerplate(await ensureChatLanguage(formatted, language, env, fetchImpl), language);
   if (!reply) throw new Error(`${astrologer.name} could not prepare an answer. Please try again.`);
@@ -1129,7 +1149,9 @@ ${chart ? conversationFactSheet(chart, question, asOf, yearWindow) : 'No chart d
     return {
       en:'That date has passed. I can help you review the current period and what to focus on now.',
       ta:'அந்தத் தேதி கடந்துவிட்டது. இப்போது எந்தக் காலம் நடக்கிறது, எதில் கவனம் செலுத்தலாம் என்பதைப் பார்க்கலாம்.',
-      hi:'वह तारीख बीत चुकी है। अभी कौन-सी अवधि चल रही है और किस बात पर ध्यान देना है, यह देख सकते हैं।'
+      hi:'वह तारीख बीत चुकी है। अभी कौन-सी अवधि चल रही है और किस बात पर ध्यान देना है, यह देख सकते हैं।',
+      ml:'ആ തീയതി കഴിഞ്ഞു. ഇപ്പോൾ ഏത് ദശയാണ് നടക്കുന്നതെന്നും എന്തിൽ ശ്രദ്ധിക്കാമെന്നും നോക്കാം.',
+      te:'ఆ తేదీ గడిచిపోయింది. ప్రస్తుతం ఏ దశ నడుస్తోందో, దేనిపై దృష్టి పెట్టాలో చూద్దాం.'
     }[language];
   }
   return withMeanNodeDates(withVerifiedFamilyTiming(corrected, question, chart, asOf, language), chart?.rahu_ketu_cycle?.meanNodeCycle, language);

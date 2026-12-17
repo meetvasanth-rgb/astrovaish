@@ -21,3 +21,19 @@ fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
 .admin-birth-time input, .admin-birth-time select { min-width: 0; padding-inline: 7px; font-size: 1rem; }
 #test-download:not([hidden]) { display: inline-block; margin-top: 6px; font-weight: 700; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.admin-pricing .panel { margin-top: 20px; }
+.admin-pricing h2 { margin-top: 0; }
+.admin-price-form + .admin-price-form { margin-top: 12px; border-top: 1px solid var(--line); }
+.admin-price-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px 12px;
+  margin: 16px 0 0;
+  align-items: center;
+}
+.admin-price-form legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.admin-price-form input { min-width: 0; }
+.admin-price-form button { justify-self: end; }
+.admin-price-preview { margin: 0; font-weight: 700; }
+.admin-price-preview del { color: var(--soft); font-weight: 400; }
+.admin-price-form .form-message { margin-top: 4px; }

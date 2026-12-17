@@ -13,6 +13,7 @@ const memoryPreferences = new Map();
 const memoryKundlis = new Map();
 const memoryDoshaScreenings = new Map();
 const memoryReplyReports = new Map();
+const memoryPrices = new Map();
 let pool = null;
 
 export function rememberPasswordlessUser(user) {
@@ -130,6 +131,11 @@ export async function initialiseAccounts(env = process.env) {
       pages integer NOT NULL,
       PRIMARY KEY(user_id,language)
     );
+    CREATE TABLE IF NOT EXISTS astrovaish_prices (
+      item text PRIMARY KEY,
+      regular_paise integer NOT NULL CHECK (regular_paise >= 0),
+      offer_paise integer CHECK (offer_paise >= 0 AND offer_paise < regular_paise)
+    );
     CREATE TABLE IF NOT EXISTS astrovaish_dosha_screenings (
       user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
       birth_hash text NOT NULL,
@@ -163,6 +169,28 @@ export async function initialiseAccounts(env = process.env) {
   const purge = () => pool.query("DELETE FROM astrovaish_reply_reports WHERE created_at < now() - interval '90 days'");
   await purge();
   setInterval(() => purge().catch(error => console.error('Reply report cleanup failed:', error.code)), 86_400_000).unref();
+}
+
+export async function loadPrices(item) {
+  if (!pool) return item ? memoryPrices.get(item) : Object.fromEntries(memoryPrices);
+  const {rows} = await pool.query(`
+    SELECT item, regular_paise AS "regularPaise", offer_paise AS "offerPaise"
+    FROM astrovaish_prices WHERE $1::text IS NULL OR item=$1
+  `, [item ?? null]);
+  if (item) return rows[0];
+  return Object.fromEntries(rows.map(row => [row.item,row]));
+}
+
+export async function savePrice(item, {regularPaise,offerPaise}) {
+  if (!pool) {
+    memoryPrices.set(item,{regularPaise,offerPaise});
+    return;
+  }
+  await pool.query(`
+    INSERT INTO astrovaish_prices (item,regular_paise,offer_paise)
+    VALUES ($1,$2,$3)
+    ON CONFLICT (item) DO UPDATE SET regular_paise=EXCLUDED.regular_paise, offer_paise=EXCLUDED.offer_paise
+  `, [item,regularPaise,offerPaise]);
 }
 
 export async function saveReplyReport({ userId, source, reason, excerpt }) {

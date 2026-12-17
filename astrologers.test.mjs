@@ -78,7 +78,7 @@ test('each astrologer answers using the verified chart and keeps a separate hist
   assert.deepEqual(speakersUsed, Object.values(speakers).flatMap(speaker => [speaker, speaker]));
 });
 
-test('Tamil and Hindi calls use the selected language across transcription, greetings, cues, and replies', async t => {
+test('Tamil, Hindi, Malayalam and Telugu calls use the selected language across transcription, greetings, cues, and replies', async t => {
   const settings={CLAUDE_API_KEY:'tamil-hindi-chat',ASTROLOGY_ACCESS_TOKEN:'test-chart',SARVAM_API_KEY:'sarvam-fixture',
     ELEVENLABS_API_KEY:'eleven-fixture',MEERA_VOICE_ID:'voice-fixture',MEERA_VOICE_PUBLIC:'true'};
   for(const [key,value] of Object.entries(settings)) {
@@ -93,10 +93,18 @@ test('Tamil and Hindi calls use the selected language across transcription, gree
   const voiceTable={
     ta:{arjun:'gokul_ta_narration',lakshmi:'ishita',ananya:'ritu',rishi:'vijay_ta_narration'},
     hi:{meera:'ishita_hi_social',arjun:'aditya_hi_conversational',lakshmi:'ritu_hi_customer_warm',
-      ananya:'sanchita_hi_assistant',rishi:'ratan_hi_latenight_warm'}
+      ananya:'sanchita_hi_assistant',rishi:'ratan_hi_latenight_warm'},
+    ml:{meera:'pooja',arjun:'shubh',lakshmi:'ritu_hi_customer_warm',ananya:'kavitha_te_conversation',rishi:'gokul_ta_narration'},
+    te:{meera:'kavitha_te_conversation',arjun:'shubh',lakshmi:'pooja_te_conversation',ananya:'priya',rishi:'tarun_te_narration'}
   };
   const speechParts={ta:{script:/\p{Script=Tamil}/u,question:'என் ஜாதகத்தில் வேலை எப்படி இருக்கும்?',reply:'உங்கள் வேலைக்கு திட்டமிட்ட முயற்சி உதவும்.'},
-    hi:{script:/\p{Script=Devanagari}/u,question:'मेरी कुंडली में काम के बारे में क्या दिखता है?',reply:'काम में योजनाबद्ध प्रयास आपके लिए मददगार रहेगा।'}};
+    hi:{script:/\p{Script=Devanagari}/u,question:'मेरी कुंडली में काम के बारे में क्या दिखता है?',reply:'काम में योजनाबद्ध प्रयास आपके लिए मददगार रहेगा।'},
+    ml:{script:/\p{Script=Malayalam}/u,question:'എന്റെ ജാതകത്തിൽ ജോലിയെക്കുറിച്ച് എന്താണ് കാണുന്നത്?',reply:'പത്താം ഭാവത്തിൽ ഗുരുവാണ്. ജോലിയിൽ ഒരു പുതിയ ചുമതലയെക്കുറിച്ച് ചോദിക്കൂ.'},
+    te:{script:/\p{Script=Telugu}/u,question:'నా జాతకం ఉద్యోగం గురించి ఏం చెబుతోంది?',reply:'గురువు పదో భావంలో ఉన్నాడు. పనిలో కొత్త బాధ్యత గురించి అడిగి చూడండి.'}
+  };
+  const languagePrompt={ta:/natural, respectful conversational Tamil/,hi:/conversational Hindi as spoken in northern India/,
+    ml:/conversational Malayalam as spoken in Kerala/,te:/conversational Telugu as spoken in Andhra Pradesh and Telangana/};
+  const chartCue={ta:/ஜாதக/,hi:/कुंडली/,ml:/ജാതക/,te:/జాతక/};
   let language, expectedSpeaker, audioRequests;
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     if(url.endsWith('/speech-to-text')) {
@@ -108,7 +116,7 @@ test('Tamil and Hindi calls use the selected language across transcription, gree
     const body=JSON.parse(options.body);
     if(url.endsWith('/messages')) {
       if(body.system.startsWith('Classify')) return Response.json({content:[{type:'text',text:'ASTROLOGY'}]});
-      assert.match(body.system,language==='ta'?/natural, respectful conversational Tamil/:/conversational Hindi as spoken in northern India/);
+      assert.match(body.system,languagePrompt[language]);
       return Response.json({content:[{type:'text',text:speechParts[language].reply}]});
     }
     assert.ok(url.endsWith('/text-to-speech'));
@@ -116,6 +124,8 @@ test('Tamil and Hindi calls use the selected language across transcription, gree
     assert.equal(body.language_code,`${language}-IN`);
     assert.equal(body.model,expectedSpeaker.includes('_')?'bulbul:v4-flash':'bulbul:v3');
     assert.match(body.text,speechParts[language].script);
+    if (audioRequests === 1) assert.match(body.text,chartCue[language]);
+    if (audioRequests === 2) assert.doesNotMatch(body.text,chartCue[language]);
     audioRequests++;
     return Response.json({audios:[Buffer.from(`ID3 ${expectedSpeaker}`).toString('base64')]});
   });
@@ -133,7 +143,7 @@ test('Tamil and Hindi calls use the selected language across transcription, gree
       expectedSpeaker=speaker;
       audioRequests=0;
       const query=`?specialist=${specialist}&language=${locale}`;
-      for (const line of ['greeting','checking']) {
+      for (const line of ['greeting','checking','hold']) {
         const clip=await request('/api/ai-chat/voice/'+line+query);
         assert.equal(clip.status,200);
         assert.equal(String(clip.body),`ID3 ${speaker}`);
@@ -147,7 +157,7 @@ test('Tamil and Hindi calls use the selected language across transcription, gree
       const audio=await request('/api/ai-chat/voice/reply'+query,{question,reply,language:locale});
       assert.equal(audio.status,200);
       assert.equal(String(audio.body),`ID3 ${speaker}`);
-      assert.equal(audioRequests,3);
+      assert.equal(audioRequests,4);
     }
   }
 });

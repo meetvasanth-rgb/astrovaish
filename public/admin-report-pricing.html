@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Astrovaish · Pricing</title>
+  <link rel="stylesheet" href="/styles.css?v=5">
+  <link rel="stylesheet" href="/admin/kundli.css?v=5">
+  <script src="/admin/report-pricing.js?v=1" defer></script>
+</head>
+<body>
+  <header class="shell topbar">
+    <a class="brand" href="/">Astrovaish</a>
+    <a href="/admin/kundli">Generate reports</a>
+  </header>
+  <main class="shell admin-pricing">
+    <h1>Pricing</h1>
+    <p class="hint">Enter prices in Indian rupees. Use ₹0 for free access and leave the offer blank to use the regular price.</p>
+    <p id="pricing-status" class="form-message" role="status">Loading prices…</p>
+    <section class="panel" aria-labelledby="report-title">
+      <h2 id="report-title">Birth Reports</h2>
+      <p class="hint">One price per report. Saved prices appear in Birth Reports. Reports with a payable price require checkout before new customer reports can be generated.</p>
+      <div id="report-prices"></div>
+    </section>
+    <section class="panel" aria-labelledby="rate-title">
+      <h2 id="rate-title">AI astrologer rates</h2>
+      <p class="hint">Save a rate per minute for text chat and calls. These rates stay in Admin until session billing is connected.</p>
+      <div id="session-prices"></div>
+    </section>
+    <template id="price-form">
+      <form class="admin-price-form" autocomplete="off">
+        <fieldset>
+          <legend></legend>
+          <label><span class="regular-label"></span>
+            <input name="regular" type="text" inputmode="decimal" maxlength="11" required>
+          </label>
+          <label><span class="offer-label"></span>
+            <input name="offer" type="text" inputmode="decimal" maxlength="11" placeholder="Optional">
+          </label>
+          <p class="admin-price-preview"></p>
+          <button type="submit">Save price</button>
+        </fieldset>
+        <p class="form-message" role="status" hidden></p>
+      </form>
+    </template>
+  </main>
+</body>
+</html>

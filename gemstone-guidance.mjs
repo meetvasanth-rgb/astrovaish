@@ -12,7 +12,7 @@ const CATEGORIES = [{ id:'life', house:1 },{ id:'benefic', house:5 },{ id:'lucky
 const LANGUAGES = { en:0, ta:1, hi:2 };
 
 export function isGemstoneQuestion(question) {
-  if (/\b(?:gemstones?|birthstones?|navaratnas?|pukhraj|neelam)\b|ர[த்]தினக்?\s*கல்|ரத்தினம்|நவரத்தின|ராசிக்?கல்|புஷ்பராகம்|रत्न|पुखराज|नीलम/i.test(question)) return true;
+  if (/\b(?:gemstones?|birthstones?|navaratnas?|pukhraj|neelam)\b|ர[த்]தினக்?\s*கல்|ரத்தினம்|நவரத்தின|ராசிக்?கல்|புஷ்பராகம்|रत्न|पुखराज|नीलम|രത്ന(?:ക്കല്ല്|ം)|ജന്മരത്ന|రత్నం|జన్మరత్న/iu.test(question)) return true;
   if (/\bwhich (?:stone|diamond|sapphire)\b|எந்தக்?\s*கல்|कौन-सा पत्थर/i.test(question)) return true;
   return /\b(?:stones?|diamonds?|sapphires?|coral|emeralds?|rubies|pearl)\b|கல்|வைரம்|பவளம்|पत्थर|हीरा|मूंगा/i.test(question)
     && /\b(?:wear|ring|horoscope|chart|astrolog\w*|lucky|remedy|suit)\b|அணிய|மோதிரம்|ஜாதகம்|पहन|अंगूठी|कुंडली/i.test(question);
