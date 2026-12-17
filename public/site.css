@@ -114,7 +114,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .home-gallery-card picture { position: absolute; inset: 0; z-index: -1; }
 .home-gallery-kundli img { width: 79%; object-position: 68% center; }
 .home-gallery-chat { --banner-bg: #2d1b12; }
-.home-gallery-annual { --banner-bg: #3c221d; }
+.home-gallery-annual { --banner-bg: #42080d; }
 .home-gallery-chat img, .home-gallery-annual img { width: 70%; object-position: center 31%; }
 #home-hero-slides, .home-astrologer-track { touch-action: pan-y pinch-zoom; }
 .home-hero-controls { position: absolute; inset: 10px 10px auto auto; }
@@ -225,6 +225,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .home-report img { grid-column: 1 / -1; display: block; width: 100%; height: clamp(70px, 7vw, 112px); object-fit: cover; object-position: center 41%; background: var(--accent-soft); }
 .home-report:first-child img { object-position: 52% 37%; background: var(--dark); }
 .home-report-matching img { object-position: center 78%; }
+.home-report[href="/reports?report=horoscope-2027"] img { object-position: center 34%; }
 .home-report-text { display: grid; gap: 4px; align-self: start; padding: 11px 0 12px 12px; line-height: 1.25; }
 .home-report-text strong { color: var(--heading); font-size: clamp(.85rem,1.25vw,1.03rem); }
 .home-report-text small { color: var(--soft); font-size: .75rem; }
@@ -426,6 +427,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .product-site .report-card[aria-pressed="true"] .report-card-body > strong { text-decoration: underline; text-underline-offset: .18em; }
 .report-card img { display: block; width: 100%; height: 132px; object-fit: cover; background: var(--accent-soft); }
 .report-card[data-report-type="vedic-life"] img { background: var(--dark); }
+.report-card[data-report-type="horoscope-2027"] img { object-position: center 34%; }
 .report-card[data-report-type="wealth"] img { object-position: center 38%; }
 .report-card[data-report-type="marriage"] img { object-position: center 42%; }
 .report-card[data-report-type="matching"] img { object-position: center 69%; }
