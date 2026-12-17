@@ -423,7 +423,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 }
 .product-site .report-card:hover { border-color: var(--accent); }
 .product-site .report-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.product-site .report-card[aria-pressed="true"] .report-card-body strong { text-decoration: underline; text-underline-offset: .18em; }
+.product-site .report-card[aria-pressed="true"] .report-card-body > strong { text-decoration: underline; text-underline-offset: .18em; }
 .report-card img { display: block; width: 100%; height: 132px; object-fit: cover; background: var(--accent-soft); }
 .report-card[data-report-type="vedic-life"] img { background: var(--dark); }
 .report-card[data-report-type="wealth"] img { object-position: center 38%; }
@@ -431,11 +431,22 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .report-card[data-report-type="matching"] img { object-position: center 69%; }
 .report-card-body { display: grid; gap: 7px; padding: 15px; }
 .report-card-body > span:last-child { color: var(--soft); font-size: .82rem; font-weight: 400; }
-.report-card-body strong { color: var(--heading); font-size: clamp(1.02rem, 2vw, 1.25rem); line-height: 1.15; }
-.report-card-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.report-card-body > strong { color: var(--heading); font-size: clamp(1.02rem, 2vw, 1.25rem); line-height: 1.15; }
+.report-card-meta { display: grid; justify-items: start; gap: 5px; }
 .report-card-meta > span:not(:empty) { background: var(--accent-soft); color: var(--heading); padding: 3px 8px; border-radius: 6px; font-size: .69rem; }
-.report-card-meta [data-report-price]:not(:empty) { background: var(--gold-soft); color: var(--heading); }
-.report-card-meta del, .product-site .report-price del { color: var(--soft); font-weight: 400; }
+.report-card-meta [data-report-price]:not(:empty) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px .45rem;
+  max-width: 100%;
+  padding-inline: 5px;
+  background: var(--gold-soft);
+  font-size: .875rem;
+  line-height: 1.35;
+}
+.report-card-meta [data-report-price] > * { white-space: nowrap; }
+.report-card-meta del, .product-site .report-price del { color: var(--soft); font-weight: 500; }
 .product-site .report-price { color: var(--heading); margin: 0 0 12px; }
 .product-site .report-order { margin-top: 12px; }
 .product-site .report-download:not([hidden]) {
