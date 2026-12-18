@@ -84,6 +84,13 @@ test('Meera keeps yearly text sections and preserves the verified family timing'
   assert.equal(spoken,'Focus on one change at work.');
 });
 
+test('voice rapport uses the caller name once when the server schedules it', async () => {
+  const question = 'What should I focus on at work?';
+  const reply = await createMeeraReply({question,voice:true,callerName:'Vasanth'},
+    {CLAUDE_API_KEY:'test-key'},async () => Response.json({content:[{type:'text',text:'Focus on one practical priority this week.'}]}));
+  assert.equal(reply,'Vasanth, Focus on one practical priority this week.');
+});
+
 test('family timing uses a contiguous verified Dasha and preserves the earlier question for both astrologers', async () => {
   const chart = chartContext([
     { name:'Ascendant', sign:'Aries' }, { name:'Rahu', sign:'Cancer' }, { name:'Mars', sign:'Taurus' }

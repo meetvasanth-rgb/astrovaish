@@ -98,6 +98,16 @@ function send(res, status, data, extraHeaders = {}) {
   res.end(JSON.stringify(data));
 }
 
+function callFirstName(...values) {
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const tokens = value.normalize('NFKC').trim().split(/\s+/).map(token=>token.replace(/[^\p{L}\p{M}'’.-]/gu,''));
+    const name = tokens.find(token=>(token.match(/\p{L}/gu)?.length ?? 0) >= 2);
+    if (name) return name.slice(0,40);
+  }
+  return '';
+}
+
 async function readJson(req, limit = 16_384) {
   const raw = await readBody(req,limit);
   return JSON.parse(raw.toString('utf8') || '{}');
@@ -1089,25 +1099,27 @@ export function createServer() {
         const language = Object.hasOwn(meeraVoiceLanguages,requestedLanguage) ? requestedLanguage : 'ta';
         const line = pathname.split('/').at(-1);
         try {
-          if (specialist === 'meera' && ['en','ta'].includes(language) && line !== 'hold') {
+          const profile = line === 'greeting' ? await loadBirthProfile(currentUser.id).catch(()=>null) : null;
+          const callerName = line === 'greeting' ? callFirstName(profile?.name,currentUser.name) : '';
+          if (specialist === 'meera' && ['en','ta'].includes(language) && line !== 'hold' && !callerName) {
             const audio = await readFile(path.join(root,'public','audio',`meera-${line}-${language}.mp3`));
             return sendAudio(audio,'private, max-age=3600');
           }
-          const tamilName = {arjun:'அர்ஜுன்',lakshmi:'லட்சுமி',ananya:'அனன்யா',rishi:'ரிஷி'}[specialist];
+          const tamilName = {meera:'மீரா',arjun:'அர்ஜுன்',lakshmi:'லட்சுமி',ananya:'அனன்யா',rishi:'ரிஷி'}[specialist];
           const hindiName = {meera:'मीरा',arjun:'अर्जुन',lakshmi:'लक्ष्मी',ananya:'अनन्या',rishi:'ऋषि'}[specialist];
           const malayalamName = {meera:'മീര',arjun:'അർജുൻ',lakshmi:'ലക്ഷ്മി',ananya:'അനന്യ',rishi:'ഋഷി'}[specialist];
           const teluguName = {meera:'మీరా',arjun:'అర్జున్',lakshmi:'లక్ష్మి',ananya:'అనన్య',rishi:'ఋషి'}[specialist];
           const hold = {en:'One moment, please.',ta:'ஒரு நொடி, சொல்லறேன்.',hi:'बस एक पल।',ml:'ഒരു നിമിഷം, പറയാം.',te:'ఒక్క క్షణం, చెబుతాను.'};
           const text = {
-            en:{checking:'Give me a moment to check your birth chart.',greeting:`Hello, I’m ${name}. What would you like to explore in your birth chart?`},
-            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பார்த்துச் சொல்றேன்.',greeting:`வணக்கம், நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
-            hi:{checking:'एक पल रुकिए, ज़रा आपकी कुंडली देख लूँ।',greeting:`नमस्ते, मैं ${hindiName} हूँ। आप अपनी कुंडली के बारे में क्या जानना चाहेंगे?`},
-            ml:{checking:'ഒരു നിമിഷം, നിങ്ങളുടെ ജാതകം നോക്കി പറയാം.',greeting:`നമസ്കാരം, ഞാൻ ${malayalamName}. നിങ്ങളുടെ ജാതകത്തെക്കുറിച്ച് എന്താണ് അറിയേണ്ടത്?`},
-            te:{checking:'ఒక్క క్షణం, మీ జాతకం చూసి చెబుతాను.',greeting:`నమస్కారం, నేను ${teluguName}. మీ జాతకం గురించి ఏం తెలుసుకోవాలనుకుంటున్నారు?`}
+            en:{checking:'Give me a moment to check your birth chart.',greeting:`Hello${callerName ? `, ${callerName}` : ''}. I’m ${name}. What would you like to explore in your birth chart?`},
+            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பார்த்துச் சொல்றேன்.',greeting:`வணக்கம்${callerName ? ` ${callerName}` : ''}, நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
+            hi:{checking:'एक पल रुकिए, ज़रा आपकी कुंडली देख लूँ।',greeting:`नमस्ते${callerName ? ` ${callerName}` : ''}, मैं ${hindiName} हूँ। आप अपनी कुंडली के बारे में क्या जानना चाहेंगे?`},
+            ml:{checking:'ഒരു നിമിഷം, നിങ്ങളുടെ ജാതകം നോക്കി പറയാം.',greeting:`നമസ്കാരം${callerName ? ` ${callerName}` : ''}, ഞാൻ ${malayalamName}. നിങ്ങളുടെ ജാതകത്തെക്കുറിച്ച് എന്താണ് അറിയേണ്ടത്?`},
+            te:{checking:'ఒక్క క్షణం, మీ జాతకం చూసి చెబుతాను.',greeting:`నమస్కారం${callerName ? ` ${callerName}` : ''}, నేను ${teluguName}. మీ జాతకం గురించి ఏం తెలుసుకోవాలనుకుంటున్నారు?`}
           }[language][line] ?? hold[language];
-          const {data:audio} = await cachedSavedForecast(`astrologer-opening-v2|${specialist}|${language}|${astrologerVoiceKey(specialist,language)}|${line}`,
+          const {data:audio} = await cachedSavedForecast(`astrologer-opening-v3|${specialist}|${language}|${astrologerVoiceKey(specialist,language)}|${line}|${callerName}`,
             () => speakAstrologerReply(text,specialist,process.env,fetch,language));
-          return sendAudio(audio,'private, max-age=3600');
+          return sendAudio(audio,callerName ? 'no-store' : 'private, max-age=3600');
         } catch {
           return send(res,503,unavailable);
         }
@@ -1197,6 +1209,7 @@ export function createServer() {
         const recent = specialist==='compare' ? [] : await loadAiHistory(userId,10,specialist);
         const remedyLocation = remedyRequest ? null : doshaLocationTurn(question,recent);
         let voiceHistory;
+        let voiceRapportName = '';
         if (voice) {
           voiceStage = 'scope';
           if (!astrologerVoiceAvailable(currentUser.id,specialist) || !meeraConfigured()) {
@@ -1206,6 +1219,10 @@ export function createServer() {
             return send(res,400,{error:'Choose English, Tamil, Hindi, Malayalam or Telugu for voice chat.'});
           }
           voiceHistory = recent;
+          const profile = await loadBirthProfile(userId).catch(()=>null);
+          const callerName = callFirstName(profile?.name,currentUser.name);
+          const assistantTurns = voiceHistory.filter(item=>item?.role==='assistant').length;
+          if (callerName && assistantTurns % 3 === 1) voiceRapportName = callerName;
           if (!remedyRequest && !remedyLocation && !await isMeeraVoiceAstrology(question,voiceHistory)) {
             const reply = {
               en:'I’m here for astrology. What would you like to explore in your birth chart?',
@@ -1287,7 +1304,7 @@ export function createServer() {
           const chart = payload.childBirth
             ? await childReadingChart(birth, question, now)
             : chartContext(await savedNatalChart(userId, birth));
-          const input = { question, chart, history:voiceHistory, language, asOf:now, readingPrompt, spokenTamil, voice };
+          const input = { question, chart, history:voiceHistory, language, asOf:now, readingPrompt, spokenTamil, voice, callerName:voiceRapportName };
           const read = name => {
             if (name === 'rishi-dev') return createRishiReply(input);
             if (isAstrovaishAstrologer(name)) return createMeeraReply({...input,specialist:name});
@@ -1459,7 +1476,7 @@ export function createServer() {
         }
         const chart = await buildChart();
         if (voice) voiceStage = 'answer';
-        const replyInput = { question, chart, history, language, asOf:now, spokenTamil, voice, yearWindow, specialist };
+        const replyInput = { question, chart, history, language, asOf:now, spokenTamil, voice, yearWindow, specialist, callerName:voiceRapportName };
         const reply = specialist === 'rishi-dev'
           ? await createRishiReply(replyInput)
           : await createMeeraReply({ ...replyInput, readingPrompt:interpretationPrompt(chart) });

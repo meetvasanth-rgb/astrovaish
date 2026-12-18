@@ -1064,7 +1064,13 @@ export async function isMeeraVoiceAstrology(question, history, env = process.env
   throw new Error('I couldn’t check that question. Try the same question again.');
 }
 
-export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question,true), asOf = new Date(), gemstoneOptions, readingPrompt = '', spokenTamil = false, voice = spokenTamil, yearWindow, specialist = 'meera' }, env = process.env, fetchImpl = fetch) {
+function withVoiceCallerName(reply, callerName) {
+  const name = String(callerName ?? '').normalize('NFKC').trim().replace(/\s+/g,' ').slice(0,40);
+  if (!name || reply.includes(name)) return reply;
+  return `${name}, ${reply}`;
+}
+
+export async function createMeeraReply({ question, chart, history = [], language = chatLanguage(null, question,true), asOf = new Date(), gemstoneOptions, readingPrompt = '', spokenTamil = false, voice = spokenTamil, yearWindow, specialist = 'meera', callerName = '' }, env = process.env, fetchImpl = fetch) {
   if (!isAstrovaishAstrologer(specialist)) throw new Error('Choose an astrologer.');
   const astrologer = astrovaishAstrologers[specialist];
   const key = env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim();
@@ -1146,15 +1152,18 @@ ${chart ? conversationFactSheet(chart, question, asOf, yearWindow) : 'No chart d
   if (!reply) throw new Error(`${astrologer.name} could not prepare an answer. Please try again.`);
   const corrected = removePastDatesFramedAsUpcoming(reply, asOf, language);
   if (!corrected && !asksForFamilyTiming(question)) {
-    return {
+    return withVoiceCallerName({
       en:'That date has passed. I can help you review the current period and what to focus on now.',
       ta:'அந்தத் தேதி கடந்துவிட்டது. இப்போது எந்தக் காலம் நடக்கிறது, எதில் கவனம் செலுத்தலாம் என்பதைப் பார்க்கலாம்.',
       hi:'वह तारीख बीत चुकी है। अभी कौन-सी अवधि चल रही है और किस बात पर ध्यान देना है, यह देख सकते हैं।',
       ml:'ആ തീയതി കഴിഞ്ഞു. ഇപ്പോൾ ഏത് ദശയാണ് നടക്കുന്നതെന്നും എന്തിൽ ശ്രദ്ധിക്കാമെന്നും നോക്കാം.',
       te:'ఆ తేదీ గడిచిపోయింది. ప్రస్తుతం ఏ దశ నడుస్తోందో, దేనిపై దృష్టి పెట్టాలో చూద్దాం.'
-    }[language];
+    }[language], callerName);
   }
-  return withMeanNodeDates(withVerifiedFamilyTiming(corrected, question, chart, asOf, language), chart?.rahu_ketu_cycle?.meanNodeCycle, language);
+  return withVoiceCallerName(
+    withMeanNodeDates(withVerifiedFamilyTiming(corrected, question, chart, asOf, language), chart?.rahu_ketu_cycle?.meanNodeCycle, language),
+    callerName
+  );
 }
 
 export async function createRishiReply({ question, chart, history = [], language = chatLanguage(null, question), asOf = new Date(), readingPrompt = '', voice = false }, env = process.env, fetchImpl = fetch) {

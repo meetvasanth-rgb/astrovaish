@@ -106,6 +106,7 @@ test('each astrologer answers using the verified chart and keeps a separate hist
   const question = 'What does my second house suggest?';
   const speakers = {arjun:'ratan', lakshmi:'shruti', ananya:'neha_en_latenight', rishi:'rohan'};
   const speakersUsed = [];
+  const greetings = [];
   let astrologer;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const endpoint = String(url);
@@ -119,9 +120,10 @@ test('each astrologer answers using the verified chart and keeps a separate hist
       return Response.json({content:[{type:'text',text:`${astrologer.name} considers this a long-term theme.`}]});
     }
     if (endpoint === 'https://api.sarvam.ai/text-to-speech') {
-      const {speaker, language_code} = JSON.parse(options.body);
+      const {speaker, language_code, text} = JSON.parse(options.body);
       assert.equal(language_code, 'en-IN');
       speakersUsed.push(speaker);
+      if (text.startsWith('Hello')) greetings.push(text);
       return Response.json({audios:[Buffer.from(`ID3 ${speaker}`).toString('base64')]});
     }
     assert.fail(`Unexpected upstream endpoint ${endpoint}`);
@@ -158,6 +160,8 @@ test('each astrologer answers using the verified chart and keeps a separate hist
     assert.equal(String(greeting.body), `ID3 ${speakers[specialist]}`);
   }
   assert.deepEqual(speakersUsed, Object.values(speakers).flatMap(speaker => [speaker, speaker]));
+  assert.equal(greetings.length,4);
+  for (const greeting of greetings) assert.match(greeting,/^Hello, Astrologer\./);
 });
 
 test('Tamil, Hindi, Malayalam and Telugu calls use the selected language across transcription, greetings, cues, and replies', async t => {
