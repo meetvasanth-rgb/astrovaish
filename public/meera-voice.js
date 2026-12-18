@@ -41,9 +41,11 @@
     callTimer.hidden = false;
     callTimerInterval = setInterval(update,1000);
   }
-  const astrologerName = () => appLanguage.t(activeAstrologer().name);
+  const callSpecialist = () => session?.specialist ?? chatSpecialist;
+  const callAstrologer = () => chatAstrologers.get(callSpecialist()) ?? activeAstrologer();
+  const astrologerName = () => appLanguage.t(callAstrologer().name);
   const voiceUrl = (path = '', params = {}) => '/api/ai-chat/voice' + path + '?' +
-    new URLSearchParams({specialist:chatSpecialist,...params});
+    new URLSearchParams({specialist:callSpecialist(),...params});
   const callStates = {
     calling:[() => 'Calling ' + astrologerName(), 'அழைப்பு இணைகிறது','कॉल जुड़ रही है','കോൾ ബന്ധിപ്പിക്കുന്നു','కాల్ కలుస్తోంది'],
     listening:['Listening','கேட்கிறேன்','सुन रहे हैं','കേൾക്കുന്നു','వింటున్నాను'],
@@ -731,7 +733,7 @@
   async function openSession(call=false) {
     const preferred = aiLanguage.value==='auto' ? accountPreferences?.language ?? appLanguage.current : aiLanguage.value;
     const language = ['en','ta','hi','ml','te'].includes(preferred) ? preferred : 'ta';
-    const opening = session = {language,call,answered:false};
+    const opening = session = {language,call,answered:false,specialist:chatSpecialist};
     setVoiceAudioMode('playback');
     if (VoiceAudioContext && (call || (handsFree && !nativeRecording) || (canDetectSpeech && nativeWebVoice))) {
       try {
@@ -793,7 +795,7 @@
     const opening=session;
     opening.callAudio=new AbortController();
     const callAudioSignal=opening.callAudio.signal;
-    const promptQuery = {v:chatSpecialist==='ananya' ? '8' : '6',language:opening.language};
+    const promptQuery = {v:opening.specialist==='ananya' ? '9' : '6',language:opening.language};
     const greeting = fetch(voiceUrl('/greeting',promptQuery),{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
       .then(response=>response.ok?response.blob():null,()=>null);
     opening.cues = Object.fromEntries(['checking','hold'].map(line => {

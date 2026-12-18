@@ -205,16 +205,18 @@ async function sarvamLongReply(text, env, fetchImpl, language, speaker, pace) {
 }
 
 async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId, options = {}) {
-  const {timeoutMs = 19_000, specialist = 'meera'} = options;
+  const {timeoutMs = 19_000, specialist = 'meera', attempts = 2} = options;
   const primarySignal = AbortSignal.timeout(timeoutMs);
   const primary = () => elevenLabsReply(text,env,fetchImpl,language,voiceId,primarySignal,options).catch(error=>({
     reason:error.name==='TimeoutError' ? 'timeout' : 'connection_error'
   }));
   let result = await primary();
-  if (!result.audio && !primarySignal.aborted && (result.status===429 || result.status>=500 ||
+  let attempt = 1;
+  while (!result.audio && attempt < attempts && !primarySignal.aborted && (result.status===429 || result.status>=500 ||
     result.reason==='connection_error')) {
     const firstFailure = {status:result.status,reason:result.reason};
     result = await primary();
+    attempt++;
     console.warn('ElevenLabs voice retry',{specialist,...firstFailure,recovered:Boolean(result.audio)});
   }
   if (!result.audio) console.warn('ElevenLabs voice unavailable',{specialist,language,status:result.status,reason:result.reason});
@@ -224,29 +226,19 @@ async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId, optio
 export async function speakMeeraReply(text, env = process.env, fetchImpl = fetch, language = 'ta') {
   const cleaned = prepareSpeech(text,language);
   if (!cleaned) throw new Error(VOICE_UNAVAILABLE);
-  const englishVoice = language==='en' && env.MEERA_ENGLISH_VOICE_ID?.trim();
-  if (englishVoice) {
-    const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,englishVoice);
+  const voiceIds = [...new Set([
+    language==='en' ? env.MEERA_ENGLISH_VOICE_ID?.trim() : null,
+    env.MEERA_VOICE_ID?.trim()
+  ].filter(Boolean))];
+  for (const voiceId of voiceIds) {
+    const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,voiceId,{
+      specialist:'meera',timeoutMs:30_000,attempts:3
+    });
     if (audio) return audio;
   }
-  if (language==='en' && env.SARVAM_API_KEY) {
-    const english = await sarvamLongReply(cleaned,env,fetchImpl,'en').catch(error=>({
-      reason:error.name==='TimeoutError' ? 'timeout' : 'request_failed'
-    }));
-    if (english.audio) return english.audio;
-    console.warn('Meera Indian English voice unavailable',{status:english.status,reason:english.reason});
-  }
-  if (!englishVoice) {
-    const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,env.MEERA_VOICE_ID);
-    if (audio) return audio;
-  }
-  if (language!=='en' && env.SARVAM_API_KEY && cleaned.length <= SARVAM_TTS_TEXT_LIMIT) {
-    const backup = await sarvamReply(cleaned,env,fetchImpl,language).catch(error=>({
-      reason:error.name==='TimeoutError' ? 'timeout' : 'request_failed'
-    }));
-    if (backup.audio) return backup.audio;
-    console.warn('Meera backup voice unavailable',{status:backup.status,reason:backup.reason});
-  }
+  // Never substitute another astrologer's speaker for Meera. If her approved
+  // ElevenLabs voice is unavailable, keep the identity consistent and let the
+  // client show the written reply instead of changing to Lakshmi's voice.
   throw new Error(VOICE_UNAVAILABLE);
 }
 

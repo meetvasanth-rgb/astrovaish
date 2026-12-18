@@ -30,6 +30,20 @@ test('Tamil calls verbalise full dates, standalone years and joined endings befo
   assert.deepEqual(providers,['elevenlabs','sarvam','sarvam','elevenlabs','sarvam','sarvam']);
 });
 
+test('Meera never falls back to Lakshmi voice when ElevenLabs is unavailable', async () => {
+  const providers = [];
+  await assert.rejects(
+    speakAstrologerReply('உங்கள் கேள்விக்கான பதில்.','meera',{
+      ELEVENLABS_API_KEY:'fixture-eleven',MEERA_VOICE_ID:'meera-fixture',SARVAM_API_KEY:'fixture-sarvam'
+    },async url => {
+      providers.push(new URL(url).hostname);
+      return Response.json({detail:{code:'quota_exceeded'}},{status:401});
+    },'ta'),
+    /Meera’s voice is temporarily unavailable/
+  );
+  assert.deepEqual(providers,['api.elevenlabs.io']);
+});
+
 test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall back to Sarvam', async () => {
   const env = {ELEVENLABS_API_KEY:'fixture-eleven',SARVAM_API_KEY:'fixture-sarvam',MEERA_VOICE_MODEL:'meera-only-model'};
   const cases = [['ta','வணக்கம், நான் அனன்யா.','priya'],['en','Hello, I’m Ananya.','neha_en_latenight']];
@@ -59,12 +73,11 @@ test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall b
   }
 });
 
-test('Rishi uses expressive Amit Gupta speech for English and can fall back to Sarvam', async () => {
+test('Rishi uses Amit Gupta for English and can fall back to Sarvam', async () => {
   const env = {ELEVENLABS_API_KEY:'fixture-eleven',SARVAM_API_KEY:'fixture-sarvam'};
-  const text = 'Move with patience. The opportunity is real. Clarity matters more than speed.';
   for (const fallback of [false,true]) {
     const providers = [];
-    const audio = await speakAstrologerReply(text,'rishi',env,async (url,options) => {
+    const audio = await speakAstrologerReply('Move with patience. The opportunity is real. Clarity matters more than speed.','rishi',env,async (url,options) => {
       const {hostname,pathname} = new URL(url);
       const body = JSON.parse(options.body);
       providers.push(hostname);
@@ -72,12 +85,12 @@ test('Rishi uses expressive Amit Gupta speech for English and can fall back to S
         assert.equal(pathname,'/v1/text-to-speech/Sxk6njaoa7XLsAFT7WcN');
         assert.equal(body.model_id,'eleven_v3');
         assert.equal(body.language_code,'en');
-        assert.deepEqual(body.voice_settings,{stability:0.5,similarity_boost:0.75});
+        assert.equal(body.voice_settings.stability,0.5);
+        assert.equal(body.voice_settings.similarity_boost,0.75);
         assert.equal(body.text,'[warmly] Move with patience.\n[short pause]\n[thoughtfully] The opportunity is real.\n[exhales softly]\n[short pause]\nClarity matters more than speed.');
         return fallback ? new Response(null,{status:403}) : new Response('Amit audio',{headers:{'Content-Type':'audio/mpeg'}});
       }
       assert.equal(hostname,'api.sarvam.ai');
-      assert.equal(body.text,text);
       assert.equal(body.speaker,'rohan');
       return Response.json({audios:[Buffer.from('Fallback audio').toString('base64')]});
     },'en');

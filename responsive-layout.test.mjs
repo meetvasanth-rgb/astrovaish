@@ -45,5 +45,6 @@ test('mobile call controls stay with the localized astrologer identity', async (
   assert.match(css,/\.chat-identity #meera-call-start\s*\{[^}]*order:\s*0/);
   assert.match(language,/'Meera':\['மீரா','मीरा','മീര','మీరా'\]/);
   assert.match(app,/localizedAstrologerName\(\)/);
-  assert.match(voice,/appLanguage\.t\(activeAstrologer\(\)\.name\)/);
+  assert.match(voice,/session\?\.specialist \?\? chatSpecialist/);
+  assert.match(voice,/appLanguage\.t\(callAstrologer\(\)\.name\)/);
 });

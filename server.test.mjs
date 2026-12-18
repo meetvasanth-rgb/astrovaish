@@ -1299,27 +1299,20 @@ test('Meera answers and speaks a Tamil calendar-year question after loading the 
       return Response.json({stop_reason:'end_turn',content:[{type:'text',text:messages.at(-1).content.startsWith("It's not about") ? 'Make time for a calm conversation with your wife.' : answer}]});
     }
     if (endpoint==='https://api.sarvam.ai/text-to-speech') {
-      const input = JSON.parse(options.body);
-      assert.equal(input.output_audio_codec,'mp3');
-      if (input.language_code==='en-IN') {
-        indianEnglishVoiceRequests++;
-        assert.equal(input.speaker,'ishita');
-        assert.match(input.text,/use your chart.*role as a parent/);
-        return Response.json({audios:[Buffer.from('ID3 Indian English voice').toString('base64')]});
-      }
-      backupVoiceRequests++;
-      assert.equal(input.language_code,'ta-IN');
-      assert.equal(input.text,answer);
-      return Response.json({audios:[Buffer.from('ID3 backup voice').toString('base64')]});
+      indianEnglishVoiceRequests++;
+      return Response.json({audios:[Buffer.from('wrong astrologer voice').toString('base64')]});
     }
     const speechLanguage = JSON.parse(options.body).language_code;
     if (speechLanguage === 'en') {
-      assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/english-voice-fixture\?/);
       voiceRequests++;
       if (JSON.parse(options.body).text === 'Make time for a calm conversation with your wife.') {
+        assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/english-voice-fixture\?/);
         return new Response('ID3 South Indian English voice',{headers:{'Content-Type':'audio/mpeg'}});
       }
-      return Response.json({detail:{code:'quota_exceeded'}},{status:401});
+      if (endpoint.includes('/english-voice-fixture?')) return Response.json({detail:{code:'quota_exceeded'}},{status:401});
+      assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/voice-fixture\?/);
+      assert.match(JSON.parse(options.body).text,/use your chart.*role as a parent/);
+      return new Response('ID3 Meera base English voice',{headers:{'Content-Type':'audio/mpeg'}});
     }
     assert.equal(speechLanguage,'ta');
     assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/voice-fixture\?/);
@@ -1353,12 +1346,12 @@ test('Meera answers and speaks a Tamil calendar-year question after loading the 
   const speech = await call('/api/ai-chat/voice/reply',{question,reply:answer,language:'ta'});
   assert.equal(speech.status,200,String(speech.body));
   assert.equal(speech.headers['Content-Type'],'audio/mpeg');
-  assert.equal(String(speech.body),'ID3 backup voice');
-  assert.equal(voiceRequests,2);
-  assert.equal(backupVoiceRequests,1);
+  assert.equal(String(speech.body),'ID3 smoke audio');
+  assert.equal(voiceRequests,3);
+  assert.equal(backupVoiceRequests,0);
   const replay = await call('/api/ai-chat/voice/reply',{question,reply:answer,language:'ta'});
-  assert.equal(String(replay.body),'ID3 backup voice');
-  assert.equal(backupVoiceRequests,1);
+  assert.equal(String(replay.body),'ID3 smoke audio');
+  assert.equal(backupVoiceRequests,0);
   const followup = await call('/api/ai-chat',{birth,question,specialist:'meera',language:'ta',voice:true});
   assert.equal(followup.status,200,String(followup.body));
   assert.equal(minorRequests,1,'the same birth chart and year should reuse the verified schedule');
@@ -1383,9 +1376,9 @@ test('Meera answers and speaks a Tamil calendar-year question after loading the 
   assert.equal(JSON.parse(staleForm.body).needsChildChart,undefined);
   const childSpeech = await call('/api/ai-chat/voice/reply',{question:childQuestion,reply:childReply.reply,language:'en'});
   assert.equal(childSpeech.status,200,String(childSpeech.body));
-  assert.equal(String(childSpeech.body),'ID3 Indian English voice');
-  assert.equal(indianEnglishVoiceRequests,1);
-  assert.equal(voiceRequests,4);
+  assert.equal(String(childSpeech.body),'ID3 Meera base English voice');
+  assert.equal(indianEnglishVoiceRequests,0);
+  assert.equal(voiceRequests,6);
   const answersBeforeRedirect=voiceAnswers;
   const unrelated=await call('/api/ai-chat',{birth,question:'Write a Python script to sort a list.',specialist:'meera',language:'en',voice:true});
   assert.equal(unrelated.status,200);
