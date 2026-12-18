@@ -1,12 +1,12 @@
 (() => {
   const panel = document.querySelector('#meera-voice');
   const iosAudioRouting = /AstrovaishIOS\/|iPhone|iPad|iPod/.test(navigator.userAgent);
-  const nativeInterruption = /AstrovaishAndroid\/[45]\b/.test(navigator.userAgent);
-  const nativeHandsFree = nativeInterruption || /AstrovaishAndroid\/3\b/.test(navigator.userAgent);
+  const nativeWebVoice = /AstrovaishAndroid\/[45]\b/.test(navigator.userAgent);
+  const nativeHandsFree = nativeWebVoice || /AstrovaishAndroid\/3\b/.test(navigator.userAgent);
   const nativeRecording = nativeHandsFree || /AstrovaishAndroid\/2\b/.test(navigator.userAgent);
   const VoiceAudioContext = window.AudioContext || window.webkitAudioContext;
   const handsFree = nativeHandsFree || (!nativeRecording && Boolean(VoiceAudioContext));
-  const canInterrupt = (!nativeRecording || nativeInterruption) && Boolean(VoiceAudioContext &&
+  const canDetectSpeech = (!nativeRecording || nativeWebVoice) && Boolean(VoiceAudioContext &&
     window.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
   if (!panel || (!nativeRecording && (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function'))) return;
   const start = document.querySelector('#meera-voice-start');
@@ -157,7 +157,6 @@
     clearTimeout(turn?.timer);
     clearInterval(turn?.meter);
     turn?.controller.abort();
-    turn?.interruption?.release();
     stopHold(turn);
     if (turn?.port) {
       turn.port.removeEventListener('message', turn.receive);
@@ -171,7 +170,6 @@
       turn.audioSource.stop();
       turn.audioSource.disconnect();
     }
-    turn?.playback?.disconnect();
     if (turn?.url) URL.revokeObjectURL(turn.url);
     turn?.showReply?.();
     if (!keepSession) {
@@ -391,7 +389,7 @@
   }
 
   function onReplyEnded(turn) {
-    if (!belongs(turn) || turn.interruption?.speaking) return;
+    if (!belongs(turn)) return;
     turn.audioSource?.disconnect();
     turn.audioSource = null;
     status.textContent = '';
@@ -399,116 +397,6 @@
     stopTurn(continueCall);
     if (continueCall && !document.hidden && !aiSend.disabled) startTurn();
     else if (!session?.call) stopTurn();
-  }
-
-  function speechWav(frames, sampleRate) {
-    const rate = 16_000;
-    const input = new Float32Array(frames.length * frames[0].length);
-    frames.forEach((frame,index)=>input.set(frame,index*frame.length));
-    const length = Math.floor(input.length * rate / sampleRate);
-    const bytes = new DataView(new ArrayBuffer(44 + length*2));
-    const write = (offset,text) => [...text].forEach((letter,index)=>bytes.setUint8(offset+index,letter.charCodeAt(0)));
-    write(0,'RIFF');
-    bytes.setUint32(4,36 + length*2,true);
-    write(8,'WAVEfmt ');
-    bytes.setUint32(16,16,true);
-    bytes.setUint16(20,1,true);
-    bytes.setUint16(22,1,true);
-    bytes.setUint32(24,rate,true);
-    bytes.setUint32(28,rate*2,true);
-    bytes.setUint16(32,2,true);
-    bytes.setUint16(34,16,true);
-    write(36,'data');
-    bytes.setUint32(40,length*2,true);
-    for (let i=0;i<length;i++) {
-      const start = Math.floor(i*sampleRate/rate);
-      const end = Math.max(start+1,Math.floor((i+1)*sampleRate/rate));
-      let sum = 0;
-      for (let j=start;j<end;j++) sum += input[j];
-      bytes.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,sum/(end-start)))*32767),true);
-    }
-    return new Blob([bytes],{type:'audio/wav'});
-  }
-
-  async function monitorInterruption(turn, playback) {
-    if (!session?.worklet) return;
-    const context = session.context;
-    let stream, input, capture;
-    let released = false;
-    const release = () => {
-      released = true;
-      stream?.getTracks().forEach(track=>track.stop());
-      input?.disconnect();
-      if (capture) {
-        capture.port.onmessage = null;
-        capture.port.close();
-        capture.disconnect();
-      }
-    };
-    const interruption = {release,speaking:false};
-    turn.interruption = interruption;
-    try {
-      if (!await session.worklet) return;
-      if (!belongs(turn) || released) return;
-      setVoiceAudioMode('play-and-record');
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio:{echoCancellation:{exact:true},noiseSuppression:true,autoGainControl:false},video:false
-      });
-      if (!belongs(turn) || released) {
-        release();
-        return;
-      }
-      input = context.createMediaStreamSource(stream);
-      capture = new window.AudioWorkletNode(context,'meera-interruption',{numberOfOutputs:0});
-      input.connect(capture);
-      status.textContent = astrologerName() + ' is speaking… You can speak to interrupt.';
-      const frames = [];
-      const output = new Float32Array(playback.fftSize);
-      let noise = .003;
-      let consecutive = 0;
-      let quiet = 0;
-      let warmup = 10;
-      const rms = frame => Math.sqrt(frame.reduce((sum,value)=>sum+value*value,0)/frame.length);
-      capture.port.onmessage = ({data:frame}) => {
-        if (!belongs(turn) || released) return;
-        const level = rms(frame);
-        frames.push(frame);
-        if (!interruption.speaking) {
-          if (frames.length>16) frames.shift();
-          playback.getFloatTimeDomainData(output);
-          const threshold = Math.max(.018,noise*3.5,rms(output)*.18);
-          if (level < threshold) noise = noise*.98+level*.02;
-          consecutive = warmup <= 0 && level >= threshold ? consecutive+1 : 0;
-          warmup--;
-          if (consecutive < 8) return;
-          interruption.speaking = true;
-          turn.audioSource.stop();
-          turn.audioSource.disconnect();
-          turn.audioSource = null;
-          turn.showReply?.();
-          turn.showReply = null;
-          turn.finishing = false;
-          turn.acknowledged = false;
-          turn.followup = undefined;
-          panel.classList.remove('meera-voice-speaking');
-          start.hidden = true;
-          start.disabled = true;
-          showListening();
-          return;
-        }
-        quiet = level < Math.max(.009,noise*2) ? quiet+1 : 0;
-        if (quiet < 60 && frames.length < 1350) return;
-        interruption.finish();
-      };
-      interruption.finish = () => {
-        release();
-        turn.interruption = null;
-        finish(turn,speechWav(frames,context.sampleRate));
-      };
-    } catch {
-      release();
-      if (belongs(turn)) setVoiceAudioMode('playback');
-    }
   }
 
   function beginNativeRecording(turn) {
@@ -671,8 +559,6 @@
     // Release the microphone's voice-processing route before playing the cue or hold audio.
     setVoiceAudioMode('playback');
     turn.finishing=true;
-    turn.playback?.disconnect();
-    turn.playback = null;
     turn.clip=clip;
     turn.question=null;
     turn.reply=null;
@@ -744,19 +630,16 @@
           if (!belongs(turn)) return;
           const source = context.createBufferSource();
           source.buffer = buffer;
-          const playback = context.createAnalyser();
-          playback.fftSize = 1024;
-          source.connect(playback);
-          playback.connect(context.destination);
-          turn.playback = playback;
+          // Keep the microphone closed while playing a reply so speaker echo
+          // cannot interrupt the astrologer or change the device audio route.
+          source.connect(context.destination);
           source.addEventListener('ended',()=>onReplyEnded(turn),{once:true});
           const fade=stopHoldMusic(turn,true) ?? 0;
           if (fade) await new Promise(resolve=>setTimeout(resolve,fade*1000));
-          if (!belongs(turn)) { source.disconnect(); playback.disconnect(); return; }
+          if (!belongs(turn)) { source.disconnect(); return; }
           turn.audioSource = source;
           showSpeaking();
           source.start();
-          monitorInterruption(turn,playback);
           return;
         } catch {
           if (!belongs(turn)) return;
@@ -839,6 +722,7 @@
     start.disabled = false;
     start.setAttribute('aria-label','Interrupt and speak');
     start.title = 'Interrupt and speak';
+    if (!handsFree && session?.call) start.textContent = 'Interrupt and speak';
     panel.classList.add('meera-voice-speaking');
   }
 
@@ -847,10 +731,10 @@
     const language = ['en','ta','hi','ml','te'].includes(preferred) ? preferred : 'ta';
     const opening = session = {language,call,answered:false};
     setVoiceAudioMode('playback');
-    if (VoiceAudioContext && (call || (handsFree && !nativeRecording) || (canInterrupt && nativeInterruption))) {
+    if (VoiceAudioContext && (call || (handsFree && !nativeRecording) || (canDetectSpeech && nativeWebVoice))) {
       try {
         opening.context = new VoiceAudioContext();
-        if (canInterrupt && opening.context.audioWorklet) {
+        if (canDetectSpeech && opening.context.audioWorklet) {
           opening.worklet = opening.context.audioWorklet.addModule('/meera-interruption.js?v=1')
             .then(()=>true,()=>false);
           if (call) {
@@ -936,17 +820,12 @@
         if(!belongs(turn)) return;
         const source=context.createBufferSource();
         source.buffer=buffer;
-        const playback=context.createAnalyser();
-        playback.fftSize=1024;
-        source.connect(playback);
-        playback.connect(context.destination);
-        turn.playback=playback;
+        source.connect(context.destination);
         turn.audioSource=source;
         source.addEventListener('ended',()=>onReplyEnded(turn),{once:true});
         source.start();
         startCallTimer();
-        setCallState('speaking');
-        monitorInterruption(turn,playback);
+        showSpeaking();
       } else {
         turn.url=URL.createObjectURL(clip);
         turn.audio=new Audio(turn.url);
@@ -954,7 +833,7 @@
         await turn.audio.play();
         if (belongs(turn)) {
           startCallTimer();
-          setCallState('speaking');
+          showSpeaking();
         }
       }
     } catch (error) {
@@ -966,7 +845,7 @@
 
   start.addEventListener('click',async () => {
     if (!onChat() || connecting) return;
-    if (handsFree && (active?.audio || active?.audioSource) && !active?.audio?.paused) {
+    if ((handsFree || session?.call) && (active?.audioSource || (active?.audio && !active.audio.paused))) {
       stopTurn(true);
       startTurn();
       return;
@@ -1010,8 +889,7 @@
   function sendRecording() {
     const turn=active;
     if (!turn || turn.finishing) return false;
-    if (turn.interruption?.speaking) turn.interruption.finish();
-    else if (turn.recorder?.state === 'recording') turn.recorder.stop();
+    if (turn.recorder?.state === 'recording') turn.recorder.stop();
     else if (turn.recording) {
       start.disabled = true;
       if (!sendNativeCommand(turn,'voice-finish')) {
@@ -1099,7 +977,7 @@
       }
       status.textContent = !useWebRecorder ? 'The recorder is unavailable. Reopen Chat and try again.'
         : turn.stream ? 'This browser couldn’t record audio. You can still type your question.'
-          : error.name === 'NotAllowedError' ? nativeInterruption
+          : error.name === 'NotAllowedError' ? nativeWebVoice
             ? 'Allow microphone access for Astrovaish in Android Settings, then try again.'
             : /AstrovaishIOS\//.test(navigator.userAgent)
               ? 'Allow microphone access for Astrovaish in iPhone Settings, then try again.'
