@@ -1,6 +1,6 @@
 const MAX_AUDIO_BYTES = 1_000_000;
 const SARVAM_TTS_TEXT_LIMIT = 2500;
-const ananyaVoiceId = 'gqFUMFHCD2nbbcYVtPGB';
+const ananyaVoiceId = '4O1sYUnmtThcBoSBrri7';
 const rishiVoiceId = 'Sxk6njaoa7XLsAFT7WcN';
 const ananyaElevenLabs = Object.freeze({
   modelId:'eleven_v3',

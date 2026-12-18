@@ -42,20 +42,20 @@ test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall b
         providers.push(hostname);
         assert.equal(body.text,text);
         if (hostname === 'api.elevenlabs.io') {
-          assert.equal(pathname,'/v1/text-to-speech/gqFUMFHCD2nbbcYVtPGB');
+          assert.equal(pathname,'/v1/text-to-speech/4O1sYUnmtThcBoSBrri7');
           assert.equal(body.model_id,'eleven_v3');
           assert.equal(body.language_code,language);
           assert.equal(body.voice_settings.speed,0.94);
-          return fallback ? new Response(null,{status:403}) : new Response('Nila audio',{headers:{'Content-Type':'audio/mpeg'}});
+          return fallback ? new Response(null,{status:403}) : new Response('Maya audio',{headers:{'Content-Type':'audio/mpeg'}});
         }
         assert.equal(hostname,'api.sarvam.ai');
         assert.equal(body.speaker,fallbackSpeaker);
         return Response.json({audios:[Buffer.from('Fallback audio').toString('base64')]});
       },language);
-      assert.equal(String(audio),fallback ? 'Fallback audio' : 'Nila audio');
+      assert.equal(String(audio),fallback ? 'Fallback audio' : 'Maya audio');
       assert.deepEqual(providers,fallback ? ['api.elevenlabs.io','api.sarvam.ai'] : ['api.elevenlabs.io']);
     }
-    assert.match(astrologerVoiceKey('ananya',language),/elevenlabs-gqFUMFHCD2nbbcYVtPGB/);
+    assert.match(astrologerVoiceKey('ananya',language),/elevenlabs-4O1sYUnmtThcBoSBrri7/);
   }
 });
 
