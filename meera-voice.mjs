@@ -1,10 +1,17 @@
 const MAX_AUDIO_BYTES = 1_000_000;
 const SARVAM_TTS_TEXT_LIMIT = 2500;
 const ananyaVoiceId = 'gqFUMFHCD2nbbcYVtPGB';
+const rishiVoiceId = 'Sxk6njaoa7XLsAFT7WcN';
 const ananyaElevenLabs = Object.freeze({
   modelId:'eleven_v3',
   voiceSettings:{stability:0.5,similarity_boost:0.75,speed:0.94},
   specialist:'ananya',
+  timeoutMs:12_000
+});
+const rishiElevenLabs = Object.freeze({
+  modelId:'eleven_v3',
+  voiceSettings:{stability:0.5,similarity_boost:0.75},
+  specialist:'rishi',
   timeoutMs:12_000
 });
 const VOICE_UNAVAILABLE = 'Meera’s voice is temporarily unavailable.';
@@ -81,11 +88,21 @@ function prepareSpeech(text, language) {
     });
 }
 
+function prepareRishiPerformance(text) {
+  const sentences = text.match(/[^.!?]+[.!?]+(?:["'’”]+)?|[^.!?]+$/gu)?.map(sentence=>sentence.trim()).filter(Boolean) ?? [];
+  if (!sentences.length) return text;
+  if (sentences.length === 1) return `[warmly] ${sentences[0]}`;
+  const performed = [`[warmly] ${sentences[0]}`, '[short pause]', `[thoughtfully] ${sentences[1]}`];
+  if (sentences.length > 2) performed.push('[exhales softly]', '[short pause]', ...sentences.slice(2));
+  return performed.join('\n');
+}
+
 export function astrologerVoiceKey(specialist, language) {
   if (!Object.hasOwn(specialistSpeakers,specialist)) return null;
   const speaker = specialistSpeakers[specialist][language];
-  const voice = specialist === 'ananya' && ['en','ta'].includes(language)
-    ? `elevenlabs-${ananyaVoiceId}:${speaker}` : speaker ?? `elevenlabs-${language}`;
+  const elevenLabsVoice = specialist === 'ananya' && ['en','ta'].includes(language)
+    ? ananyaVoiceId : specialist === 'rishi' && language === 'en' ? rishiVoiceId : null;
+  const voice = elevenLabsVoice ? `elevenlabs-${elevenLabsVoice}:${speaker}` : speaker ?? `elevenlabs-${language}`;
   return language === 'ta' ? `${voice}:spoken-numbers-v2` : voice;
 }
 
@@ -242,6 +259,10 @@ export async function speakAstrologerReply(text, specialist, env = process.env, 
   }
   if (specialist === 'ananya' && ['ta','en'].includes(language) && env.ELEVENLABS_API_KEY?.trim()) {
     const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,ananyaVoiceId,ananyaElevenLabs);
+    if (audio) return audio;
+  }
+  if (specialist === 'rishi' && language === 'en' && env.ELEVENLABS_API_KEY?.trim()) {
+    const audio = await tryElevenLabsVoice(prepareRishiPerformance(cleaned),env,fetchImpl,language,rishiVoiceId,rishiElevenLabs);
     if (audio) return audio;
   }
   const result = await sarvamLongReply(cleaned,env,fetchImpl,language,speaker,specialist==='ananya' ? 0.94 : undefined);

@@ -59,6 +59,34 @@ test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall b
   }
 });
 
+test('Rishi uses expressive Amit Gupta speech for English and can fall back to Sarvam', async () => {
+  const env = {ELEVENLABS_API_KEY:'fixture-eleven',SARVAM_API_KEY:'fixture-sarvam'};
+  const text = 'Move with patience. The opportunity is real. Clarity matters more than speed.';
+  for (const fallback of [false,true]) {
+    const providers = [];
+    const audio = await speakAstrologerReply(text,'rishi',env,async (url,options) => {
+      const {hostname,pathname} = new URL(url);
+      const body = JSON.parse(options.body);
+      providers.push(hostname);
+      if (hostname === 'api.elevenlabs.io') {
+        assert.equal(pathname,'/v1/text-to-speech/Sxk6njaoa7XLsAFT7WcN');
+        assert.equal(body.model_id,'eleven_v3');
+        assert.equal(body.language_code,'en');
+        assert.deepEqual(body.voice_settings,{stability:0.5,similarity_boost:0.75});
+        assert.equal(body.text,'[warmly] Move with patience.\n[short pause]\n[thoughtfully] The opportunity is real.\n[exhales softly]\n[short pause]\nClarity matters more than speed.');
+        return fallback ? new Response(null,{status:403}) : new Response('Amit audio',{headers:{'Content-Type':'audio/mpeg'}});
+      }
+      assert.equal(hostname,'api.sarvam.ai');
+      assert.equal(body.text,text);
+      assert.equal(body.speaker,'rohan');
+      return Response.json({audios:[Buffer.from('Fallback audio').toString('base64')]});
+    },'en');
+    assert.equal(String(audio),fallback ? 'Fallback audio' : 'Amit audio');
+    assert.deepEqual(providers,fallback ? ['api.elevenlabs.io','api.sarvam.ai'] : ['api.elevenlabs.io']);
+  }
+  assert.match(astrologerVoiceKey('rishi','en'),/elevenlabs-Sxk6njaoa7XLsAFT7WcN/);
+});
+
 test('each astrologer answers using the verified chart and keeps a separate history and voice', async t => {
   const configuration = {
     CLAUDE_API_KEY:'test-chat', ASTROLOGY_ACCESS_TOKEN:'test-chart',
