@@ -78,14 +78,16 @@ aiLanguage.addEventListener('change', () => {
 });
 const astrologerButtons = [...document.querySelectorAll('[data-astrologer]')];
 const astrologerPicker = document.querySelector('#chat-astrologers');
+const astrologerNames = {meera:'Meera',arjun:'Arjun',lakshmi:'Lakshmi',ananya:'Ananya',rishi:'Rishi'};
 const chatAstrologers = new Map(astrologerButtons.map(button => [button.dataset.astrologer, {
-  name:button.querySelector('strong').textContent,
+  name:astrologerNames[button.dataset.astrologer],
   avatar:button.querySelector('img').getAttribute('src')
 }]));
 const chatAstrologerTitle = document.querySelector('#chat-astrologer-title');
 let chatSpecialist = 'meera';
 const aiThreads = new Map();
 const activeAstrologer = () => chatAstrologers.get(chatSpecialist);
+const localizedAstrologerName = (astrologer = activeAstrologer()) => appLanguage.t(astrologer.name);
 function activeAiThread() {
   if (!aiThreads.has(chatSpecialist)) aiThreads.set(chatSpecialist, {messages:[], loaded:false, request:null});
   return aiThreads.get(chatSpecialist);
@@ -1028,8 +1030,8 @@ function renderSitePage() {
   if (!isChat) chatBirthDetailsOpen = false;
   if (isChat) {
     setChatBirthDetails(chatBirthDetailsOpen);
-    chatAstrologerTitle.textContent = appLanguage.t('Chat with {name}',{name:activeAstrologer().name});
-    if (!aiSend.disabled) aiSend.textContent = appLanguage.t('Ask {name}',{name:activeAstrologer().name});
+    chatAstrologerTitle.textContent = appLanguage.t('Chat with {name}',{name:localizedAstrologerName()});
+    if (!aiSend.disabled) aiSend.textContent = appLanguage.t('Ask {name}',{name:localizedAstrologerName()});
     loadContextualFollowups();
   }
   workspaceTitle.textContent = appLanguage.t(isChat ? 'AI Astrology Chat' : 'Birth Reports');
@@ -1097,7 +1099,7 @@ function aiBubble(role, content) {
   const bubble = document.createElement('div');
   bubble.className = `ai-bubble ${role}`;
   const label = document.createElement('strong');
-  label.textContent = role === 'assistant' ? activeAstrologer().name : 'You';
+  label.textContent = role === 'assistant' ? localizedAstrologerName() : 'You';
   if (role === 'assistant') {
     const avatar = document.createElement('img');
     avatar.className = 'site-chat-avatar';
@@ -1424,9 +1426,9 @@ function selectChatAstrologer(specialist) {
   document.dispatchEvent(new Event('astrovaish-astrologer-change'));
   chatSpecialist = specialist;
   const astrologer = activeAstrologer();
-  chatAstrologerTitle.textContent = appLanguage.t('Chat with {name}',{name:astrologer.name});
+  chatAstrologerTitle.textContent = appLanguage.t('Chat with {name}',{name:localizedAstrologerName(astrologer)});
   chatAstrologerTitle.previousElementSibling.src = astrologer.avatar;
-  aiSend.textContent = appLanguage.t('Ask {name}',{name:astrologer.name});
+  aiSend.textContent = appLanguage.t('Ask {name}',{name:localizedAstrologerName(astrologer)});
   for (const option of astrologerButtons) option.setAttribute('aria-pressed', String(option.dataset.astrologer === specialist));
   aiQuestion.value = '';
   homeQuestionDraft = '';

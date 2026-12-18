@@ -571,6 +571,22 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 }
 .product-site .chat-language-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 600px) {
+  .chat-identity {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .product-site .chat-identity .ai-meera-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .product-site .chat-identity #meera-call-start {
+    order: 0;
+    margin-inline-start: auto;
+  }
+  #chat-astrologer-title { min-width: 0; overflow-wrap: anywhere; }
   .chat-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; order: 2; }
   .product-site .chat-settings #chat-edit-birth { justify-content: flex-start; line-height: 1.25; text-align: start; }
   .product-site #meera-call-start:not([data-call-active]) { width: 44px; padding: 0; }

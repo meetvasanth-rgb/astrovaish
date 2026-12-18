@@ -41,7 +41,7 @@
     callTimer.hidden = false;
     callTimerInterval = setInterval(update,1000);
   }
-  const astrologerName = () => activeAstrologer().name;
+  const astrologerName = () => appLanguage.t(activeAstrologer().name);
   const voiceUrl = (path = '', params = {}) => '/api/ai-chat/voice' + path + '?' +
     new URLSearchParams({specialist:chatSpecialist,...params});
   const callStates = {
