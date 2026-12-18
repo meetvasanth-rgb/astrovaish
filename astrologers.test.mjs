@@ -47,7 +47,7 @@ test('each astrologer answers using the verified chart and keeps a separate hist
   const session = await createSession(user.id);
   const birth = {day:15, month:3, year:1990, hour:10, min:0, lat:13, lon:80, tzone:5.5};
   const question = 'What does my second house suggest?';
-  const speakers = {arjun:'ratan', lakshmi:'shruti', ananya:'ritu', rishi:'rohan'};
+  const speakers = {arjun:'ratan', lakshmi:'shruti', ananya:'neha_en_latenight', rishi:'rohan'};
   const speakersUsed = [];
   let astrologer;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -116,11 +116,11 @@ test('Tamil, Hindi, Malayalam and Telugu calls use the selected language across 
   const requestVoice=createServer();
   const birth={day:15,month:3,year:1990,hour:10,min:0,lat:13,lon:80,tzone:5.5};
   const voiceTable={
-    ta:{arjun:'gokul_ta_narration',lakshmi:'ishita',ananya:'ritu',rishi:'vijay_ta_narration'},
+    ta:{arjun:'gokul_ta_narration',lakshmi:'ishita',ananya:'priya',rishi:'vijay_ta_narration'},
     hi:{meera:'ishita_hi_social',arjun:'aditya_hi_conversational',lakshmi:'ritu_hi_customer_warm',
-      ananya:'sanchita_hi_assistant',rishi:'ratan_hi_latenight_warm'},
-    ml:{meera:'pooja',arjun:'shubh',lakshmi:'ritu_hi_customer_warm',ananya:'kavitha_te_conversation',rishi:'gokul_ta_narration'},
-    te:{meera:'kavitha_te_conversation',arjun:'shubh',lakshmi:'pooja_te_conversation',ananya:'priya',rishi:'tarun_te_narration'}
+      ananya:'simran_hi_conversation',rishi:'ratan_hi_latenight_warm'},
+    ml:{meera:'pooja',arjun:'shubh',lakshmi:'ritu_hi_customer_warm',ananya:'priya',rishi:'gokul_ta_narration'},
+    te:{meera:'kavitha_te_conversation',arjun:'shubh',lakshmi:'pooja_te_conversation',ananya:'neha',rishi:'tarun_te_narration'}
   };
   const speechParts={ta:{script:/\p{Script=Tamil}/u,question:'என் ஜாதகத்தில் வேலை எப்படி இருக்கும்?',reply:'உங்கள் வேலைக்கு திட்டமிட்ட முயற்சி உதவும்.'},
     hi:{script:/\p{Script=Devanagari}/u,question:'मेरी कुंडली में काम के बारे में क्या दिखता है?',reply:'काम में योजनाबद्ध प्रयास आपके लिए मददगार रहेगा।'},
@@ -148,6 +148,8 @@ test('Tamil, Hindi, Malayalam and Telugu calls use the selected language across 
     assert.equal(body.speaker,expectedSpeaker);
     assert.equal(body.language_code,`${language}-IN`);
     assert.equal(body.model,expectedSpeaker.includes('_')?'bulbul:v4-flash':'bulbul:v3');
+    const ananyaVoice = voiceTable[language].ananya;
+    assert.equal(body.pace,expectedSpeaker===ananyaVoice ? 0.94 : undefined);
     assert.match(body.text,speechParts[language].script);
     if (audioRequests === 1) assert.match(body.text,chartCue[language]);
     if (audioRequests === 2) assert.doesNotMatch(body.text,chartCue[language]);

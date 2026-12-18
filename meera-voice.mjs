@@ -14,7 +14,7 @@ const specialistSpeakers = Object.freeze({
   meera:{hi:'ishita_hi_social',ml:'pooja',te:'kavitha_te_conversation'},
   arjun:{en:'ratan',ta:'gokul_ta_narration',hi:'aditya_hi_conversational',ml:'shubh',te:'shubh'},
   lakshmi:{en:'shruti',ta:'ishita',hi:'ritu_hi_customer_warm',ml:'ritu_hi_customer_warm',te:'pooja_te_conversation'},
-  ananya:{en:'ritu',ta:'ritu',hi:'sanchita_hi_assistant',ml:'kavitha_te_conversation',te:'priya'},
+  ananya:{en:'neha_en_latenight',ta:'priya',hi:'simran_hi_conversation',ml:'priya',te:'neha'},
   rishi:{en:'rohan',ta:'vijay_ta_narration',hi:'ratan_hi_latenight_warm',ml:'gokul_ta_narration',te:'tarun_te_narration'}
 });
 
@@ -146,12 +146,12 @@ async function elevenLabsReply(text, env, fetchImpl, language, voiceId, signal) 
   return audio?.length ? {audio} : {status:response.status,reason:'empty_or_invalid_audio'};
 }
 
-async function sarvamReply(text, env, fetchImpl, language, speaker = 'ishita') {
+async function sarvamReply(text, env, fetchImpl, language, speaker = 'ishita', pace) {
   const response = await fetchImpl('https://api.sarvam.ai/text-to-speech',{
     method:'POST',
     headers:{'api-subscription-key':env.SARVAM_API_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({
-      text,language_code:meeraVoiceLanguages[language],speaker,
+      text,language_code:meeraVoiceLanguages[language],speaker,pace,
       model:speaker.includes('_')?'bulbul:v4-flash':'bulbul:v3',output_audio_codec:'mp3'
     }),
     signal:AbortSignal.timeout(10_000)
@@ -162,7 +162,7 @@ async function sarvamReply(text, env, fetchImpl, language, speaker = 'ishita') {
   return audio?.length ? {audio} : {status:response.status,reason:'empty_audio'};
 }
 
-async function sarvamLongReply(text, env, fetchImpl, language, speaker) {
+async function sarvamLongReply(text, env, fetchImpl, language, speaker, pace) {
   const chunks = [];
   while (text.length) {
     let end = text.length;
@@ -174,7 +174,7 @@ async function sarvamLongReply(text, env, fetchImpl, language, speaker) {
     chunks.push(text.slice(0,end));
     text = text.slice(end).trimStart();
   }
-  const clips = await Promise.all(chunks.map(chunk=>sarvamReply(chunk,env,fetchImpl,language,speaker)));
+  const clips = await Promise.all(chunks.map(chunk=>sarvamReply(chunk,env,fetchImpl,language,speaker,pace)));
   return clips.find(clip=>!clip.audio) ?? {audio:Buffer.concat(clips.map(clip=>clip.audio))};
 }
 
@@ -230,7 +230,7 @@ export async function speakAstrologerReply(text, specialist, env = process.env, 
   if (!speaker || !cleaned || !Object.hasOwn(meeraVoiceLanguages,language)) {
     throw new Error('This astrologer’s voice is temporarily unavailable.');
   }
-  const result = await sarvamLongReply(cleaned,env,fetchImpl,language,speaker);
+  const result = await sarvamLongReply(cleaned,env,fetchImpl,language,speaker,specialist==='ananya' ? 0.94 : undefined);
   if (!result.audio) throw new Error('This astrologer’s voice is temporarily unavailable.');
   return result.audio;
 }

@@ -77,6 +77,8 @@
   ring.preload = 'none';
   const holdUrl = '/audio/astrovaish-call-hold.mp3?v=2';
   const holdFadeSeconds = 0.12;
+  const endOfSpeechPauseMs = 3000;
+  const speechFrameMs = 20;
   let connecting;
   let callDisplay;
 
@@ -306,7 +308,7 @@
         consecutive = 0;
         noise += (Math.max(.001,level)-noise)*(steady ? .24 : .12);
       }
-      if (lastSpeech && now-lastSpeech >= 1050) turn.recorder.stop();
+      if (lastSpeech && now-lastSpeech >= endOfSpeechPauseMs) turn.recorder.stop();
       if (!lastSpeech && now-started >= 12_000) {
         const keepCall=Boolean(session.call);
         stopTurn(keepCall);
@@ -329,7 +331,7 @@
     const context=session.context;
     let capture, handle, framePointer;
     try {
-      const frameLength=Math.round(context.sampleRate*.02);
+      const frameLength=Math.round(context.sampleRate*speechFrameMs/1000);
       const sourceRate=context.sampleRate;
       const sampleCount=320;
       handle=detector._fvad_new();
@@ -372,7 +374,7 @@
           speech=0;
           quiet++;
         }
-        if (spoke && quiet>=45) turn.recorder.stop();
+        if (spoke && quiet*speechFrameMs>=endOfSpeechPauseMs) turn.recorder.stop();
         else if (!spoke && frames>=600) {
           stopTurn(true);
           status.textContent='Resume the call when you’re ready to speak.';
@@ -791,7 +793,7 @@
     const opening=session;
     opening.callAudio=new AbortController();
     const callAudioSignal=opening.callAudio.signal;
-    const promptQuery = {v:'6',language:opening.language};
+    const promptQuery = {v:chatSpecialist==='ananya' ? '7' : '6',language:opening.language};
     const greeting = fetch(voiceUrl('/greeting',promptQuery),{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
       .then(response=>response.ok?response.blob():null,()=>null);
     opening.cues = Object.fromEntries(['checking','hold'].map(line => {
