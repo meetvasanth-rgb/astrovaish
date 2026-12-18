@@ -78,6 +78,9 @@ test('Meera keeps yearly text sections and preserves the verified family timing'
   const spoken = await createMeeraReply({...input,question:voiceQuestion,voice:true},{CLAUDE_API_KEY:'test-key'},async (_url,options) => {
     const {system} = JSON.parse(options.body);
     assert.match(system,/Avoid headings, lists and abbreviations/);
+    assert.match(system,/not an announcer, lecturer, report reader or motivational speaker/);
+    assert.match(system,/Give one idea at a time/);
+    assert.match(system,/no more than two and vary them across turns/);
     assert.doesNotMatch(system,/give each area its own section/);
     return Response.json({content:[{type:'text',text:'Focus on one change at work.'}]});
   });

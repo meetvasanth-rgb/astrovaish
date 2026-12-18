@@ -16,7 +16,13 @@ test('Tamil calls verbalise full dates, standalone years and joined endings befo
     const body = JSON.parse(options.body);
     if (endpoint.includes('elevenlabs.io')) {
       providers.push('elevenlabs');
-      assert.equal(body.text,spoken);
+      assert.match(body.text,/^\[warmly\][\s\S]*\[short pause\][\s\S]*\[thoughtfully\]/);
+      assert.equal(body.text.replace(/\[[^\]]+\]\s*/gu,'').replace(/\s+/gu,' ').trim(),spoken);
+      if (endpoint.includes('/test-voice?')) {
+        assert.equal(body.voice_settings.stability,0.38);
+        assert.equal(body.voice_settings.similarity_boost,0.78);
+        assert.equal(body.voice_settings.speed,0.96);
+      }
       return new Response('ID3 fixture',{headers:{'Content-Type':'audio/mpeg'}});
     }
     providers.push('sarvam');
@@ -54,14 +60,15 @@ test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall b
         const {hostname,pathname} = new URL(url);
         const body = JSON.parse(options.body);
         providers.push(hostname);
-        assert.equal(body.text,text);
         if (hostname === 'api.elevenlabs.io') {
+          assert.equal(body.text,`[warmly] ${text}`);
           assert.equal(pathname,'/v1/text-to-speech/4O1sYUnmtThcBoSBrri7');
           assert.equal(body.model_id,'eleven_v3');
           assert.equal(body.language_code,language);
           assert.equal(body.voice_settings.speed,0.94);
           return fallback ? new Response(null,{status:403}) : new Response('Maya audio',{headers:{'Content-Type':'audio/mpeg'}});
         }
+        assert.equal(body.text,text);
         assert.equal(hostname,'api.sarvam.ai');
         assert.equal(body.speaker,fallbackSpeaker);
         return Response.json({audios:[Buffer.from('Fallback audio').toString('base64')]});

@@ -1305,13 +1305,14 @@ test('Meera answers and speaks a Tamil calendar-year question after loading the 
     const speechLanguage = JSON.parse(options.body).language_code;
     if (speechLanguage === 'en') {
       voiceRequests++;
-      if (JSON.parse(options.body).text === 'Make time for a calm conversation with your wife.') {
+      const spokenText = JSON.parse(options.body).text.replace(/\[[^\]]+\]\s*/gu,'').trim();
+      if (spokenText === 'Make time for a calm conversation with your wife.') {
         assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/english-voice-fixture\?/);
         return new Response('ID3 South Indian English voice',{headers:{'Content-Type':'audio/mpeg'}});
       }
       if (endpoint.includes('/english-voice-fixture?')) return Response.json({detail:{code:'quota_exceeded'}},{status:401});
       assert.match(endpoint,/api\.elevenlabs\.io\/v1\/text-to-speech\/voice-fixture\?/);
-      assert.match(JSON.parse(options.body).text,/use your chart.*role as a parent/);
+      assert.match(spokenText,/use your chart.*role as a parent/);
       return new Response('ID3 Meera base English voice',{headers:{'Content-Type':'audio/mpeg'}});
     }
     assert.equal(speechLanguage,'ta');
