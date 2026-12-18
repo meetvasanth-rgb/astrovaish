@@ -627,7 +627,16 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   text-align: center;
   white-space: normal;
 }
-.chat-astrologer-grid strong { font-size: clamp(.72rem, 2.7vw, .94rem); }
+.chat-astrologer-grid strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4em;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.2;
+  font-size: clamp(.68rem, 2.5vw, .9rem);
+}
 .chat-astrologer-grid span {
   max-width: 14ch;
   overflow-wrap: anywhere;
@@ -639,6 +648,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 @media (max-width: 500px) {
   .chat-astrologer-grid { gap: 4px; }
   .chat-astrologer-grid button { padding-inline: 2px; }
+  .chat-astrologer-grid strong { font-size: clamp(.62rem, 2.35vw, .78rem); letter-spacing: -.02em; }
 }
 
 .profile-privacy {
