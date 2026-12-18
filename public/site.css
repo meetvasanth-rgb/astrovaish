@@ -520,7 +520,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   background: var(--paper);
 }
 .chat-settings svg, #meera-call-start svg { width: 18px; height: 18px; flex: none; }
-.product-site .chat-settings #chat-edit-birth, .chat-language-control, .product-site #meera-call-start {
+.product-site .chat-settings #chat-edit-birth, .chat-language-control, .chat-mode-control, .product-site #meera-call-start {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -544,21 +544,21 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   color: var(--danger);
   border-color: var(--danger-line);
 }
-.product-site .chat-language-control {
+.product-site .chat-language-control, .product-site .chat-mode-control {
   position: relative;
   margin: 0;
   padding: 0;
   font-weight: 600;
 }
-.chat-language-control svg {
+.chat-language-control svg, .chat-mode-control svg {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
 }
-.chat-language-control .chat-language-icon { inset-inline-start: 11px; }
-.chat-language-control .chat-language-chevron { inset-inline-end: 9px; width: 16px; height: 16px; }
-.product-site .chat-language-control #ai-language {
+.chat-language-control .chat-language-icon, .chat-mode-control .chat-mode-icon { inset-inline-start: 11px; }
+.chat-language-control .chat-language-chevron, .chat-mode-control .chat-mode-chevron { inset-inline-end: 9px; width: 16px; height: 16px; }
+.product-site .chat-language-control #ai-language, .product-site .chat-mode-control #ai-mode {
   appearance: none;
   min-height: 42px;
   height: 100%;
@@ -570,7 +570,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   color: var(--ink);
   font-size: inherit;
 }
-.product-site .chat-language-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.product-site .chat-language-control:focus-within, .product-site .chat-mode-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 600px) {
   .chat-identity {
     display: flex;
@@ -589,6 +589,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   }
   #chat-astrologer-title { min-width: 0; overflow-wrap: anywhere; }
   .chat-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; order: 2; }
+  .chat-mode-control { grid-column: 1 / -1; }
   .product-site .chat-settings #chat-edit-birth { justify-content: flex-start; line-height: 1.25; text-align: start; }
   .product-site #meera-call-start:not([data-call-active]) { width: 44px; padding: 0; }
   #meera-call-start:not([data-call-active]) .chat-call-label {

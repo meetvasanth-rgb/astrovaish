@@ -68,13 +68,22 @@ const aiQuestion = document.querySelector('#ai-question');
 const aiSend = document.querySelector('#ai-send');
 const aiMessage = document.querySelector('#ai-message');
 const aiLanguage = document.querySelector('#ai-language');
+const aiMode = document.querySelector('#ai-mode');
 const aiLanguageKey = 'astrovaish.reply-language';
+const aiModeKey = 'astrovaish.guidance-mode';
 try {
   const savedLanguage = localStorage.getItem(aiLanguageKey);
   if (Array.from(aiLanguage.options).some(option => option.value === savedLanguage)) aiLanguage.value = savedLanguage;
 } catch { /* The selector still works when browser storage is disabled. */ }
+try {
+  const savedMode = localStorage.getItem(aiModeKey);
+  if (Array.from(aiMode.options).some(option => option.value === savedMode)) aiMode.value = savedMode;
+} catch { /* The selector still works when browser storage is disabled. */ }
 aiLanguage.addEventListener('change', () => {
   try { localStorage.setItem(aiLanguageKey, aiLanguage.value); } catch { /* Optional browser preference. */ }
+});
+aiMode.addEventListener('change', () => {
+  try { localStorage.setItem(aiModeKey, aiMode.value); } catch { /* Optional browser preference. */ }
 });
 const astrologerButtons = [...document.querySelectorAll('[data-astrologer]')];
 const astrologerPicker = document.querySelector('#chat-astrologers');
@@ -1267,6 +1276,13 @@ const regionalStarterQuestions = {
     rishi:'నా తదుపరి అంతర్దశ మొదలైనప్పుడు ఏం మారుతుంది?'
   }
 };
+const generalQuestionHooks = {
+  en:['What is the most useful next step for me?', 'Which upcoming date should I review this again?', 'What should I watch before deciding?'],
+  ta:['எனக்கு அடுத்த பயனுள்ள படி என்ன?', 'அடுத்து எந்தத் தேதியில் இதை மீண்டும் பார்க்கலாம்?', 'முடிவு எடுப்பதற்கு முன் எதைக் கவனிக்க வேண்டும்?'],
+  hi:['मेरे लिए अगला उपयोगी कदम क्या है?', 'मुझे किस आने वाली तारीख पर इसे फिर देखना चाहिए?', 'निर्णय लेने से पहले मुझे क्या देखना चाहिए?'],
+  ml:['എനിക്ക് അടുത്തതായി ചെയ്യാവുന്ന പ്രയോജനകരമായ കാര്യം എന്താണ്?', 'വരാനിരിക്കുന്ന ഏത് തീയതിയിൽ ഇത് വീണ്ടും പരിശോധിക്കണം?', 'തീരുമാനത്തിന് മുമ്പ് ഞാൻ എന്താണ് ശ്രദ്ധിക്കേണ്ടത്?'],
+  te:['నేను తర్వాత తీసుకోవాల్సిన ఉపయోగకరమైన అడుగు ఏమిటి?', 'రాబోయే ఏ తేదీన దీన్ని మళ్లీ పరిశీలించాలి?', 'నిర్ణయం తీసుకునే ముందు నేను ఏమి గమనించాలి?']
+};
 
 function updateAiSuggestion() {
   const language = aiLanguage.value !== 'auto' ? aiLanguage.value
@@ -1281,7 +1297,7 @@ function updateAiSuggestion() {
   const starter = topic === 'starter' ? specialistStarters[chatSpecialist]?.[{en:0,ta:1,hi:2}[language]] : null;
   const fallback = regional ? [topic === 'starter' ? regional[chatSpecialist] : chartFollowup[language]]
     : starter ? [starter] : [...astrologerQuestions[language][topic],...(topic === 'starter' ? [] : [chartFollowup[language]])];
-  const questions = generated.length ? generated : contextual ?? fallback;
+  const questions = generated.length ? generated : aiMode.value === 'general' ? generalQuestionHooks[language] : contextual ?? fallback;
   const rows = [...new Set(questions)].filter(question => question !== aiLastAnsweredQuestion).map(question => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1304,7 +1320,7 @@ function updateAiFollowupVisibility() {
 
 aiQuestion.addEventListener('input', updateAiFollowupVisibility);
 function aiFollowupKey(language) {
-  return JSON.stringify([currentUser?.id, chatSpecialist, language, aiLastAnsweredQuestion, aiLastReply]);
+  return JSON.stringify([currentUser?.id, chatSpecialist, language, aiMode.value, aiLastAnsweredQuestion, aiLastReply]);
 }
 
 function loadContextualFollowups() {
@@ -1315,7 +1331,7 @@ function loadContextualFollowups() {
   aiFollowupRequest?.controller.abort();
   const controller = new AbortController();
   aiFollowupRequest = { key, controller };
-  requestJson('/api/ai-chat/followups?' + new URLSearchParams({language,specialist:chatSpecialist}), {signal:controller.signal})
+  requestJson('/api/ai-chat/followups?' + new URLSearchParams({language,specialist:chatSpecialist,mode:aiMode.value}), {signal:controller.signal})
     .then(result => {
       if (aiFollowupKey(aiQuestion.lang) !== key || result.question !== aiLastAnsweredQuestion ||
           !Array.isArray(result.questions) || !result.questions.length) return;
@@ -1329,6 +1345,11 @@ function loadContextualFollowups() {
 }
 
 aiLanguage.addEventListener('change', () => {
+  updateAiSuggestion();
+  loadContextualFollowups();
+});
+aiMode.addEventListener('change', () => {
+  aiFollowupResult = null;
   updateAiSuggestion();
   loadContextualFollowups();
 });
@@ -1456,6 +1477,7 @@ async function askAstrologer(details, question, language, voice, signal, deferRe
   const specialist = chatSpecialist;
   aiSend.disabled = true;
   aiLanguage.disabled = true;
+  aiMode.disabled = true;
   let typing;
   try {
     const hadHistory = activeAiThread().loaded;
@@ -1475,7 +1497,7 @@ async function askAstrologer(details, question, language, voice, signal, deferRe
       method:'POST', headers:{'Content-Type':'application/json'},
       signal,
       body:JSON.stringify({ birth:details.birth, gender:details.gender,
-        question, specialist:chatSpecialist, language, voice })
+        question, specialist:chatSpecialist, language, voice, mode:aiMode.value })
     });
     if (currentUser !== user || signal?.aborted) return;
     if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error(activeAstrologer().name + ' could not prepare a reply.');
@@ -1512,6 +1534,7 @@ async function askAstrologer(details, question, language, voice, signal, deferRe
     typing?.remove();
     aiSend.disabled = false;
     aiLanguage.disabled = false;
+    aiMode.disabled = false;
   }
 }
 

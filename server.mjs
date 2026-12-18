@@ -1161,8 +1161,9 @@ export function createServer() {
         if (isDoshaLocationPrompt(reply.content)) return send(res,200,{questions:[]});
         if (childQuestionScope(question.content)==='child') return send(res,200,{questions:[]});
         const language = chatLanguage(requestUrl.searchParams.get('language'), question.content,true);
+        const mode = requestUrl.searchParams.get('mode') === 'general' ? 'general' : 'astrological';
         const asOf = new Date();
-        const key = `astrologer-followups-v4|${specialist}|${currentUser.id}|${language}|${meeraCalendarDay(asOf)}|${JSON.stringify(history.map(item=>item.content))}`;
+        const key = `astrologer-followups-v5|${specialist}|${currentUser.id}|${language}|${mode}|${meeraCalendarDay(asOf)}|${JSON.stringify(history.map(item=>item.content))}`;
         const {data:questions} = await cachedSavedForecast(key, async () => {
           const result = await createMeeraFollowups({
             question:question.content,
@@ -1170,7 +1171,8 @@ export function createServer() {
             context:history.slice(0,-2).map(({role,content})=>({role,content:content.slice(0,900)})),
             language,
             asOf,
-            specialist
+            specialist,
+            mode
           });
           if (!result.length) throw new Error('No follow-up suggestions available.');
           return result;
@@ -1199,6 +1201,7 @@ export function createServer() {
         const voice = sharedAstrologer && payload.voice === true;
         const question = cleanAiQuestion(payload.question,voice ? 2 : 3);
         const language = chatLanguage(payload.language, question,sharedAstrologer);
+        const mode = payload.mode === 'general' ? 'general' : 'astrological';
         const fixedCopyLanguage = ['ml','te'].includes(language) ? 'en' : language;
         const spokenTamil = voice && language === 'ta';
         const userId = currentUser.id;
@@ -1304,7 +1307,7 @@ export function createServer() {
           const chart = payload.childBirth
             ? await childReadingChart(birth, question, now)
             : chartContext(await savedNatalChart(userId, birth));
-          const input = { question, chart, history:voiceHistory, language, asOf:now, readingPrompt, spokenTamil, voice, callerName:voiceRapportName };
+          const input = { question, chart, history:voiceHistory, language, asOf:now, readingPrompt, spokenTamil, voice, callerName:voiceRapportName, mode };
           const read = name => {
             if (name === 'rishi-dev') return createRishiReply(input);
             if (isAstrovaishAstrologer(name)) return createMeeraReply({...input,specialist:name});
@@ -1337,7 +1340,7 @@ export function createServer() {
           ]);
           const chart = chartContext(natal);
           const gemstoneOptions = verifiedGemstoneOptions(chart,suggestions);
-          const gemInput = { question, language, gemstoneOptions };
+          const gemInput = { question, language, gemstoneOptions, mode, voice, callerName:voiceRapportName };
           const readGemstones = async name => {
             if (!gemstoneOptions.length) return ensureChatLanguage(gemstoneReply(null,gemstoneOptions,fixedCopyLanguage),language);
             if (name === 'rishi-dev') return gemstoneReply(rishiGemstoneChoice(gemstoneOptions,question),gemstoneOptions,language);
@@ -1476,7 +1479,7 @@ export function createServer() {
         }
         const chart = await buildChart();
         if (voice) voiceStage = 'answer';
-        const replyInput = { question, chart, history, language, asOf:now, spokenTamil, voice, yearWindow, specialist, callerName:voiceRapportName };
+        const replyInput = { question, chart, history, language, asOf:now, spokenTamil, voice, yearWindow, specialist, callerName:voiceRapportName, mode };
         const reply = specialist === 'rishi-dev'
           ? await createRishiReply(replyInput)
           : await createMeeraReply({ ...replyInput, readingPrompt:interpretationPrompt(chart) });

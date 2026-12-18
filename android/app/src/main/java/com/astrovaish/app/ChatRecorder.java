@@ -18,7 +18,7 @@ final class ChatRecorder {
     // Allow for encoder padding below the transcription service's 30-second limit.
     private static final long MAX_RECORDING_MS = 28_000;
     private static final long INITIAL_SILENCE_MS = 12_000;
-    private static final long END_OF_SPEECH_MS = 3_000;
+    private static final long END_OF_SPEECH_MS = 5_000;
     private static final int SAMPLE_MS = 100;
     private static final long MAX_AUDIO_BYTES = 384_000;
     private final Context context;

@@ -91,6 +91,19 @@ test('voice rapport uses the caller name once when the server schedules it', asy
   assert.equal(reply,'Vasanth, Focus on one practical priority this week.');
 });
 
+test('general guidance hides planetary explanations while voice keeps a next-question hook', async () => {
+  const question = 'When should I review my work plan?';
+  const reply = await createMeeraReply({question,voice:true,mode:'general'},
+    {CLAUDE_API_KEY:'test-key'},async (_url,options) => {
+      const {system} = JSON.parse(options.body);
+      assert.match(system,/GENERAL GUIDANCE MODE/);
+      assert.match(system,/do not name or identify any planet/);
+      assert.match(system,/End with one short, natural question/);
+      return Response.json({content:[{type:'text',text:'Review it on 30 January 2027. What decision would you like to examine next?'}]});
+    });
+  assert.equal(reply,'Review it on 30 January 2027. What decision would you like to examine next?');
+});
+
 test('family timing uses a contiguous verified Dasha and preserves the earlier question for both astrologers', async () => {
   const chart = chartContext([
     { name:'Ascendant', sign:'Aries' }, { name:'Rahu', sign:'Cancer' }, { name:'Mars', sign:'Taurus' }

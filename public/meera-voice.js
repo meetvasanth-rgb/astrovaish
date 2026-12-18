@@ -77,7 +77,7 @@
   ring.preload = 'none';
   const holdUrl = '/audio/astrovaish-call-hold.mp3?v=2';
   const holdFadeSeconds = 0.12;
-  const endOfSpeechPauseMs = 3000;
+  const endOfSpeechPauseMs = 5000;
   const speechFrameMs = 20;
   let connecting;
   let callDisplay;
