@@ -264,6 +264,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 }
 #app-workspace.chat-workspace { padding-top: clamp(18px, 2.5vw, 36px); }
 .chat-workspace .workspace-intro {
+  display: none;
   padding: clamp(16px, 2vw, 28px) clamp(18px, 2.4vw, 36px);
   margin-bottom: clamp(16px, 2vw, 26px);
   border-radius: 14px;
