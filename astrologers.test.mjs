@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { astrovaishAstrologers } from './ai-chat.mjs';
-import { speakAstrologerReply } from './meera-voice.mjs';
+import { astrologerVoiceKey, speakAstrologerReply } from './meera-voice.mjs';
 import { createSession, registerUser } from './auth.mjs';
 import { createServer } from './server.mjs';
 
@@ -27,7 +27,36 @@ test('Tamil calls verbalise full dates, standalone years and joined endings befo
     assert.equal(String(await speakAstrologerReply(text,specialist,settings,synthesize,'ta')),'ID3 fixture');
   }
   assert.equal(String(await speakAstrologerReply('What happens on 16-12-2027?','arjun',settings,synthesize,'en')),'ID3 fixture');
-  assert.deepEqual(providers,['elevenlabs','sarvam','sarvam','sarvam','sarvam','sarvam']);
+  assert.deepEqual(providers,['elevenlabs','sarvam','sarvam','elevenlabs','sarvam','sarvam']);
+});
+
+test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall back to Sarvam', async () => {
+  const env = {ELEVENLABS_API_KEY:'fixture-eleven',SARVAM_API_KEY:'fixture-sarvam',MEERA_VOICE_MODEL:'meera-only-model'};
+  const cases = [['ta','வணக்கம், நான் அனன்யா.','priya'],['en','Hello, I’m Ananya.','neha_en_latenight']];
+  for (const [language,text,fallbackSpeaker] of cases) {
+    for (const fallback of [false,true]) {
+      const providers = [];
+      const audio = await speakAstrologerReply(text,'ananya',env,async (url,options) => {
+        const {hostname,pathname} = new URL(url);
+        const body = JSON.parse(options.body);
+        providers.push(hostname);
+        assert.equal(body.text,text);
+        if (hostname === 'api.elevenlabs.io') {
+          assert.equal(pathname,'/v1/text-to-speech/gqFUMFHCD2nbbcYVtPGB');
+          assert.equal(body.model_id,'eleven_v3');
+          assert.equal(body.language_code,language);
+          assert.equal(body.voice_settings.speed,0.94);
+          return fallback ? new Response(null,{status:403}) : new Response('Nila audio',{headers:{'Content-Type':'audio/mpeg'}});
+        }
+        assert.equal(hostname,'api.sarvam.ai');
+        assert.equal(body.speaker,fallbackSpeaker);
+        return Response.json({audios:[Buffer.from('Fallback audio').toString('base64')]});
+      },language);
+      assert.equal(String(audio),fallback ? 'Fallback audio' : 'Nila audio');
+      assert.deepEqual(providers,fallback ? ['api.elevenlabs.io','api.sarvam.ai'] : ['api.elevenlabs.io']);
+    }
+    assert.match(astrologerVoiceKey('ananya',language),/elevenlabs-gqFUMFHCD2nbbcYVtPGB/);
+  }
 });
 
 test('each astrologer answers using the verified chart and keeps a separate history and voice', async t => {
@@ -143,6 +172,16 @@ test('Tamil, Hindi, Malayalam and Telugu calls use the selected language across 
       if(body.system.startsWith('Classify')) return Response.json({content:[{type:'text',text:'ASTROLOGY'}]});
       assert.match(body.system,languagePrompt[language]);
       return Response.json({content:[{type:'text',text:speechParts[language].reply}]});
+    }
+    if (url.startsWith('https://api.elevenlabs.io/')) {
+      assert.equal(language,'ta');
+      assert.equal(expectedSpeaker,voiceTable.ta.ananya);
+      assert.equal(body.language_code,language);
+      assert.match(body.text,speechParts[language].script);
+      if (audioRequests === 1) assert.match(body.text,chartCue[language]);
+      if (audioRequests === 2) assert.doesNotMatch(body.text,chartCue[language]);
+      audioRequests++;
+      return new Response(`ID3 ${expectedSpeaker}`,{headers:{'Content-Type':'audio/mpeg'}});
     }
     assert.ok(url.endsWith('/text-to-speech'));
     assert.equal(body.speaker,expectedSpeaker);

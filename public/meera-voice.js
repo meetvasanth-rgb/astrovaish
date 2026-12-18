@@ -793,7 +793,7 @@
     const opening=session;
     opening.callAudio=new AbortController();
     const callAudioSignal=opening.callAudio.signal;
-    const promptQuery = {v:chatSpecialist==='ananya' ? '7' : '6',language:opening.language};
+    const promptQuery = {v:chatSpecialist==='ananya' ? '8' : '6',language:opening.language};
     const greeting = fetch(voiceUrl('/greeting',promptQuery),{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
       .then(response=>response.ok?response.blob():null,()=>null);
     opening.cues = Object.fromEntries(['checking','hold'].map(line => {

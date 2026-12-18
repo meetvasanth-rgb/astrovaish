@@ -1,5 +1,12 @@
 const MAX_AUDIO_BYTES = 1_000_000;
 const SARVAM_TTS_TEXT_LIMIT = 2500;
+const ananyaVoiceId = 'gqFUMFHCD2nbbcYVtPGB';
+const ananyaElevenLabs = Object.freeze({
+  modelId:'eleven_v3',
+  voiceSettings:{stability:0.5,similarity_boost:0.75,speed:0.94},
+  specialist:'ananya',
+  timeoutMs:12_000
+});
 const VOICE_UNAVAILABLE = 'Meera’s voice is temporarily unavailable.';
 const elevenLabsErrorCodes = new Set([
   'authentication_error','authorization_error','concurrency_limit_exceeded','insufficient_credits',
@@ -76,7 +83,9 @@ function prepareSpeech(text, language) {
 
 export function astrologerVoiceKey(specialist, language) {
   if (!Object.hasOwn(specialistSpeakers,specialist)) return null;
-  const voice = specialistSpeakers[specialist][language] ?? `elevenlabs-${language}`;
+  const speaker = specialistSpeakers[specialist][language];
+  const voice = specialist === 'ananya' && ['en','ta'].includes(language)
+    ? `elevenlabs-${ananyaVoiceId}:${speaker}` : speaker ?? `elevenlabs-${language}`;
   return language === 'ta' ? `${voice}:spoken-numbers-v2` : voice;
 }
 
@@ -125,14 +134,14 @@ export async function transcribeMeeraAudio(request, env = process.env, fetchImpl
   return transcript.trim();
 }
 
-async function elevenLabsReply(text, env, fetchImpl, language, voiceId, signal) {
+async function elevenLabsReply(text, env, fetchImpl, language, voiceId, signal, {modelId,voiceSettings}) {
   const url = new URL('https://api.elevenlabs.io/v1/text-to-speech/');
   url.pathname += encodeURIComponent(voiceId);
   url.searchParams.set('output_format','mp3_44100_128');
   const response = await fetchImpl(url, {
     method:'POST',
     headers:{'xi-api-key':env.ELEVENLABS_API_KEY,'Content-Type':'application/json',Accept:'audio/mpeg'},
-    body:JSON.stringify({text,model_id:env.MEERA_VOICE_MODEL || 'eleven_v3',language_code:language}),
+    body:JSON.stringify({text,model_id:modelId || env.MEERA_VOICE_MODEL || 'eleven_v3',language_code:language,voice_settings:voiceSettings}),
     signal
   });
   if (!response.ok) {
@@ -178,9 +187,10 @@ async function sarvamLongReply(text, env, fetchImpl, language, speaker, pace) {
   return clips.find(clip=>!clip.audio) ?? {audio:Buffer.concat(clips.map(clip=>clip.audio))};
 }
 
-async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId) {
-  const primarySignal = AbortSignal.timeout(19_000);
-  const primary = () => elevenLabsReply(text,env,fetchImpl,language,voiceId,primarySignal).catch(error=>({
+async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId, options = {}) {
+  const {timeoutMs = 19_000, specialist = 'meera'} = options;
+  const primarySignal = AbortSignal.timeout(timeoutMs);
+  const primary = () => elevenLabsReply(text,env,fetchImpl,language,voiceId,primarySignal,options).catch(error=>({
     reason:error.name==='TimeoutError' ? 'timeout' : 'connection_error'
   }));
   let result = await primary();
@@ -188,9 +198,9 @@ async function tryElevenLabsVoice(text, env, fetchImpl, language, voiceId) {
     result.reason==='connection_error')) {
     const firstFailure = {status:result.status,reason:result.reason};
     result = await primary();
-    console.warn('Meera primary voice retry',{...firstFailure,recovered:Boolean(result.audio)});
+    console.warn('ElevenLabs voice retry',{specialist,...firstFailure,recovered:Boolean(result.audio)});
   }
-  if (!result.audio) console.warn('Meera ElevenLabs voice unavailable',{language,status:result.status,reason:result.reason});
+  if (!result.audio) console.warn('ElevenLabs voice unavailable',{specialist,language,status:result.status,reason:result.reason});
   return result.audio;
 }
 
@@ -229,6 +239,10 @@ export async function speakAstrologerReply(text, specialist, env = process.env, 
   const cleaned = prepareSpeech(text,language);
   if (!speaker || !cleaned || !Object.hasOwn(meeraVoiceLanguages,language)) {
     throw new Error('This astrologer’s voice is temporarily unavailable.');
+  }
+  if (specialist === 'ananya' && ['ta','en'].includes(language) && env.ELEVENLABS_API_KEY?.trim()) {
+    const audio = await tryElevenLabsVoice(cleaned,env,fetchImpl,language,ananyaVoiceId,ananyaElevenLabs);
+    if (audio) return audio;
   }
   const result = await sarvamLongReply(cleaned,env,fetchImpl,language,speaker,specialist==='ananya' ? 0.94 : undefined);
   if (!result.audio) throw new Error('This astrologer’s voice is temporarily unavailable.');
