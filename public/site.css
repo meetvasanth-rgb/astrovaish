@@ -603,8 +603,21 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .chat-astrologer-grid button[aria-pressed="true"] { background: var(--paper-soft); border-color: var(--accent); }
 .chat-astrologer-grid button:disabled { opacity: 1; }
 .chat-astrologer-grid img { width: clamp(36px, 9vw, 60px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
+.chat-astrologer-grid strong, .chat-astrologer-grid span {
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+  white-space: normal;
+}
 .chat-astrologer-grid strong { font-size: clamp(.72rem, 2.7vw, .94rem); }
-.chat-astrologer-grid span { max-width: 14ch; color: var(--soft); font-size: clamp(.64rem, 2.25vw, .8rem); font-weight: 500; }
+.chat-astrologer-grid span {
+  max-width: 14ch;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  color: var(--soft);
+  font-size: clamp(.64rem, 2.25vw, .8rem);
+  font-weight: 500;
+}
 @media (max-width: 500px) {
   .chat-astrologer-grid { gap: 4px; }
   .chat-astrologer-grid button { padding-inline: 2px; }
