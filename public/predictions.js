@@ -459,9 +459,10 @@
     write('sign',[data.forecast.moonSign + ' birth Moon', data.forecast.birthNakshatra].filter(Boolean).join(' · '));
     element('sign').hidden = false;
     write('attention',data.headline || data.forecast.attention);
-    for (const id of ['attention','action','topic']) element(id).lang = data.readingLanguage || 'en';
+    for (const id of ['attention','action','caution','topic']) element(id).lang = data.readingLanguage || 'en';
     for (const id of ['sign','lunar','natal','colour']) element(id).lang = 'en';
     write('action',data.action || data.forecast.action);
+    write('caution',data.caution || 'Keep an important decision separate from a passing mood today.');
     const lunar = data.lunar;
     const nakshatra = lunar?.nakshatra ? lunar.nakshatra + (lunar.pada ? ' · Pada ' + lunar.pada : '') : null;
     write('lunar',lunar ? [nakshatra, lunar.phase, lunar.tara && lunar.tara + ' Tara'].filter(Boolean).join(' · ') : '');

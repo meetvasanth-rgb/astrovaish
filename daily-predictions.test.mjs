@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildChartForecast } from './chart-forecast.mjs';
-import { predictionDetails, predictionWindow, timingsOnLocalDate } from './daily-predictions.mjs';
+import { personalizedPredictionCopy, predictionDetails, predictionWindow, timingsOnLocalDate } from './daily-predictions.mjs';
 
 const birth = {year:1985, month:6, day:18};
 const natal = [{name:'Ascendant',sign:'Aries'}, {name:'Moon',sign:'Virgo',nakshatra:'Hasta'}];
@@ -42,7 +42,24 @@ test('different birth stars use their own guidance for the same transit and loca
   const ashlesha = reading('2026-12-17',planets,[{name:'Ascendant',sign:'Virgo'},{name:'Moon',sign:'Cancer',nakshatra:'Ashlesha'}]);
   assert.equal(hasta.lunar.nakshatra,ashlesha.lunar.nakshatra);
   for (const key of ['headline','action','luckyNumber']) assert.notEqual(hasta[key],ashlesha[key]);
-  for (const key of ['career','love','emotion']) assert.notEqual(hasta.topics[key],ashlesha.topics[key]);
+  for (const key of ['career','money','relationships','wellbeing']) assert.notEqual(hasta.topics[key],ashlesha.topics[key]);
+});
+
+test('daily copy turns verified chart facts into complete structured guidance', async () => {
+  const input={date:'2026-12-21',birthMoon:'Virgo',birthNakshatra:'Hasta',today:{sign:'Aquarius',houseFromMoon:6,tara:'Sadhana'}};
+  const result=await personalizedPredictionCopy(input,{CLAUDE_API_KEY:'fixture'},async (_url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.match(body.system,/Do not invent a placement, aspect, Dasha/);
+    assert.deepEqual(JSON.parse(body.messages[0].content),input);
+    return Response.json({content:[{type:'text',text:JSON.stringify({
+      headline:'Today rewards patient follow-through. Finish what is already moving before widening the plan.',
+      action:'Complete one visible task before lunch.',caution:'Do not accept a new deadline without checking the old one.',
+      topics:{career:'Make progress visible to the person relying on it.',money:'Review one recurring cost.',
+        relationships:'Confirm what the other person actually meant.',wellbeing:'Leave a clean stopping point for work.'}
+    })}]});
+  });
+  assert.equal(result.topics.money,'Review one recurring cost.');
+  assert.match(result.caution,/new deadline/);
 });
 
 test('today uses the selected city date at rollover and keeps only timings inside that date', () => {

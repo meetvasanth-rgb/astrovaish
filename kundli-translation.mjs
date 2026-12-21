@@ -34,6 +34,12 @@ const names = new Map([
   ['Pearl','முத்து'],['Red Coral','சிவப்புப் பவளம்'],['Emerald','மரகதம்'],
   ['Recommended','பரிந்துரைக்கப்படுகிறது'],['Not Recommended','பரிந்துரைக்கப்படவில்லை']
 ]);
+const traitLabels=new Map([
+  ['Intelligent','புத்திசாலித்தனம்'],['Analytical','பகுப்பாய்வுத் திறன்'],['Good Memory','நல்ல நினைவாற்றல்'],
+  ['Dedicated','அர்ப்பணிப்பு'],['Lack Self Confidence','தன்னம்பிக்கை குறைவு'],['Selfish','சுயநலம்'],
+  ['Nervous & Worried','பதற்றமும் கவலையும்'],['Over Demanding','அதிக எதிர்பார்ப்பு']
+]);
+const traitHeading={positive:'சிறப்பான பண்புகள்',negative:'கவனம் தேவைப்படும் பண்புகள்'};
 const date = /\b\d{1,2}[-/]\d{1,2}[-/]\d{4}\b/g;
 const tamilLetter = /[\u0b85-\u0bb9]/u;
 const zodiacTerms=new RegExp(`\\b(?:${Object.keys(signNames).join('|')})\\b`,'g');
@@ -86,15 +92,50 @@ function splitText(text) {
 
 function safeTamil(text) {
   return text.normalize('NFC').replaceAll('சமাপ্তி','முடிவு').replace(broken,'')
+    .replace(/\p{Script=Latin}/gu,letter=>letter.normalize('NFD').replace(/\p{M}/gu,''))
     .replace(/(^|[\s(])([\u0bbe-\u0bcd])/gu,'$1')
     .replace(/[ \t]+/g,' ').trim();
 }
 
 function tamilCells(text) {
+  if(traitLabels.has(text))return traitLabels.get(text);
   if(names.has(text))return names.get(text);
   return text.replace(/\b\d+(?:st|nd|rd|th)\b/g, value=>value.replace(/[a-z]+$/,''))
     .replace(/\b(?:Not Recommended|Sign Lord|Nakshatra Lord|Uttra Phalguni|Yellow Sapphire|Blue Sapphire|Red Coral|[A-Za-z]+)\b/g,
       value=>names.get(value)??value);
+}
+
+// The provider uses a central gutter for two-column prose, but also justifies
+// words inside each column. Keep the two reading streams intact across baselines.
+function unfoldProseColumns(rows) {
+  const gutter=298;
+  const body=row=>row.cells.every(cell=>cell.size<15 && !(cell.x<gutter && cell.end>gutter)) &&
+    row.cells.some(cell=>/[A-Za-z]{2}/.test(cell.text));
+  const wordCount=cells=>cells.map(cell=>cell.text).join(' ').match(/\b[A-Za-z]{2,}\b/g)?.length??0;
+  const side=(row,right)=>row.cells.filter(cell=>(cell.x>=gutter)===right);
+  const output=[];
+  for(let i=0;i<rows.length;){
+    if(!body(rows[i])){output.push(rows[i++]);continue;}
+    let end=i+1;
+    while(end<rows.length && body(rows[end]) && rows[end-1].y-rows[end].y<=32)end++;
+    const group=rows.slice(i,end);
+    const leftLines=group.filter(row=>wordCount(side(row,false))>=3);
+    const rightLines=group.filter(row=>wordCount(side(row,true))>=3);
+    const paired=leftLines.filter(row=>rightLines.some(other=>Math.abs(row.y-other.y)<=9));
+    if(paired.length>=3){
+      for(const right of [false,true]){
+        let first=true;
+        for(const row of group){
+          const cells=side(row,right);
+          if(!cells.length)continue;
+          output.push({...row,cells,prose:true,paragraphStart:first});
+          first=false;
+        }
+      }
+    }else output.push(...group);
+    i=end;
+  }
+  return output;
 }
 
 export function prepareTamilProse(text) {
@@ -193,10 +234,27 @@ export function extractKundliBlocks(items, profile) {
     }
     paragraph='';
   };
-  for(const {y,cells:spans} of rows){
+  const reading=unfoldProseColumns(rows);
+  for(let i=0;i<reading.length;i++){
+    const {y,cells:spans,prose:columnProse,paragraphStart}=reading[i];
     const prose=spans.filter(cell=>!cell.text.split(/\s+/).every(word=>chartLabel.test(word)));
     if(!prose.length)continue;
-    const columns=prose.some((cell,i)=>i && cell.x-prose[i-1].end>17);
+    const labels=prose.filter(cell=>traitLabels.has(cell.text));
+    if(labels.length && (labels.length===prose.length || /^(Positive|Negative)\b/i.test(prose[0].text))){
+      flush();
+      const marker=prose[0].text.match(/^(Positive|Negative)\b/i)?.[0].toLowerCase();
+      if(marker)blocks.push({heading:traitHeading[marker]});
+      if(reading[i+1]?.cells.map(cell=>cell.text).join(' ')==='Negative' &&
+         /^Tr.*aits$/.test(reading[i+2]?.cells.map(cell=>cell.text).join(' ')??'')){
+        blocks.push({heading:traitHeading.negative});
+        i+=2;
+      }
+      blocks.push({table:[labels.map(cell=>tamilCells(cell.text))]});
+      previous=null;
+      continue;
+    }
+    const columns=!columnProse && !prose.some(cell=>/[\u0900-\u097f]/u.test(cell.text)) &&
+      prose.some((cell,i)=>i && cell.x-prose[i-1].end>17);
     const line=redact(prose.map(cell=>cell.text).join(' ').replace(/\s+/g,' '),profile);
     if(!line||/^Basic Details$|^Date of birth|^Time of birth|^Place of birth|^Latitude|^Longitude/i.test(line))continue;
     const chapter=chapters.find(([pattern])=>pattern.test(line));
@@ -221,8 +279,8 @@ export function extractKundliBlocks(items, profile) {
       previous=null;
       continue;
     }
-    if(previous && (previous.y-y>Math.max(24,previous.size*1.9) || /^\d+[.)]\s/.test(line)))flush();
-    paragraph=paragraph?`${paragraph} ${line}`:line;
+    if(paragraphStart || previous && (previous.y-y>Math.max(24,previous.size*1.9) || /^\d+[.)]\s/.test(line)))flush();
+    paragraph=paragraph?(paragraph.endsWith('-') && /^[a-z]/.test(line)?paragraph+line:`${paragraph} ${line}`):line.replace(/^[,;]\s*/,'');
     previous={y,size};
   }
   flush();
@@ -234,11 +292,19 @@ async function translate(text, key, fetchImpl, signal, schedule) {
   let lastStatus;
   for(let attempt=0;attempt<3;attempt++){
     await schedule();
-    const response=await fetchImpl('https://api.sarvam.ai/translate',{
-      method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)]),
-      headers:{'Content-Type':'application/json','api-subscription-key':key},
-      body:JSON.stringify({input:prepareTamilProse(text),source_language_code:'en-IN',target_language_code:'ta-IN',model:'sarvam-translate:v1',mode:'formal'})
-    });
+    let response;
+    try{
+      response=await fetchImpl('https://api.sarvam.ai/translate',{
+        method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)]),
+        headers:{'Content-Type':'application/json','api-subscription-key':key},
+        body:JSON.stringify({input:prepareTamilProse(text),source_language_code:'en-IN',target_language_code:'ta-IN',model:'sarvam-translate:v1',mode:'formal'})
+      });
+    }catch(error){
+      signal.throwIfAborted();
+      if(error.name!=='TimeoutError' && !(error instanceof TypeError))throw error;
+      await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
+      continue;
+    }
     lastStatus=response.status;
     if(response.ok){
       let result=safeTamil(String((await response.json()).translated_text||''));
@@ -284,6 +350,12 @@ async function scheduleTranslation(signal) {
   nextCall=at+1100;
   if(at>Date.now())await new Promise(resolve=>setTimeout(resolve,at-Date.now()));
   signal.throwIfAborted();
+}
+
+export function translateKundliProse(text,{key,signal,fetchImpl=fetch}) {
+  if (!key?.trim()) throw new Error('Tamil translation is temporarily unavailable.');
+  const activeSignal = signal ?? AbortSignal.timeout(90_000);
+  return translate(text,key,fetchImpl,activeSignal,()=>scheduleTranslation(activeSignal));
 }
 
 export async function translateKundliPdf(bytes, profile, {key,signal,fetchImpl=fetch,schedule=scheduleTranslation,chapterOnly=false}) {

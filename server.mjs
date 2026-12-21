@@ -26,7 +26,7 @@ import { asksForDashaTiming, astrovaishAstrologers, isAiSpecialist, isAstrovaish
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { dashaDate, meeraCalendarDay } from './ai-chat.mjs';
-import { predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
+import { personalizedPredictionCopy, predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { divineWealthConfigured, downloadDivineWealth, refreshDivineWealth, startDivineWealth } from './wealth-report.mjs';
 import { divineMatchingConfigured, matchingPeople } from './divine-matching.mjs';
@@ -1866,7 +1866,7 @@ export function createServer() {
             if (error.message.includes('Daily Predictions limit')) error.statusCode = 429;
             throw error;
           });
-          const [natal, transit] = await Promise.all([
+          const [natal, transit, dasha] = await Promise.all([
             savedNatalChart(currentUser.id,birth),
             cachedSavedForecast(`prediction-moon|${date}|${timeZone}`,async () => {
               const input = forecastTransitInput(window.start,timeZone);
@@ -1878,22 +1878,36 @@ export function createServer() {
               const response = await providerCall('planets',input);
               if (!response.ok || !Array.isArray(response.data)) throw new Error('Daily planetary positions are temporarily unavailable.');
               return response.data;
-            })
+            }),
+            cachedSavedForecast(`prediction-dasha|${currentUser.id}|${cacheKey(birth)}|${date}`,
+              () => providerCall('current_vdasha',birth)).then(result=>result.data).catch(()=>null)
           ]);
           const result = buildChartForecast({window,natal,dasha:null,schedule:[],samples:[{day:window.start,planets:transit.data}]});
           if (!result.moonSign || !result.checkpoints.length) throw new Error('Daily planetary positions are temporarily unavailable.');
-          return { forecast:result, ...predictionDetails(birth,window,result,transit.data,natal) };
+          const details = predictionDetails(birth,window,result,transit.data,natal);
+          const chart = chartContext(natal,dasha?.ok ? dasha.data : null);
+          const dashaLevels = (chart.current_vimshottari_dasha_levels || []).map(period=>({
+            level:period.level,planet:period.planet,start:period.start,end:period.end
+          }));
+          const personal = await personalizedPredictionCopy({
+            date,place:location.place || timeZone,birthMoon:result.moonSign,birthNakshatra:result.birthNakshatra,
+            natalContext:result.natalContext,today:details.lunar,currentDasha:dashaLevels,fallback:details
+          }).catch(()=>null);
+          if (!personal) return {forecast:result,...details};
+          return {forecast:result,...details,...personal,topics:{...details.topics,...personal.topics}};
         });
         const reading = {date,timeZone,...daily};
         const language = payload.language;
         if (language !== 'en' && appDisplayLanguages.includes(language) && process.env.SARVAM_API_KEY?.trim()) {
           const translate = text => cachedSavedForecast(`prediction-copy|${language}|${text}`,
             () => ensureChatLanguage(text,language)).then(({data}) => data);
-          const copy = [daily.headline,daily.action,daily.topics.career,daily.topics.love,daily.topics.emotion];
+          const copy = [daily.headline,daily.action,daily.caution,daily.topics.career,daily.topics.money,
+            daily.topics.relationships,daily.topics.wellbeing];
           const translated = await Promise.all(copy.map(translate)).catch(() => null);
           if (translated) {
-            const [headline,action,career,love,emotion] = translated;
-            Object.assign(reading,{headline,action,topics:{career,love,emotion},readingLanguage:language});
+            const [headline,action,caution,career,money,relationships,wellbeing] = translated;
+            Object.assign(reading,{headline,action,caution,
+              topics:{...daily.topics,career,money,relationships,wellbeing},readingLanguage:language});
           }
         }
         if (payload.includeTimings === false) return send(res,200,reading);

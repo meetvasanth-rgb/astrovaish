@@ -50,7 +50,7 @@ function findLifeSection(pages,type) {
   });
 }
 
-export async function readPages(bytes,signal) {
+export async function readPages(bytes,signal,{includePositions=false}={}) {
   const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,useSystemFonts:false,verbosity:0});
   try {
@@ -69,6 +69,7 @@ export async function readPages(bytes,signal) {
       }
       pages.push([...rows].sort(([a],[b])=>b-a).map(([y,items])=>({
         y, size:Math.max(...items.map(item=>item.height||0)),text:items.map(item=>item.str).join(' ').replaceAll('\0',''),
+        ...(includePositions ? {items:items.map(item=>({text:item.str,x:item.transform[4]})).sort((a,b)=>a.x-b.x)} : {}),
         columns:(from,to)=>compact(items.filter(item=>item.transform[4]>=from&&item.transform[4]<to).map(item=>item.str).join(''))
       })));
     }
