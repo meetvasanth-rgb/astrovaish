@@ -166,7 +166,6 @@
   let reading;
   let readingKey;
   let request;
-  let topic = 'career';
   let count = 0;
   let audioDate = '';
   let mantraInterval = 0;
@@ -235,13 +234,6 @@
       if (date !== audioDate || error.name === 'AbortError') return;
       write('audio-status','Audio is unavailable. You can still record repetitions.');
       element('audio-status').hidden = false;
-    }
-  }
-
-  function renderTopic() {
-    write('topic', reading?.topics[topic] || '');
-    for (const button of element('topics').querySelectorAll('button')) {
-      button.setAttribute('aria-pressed',String(button.dataset.topic === topic));
     }
   }
 
@@ -459,8 +451,9 @@
     write('sign',[data.forecast.moonSign + ' birth Moon', data.forecast.birthNakshatra].filter(Boolean).join(' · '));
     element('sign').hidden = false;
     write('attention',data.headline || data.forecast.attention);
-    for (const id of ['attention','action','caution','topic']) element(id).lang = data.readingLanguage || 'en';
+    for (const id of ['attention','guidance','action','caution']) element(id).lang = data.readingLanguage || 'en';
     for (const id of ['sign','lunar','natal','colour']) element(id).lang = 'en';
+    write('guidance',data.guidance || data.forecast.attention);
     write('action',data.action || data.forecast.action);
     write('caution',data.caution || 'Keep an important decision separate from a passing mood today.');
     const lunar = data.lunar;
@@ -474,7 +467,6 @@
     element('swatch').style.backgroundColor = data.colour[1];
     element('translation-status').hidden = appLanguage.current === 'en' || data.readingLanguage === appLanguage.current;
     element('reading-body').hidden = false;
-    renderTopic();
   }
 
   async function loadReading() {
@@ -537,12 +529,6 @@
 
   element('sign-in').addEventListener('click', () => accountButton.click());
   element('retry').addEventListener('click',loadReading);
-  element('topics').addEventListener('click',event => {
-    const value = event.target.closest('[data-topic]')?.dataset.topic;
-    if (!value) return;
-    topic = value;
-    renderTopic();
-  });
   element('play').addEventListener('click', () => audio.paused ? playMantra() : audio.pause());
   element('increment').addEventListener('click',() => addRepetitions());
   element('reset').addEventListener('click',() => {

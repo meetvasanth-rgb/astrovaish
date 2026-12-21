@@ -1894,20 +1894,18 @@ export function createServer() {
             natalContext:result.natalContext,today:details.lunar,currentDasha:dashaLevels,fallback:details
           }).catch(()=>null);
           if (!personal) return {forecast:result,...details};
-          return {forecast:result,...details,...personal,topics:{...details.topics,...personal.topics}};
+          return {forecast:result,...details,...personal};
         });
         const reading = {date,timeZone,...daily};
         const language = payload.language;
         if (language !== 'en' && appDisplayLanguages.includes(language) && process.env.SARVAM_API_KEY?.trim()) {
           const translate = text => cachedSavedForecast(`prediction-copy|${language}|${text}`,
             () => ensureChatLanguage(text,language)).then(({data}) => data);
-          const copy = [daily.headline,daily.action,daily.caution,daily.topics.career,daily.topics.money,
-            daily.topics.relationships,daily.topics.wellbeing];
+          const copy = [daily.headline,daily.guidance,daily.action,daily.caution];
           const translated = await Promise.all(copy.map(translate)).catch(() => null);
           if (translated) {
-            const [headline,action,caution,career,money,relationships,wellbeing] = translated;
-            Object.assign(reading,{headline,action,caution,
-              topics:{...daily.topics,career,money,relationships,wellbeing},readingLanguage:language});
+            const [headline,guidance,action,caution] = translated;
+            Object.assign(reading,{headline,guidance,action,caution,readingLanguage:language});
           }
         }
         if (payload.includeTimings === false) return send(res,200,reading);

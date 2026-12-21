@@ -33,7 +33,7 @@ test('sign-only transit responses omit unverified Nakshatra, pada and tithi', ()
   assert.equal(result.lunar.nakshatra, undefined);
   assert.equal(result.lunar.pada, undefined);
   assert.equal(result.lunar.phase, null);
-  assert.ok(result.topics.career);
+  assert.ok(result.guidance);
 });
 
 test('different birth stars use their own guidance for the same transit and local day', () => {
@@ -42,7 +42,7 @@ test('different birth stars use their own guidance for the same transit and loca
   const ashlesha = reading('2026-12-17',planets,[{name:'Ascendant',sign:'Virgo'},{name:'Moon',sign:'Cancer',nakshatra:'Ashlesha'}]);
   assert.equal(hasta.lunar.nakshatra,ashlesha.lunar.nakshatra);
   for (const key of ['headline','action','luckyNumber']) assert.notEqual(hasta[key],ashlesha[key]);
-  for (const key of ['career','money','relationships','wellbeing']) assert.notEqual(hasta.topics[key],ashlesha.topics[key]);
+  for (const key of ['headline','action','guidance']) assert.notEqual(hasta[key],ashlesha[key]);
 });
 
 test('daily copy turns verified chart facts into complete structured guidance', async () => {
@@ -53,12 +53,11 @@ test('daily copy turns verified chart facts into complete structured guidance', 
     assert.deepEqual(JSON.parse(body.messages[0].content),input);
     return Response.json({content:[{type:'text',text:JSON.stringify({
       headline:'Today rewards patient follow-through. Finish what is already moving before widening the plan.',
+      guidance:'Keep the day simple and complete the responsibility already in front of you. Confirm expectations before adding anything new. Leave a clear stopping point for the evening.',
       action:'Complete one visible task before lunch.',caution:'Do not accept a new deadline without checking the old one.',
-      topics:{career:'Make progress visible to the person relying on it.',money:'Review one recurring cost.',
-        relationships:'Confirm what the other person actually meant.',wellbeing:'Leave a clean stopping point for work.'}
     })}]});
   });
-  assert.equal(result.topics.money,'Review one recurring cost.');
+  assert.match(result.guidance,/Keep the day simple/);
   assert.match(result.caution,/new deadline/);
 });
 
