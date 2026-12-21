@@ -29,6 +29,7 @@ import { dashaDate, meeraCalendarDay } from './ai-chat.mjs';
 import { predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { divineWealthConfigured, downloadDivineWealth, refreshDivineWealth, startDivineWealth } from './wealth-report.mjs';
+import { divineMatchingConfigured, matchingPeople } from './divine-matching.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
@@ -54,6 +55,7 @@ const speechAssets = new Map([['/vendor/fvad.js','text/javascript; charset=utf-8
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const kundliSources = new Map();
+const matchingSources = new Map();
 const forecastCache = new Map();
 const savedForecastCache = new Map();
 const wealthReportCache = new Map();
@@ -514,6 +516,7 @@ function purgeAccountCaches(userId) {
     for (const key of cache.keys()) if (key.split('|')[1] === userId) cache.delete(key);
   }
   for (const key of wealthReportCache.keys()) if (JSON.parse(key)[1] === userId) wealthReportCache.delete(key);
+  for (const key of matchingSources.keys()) if (key.startsWith(`${userId}|`)) matchingSources.delete(key);
   cancelKundliJobs(userId);
   for (const [key, report] of premiumReportCache) if (report.userId === userId) premiumReportCache.delete(key);
 }
@@ -555,7 +558,7 @@ async function requiresReportPayment(report) {
 
 function catalogOffer(report, saved) {
   if (report===annualReport && !annualHoroscopeEnabled()) return {available:false,label:'Temporarily unavailable'};
-  if (report===doshaReportType && !reportCalculationsAvailable(report)) return {available:false,label:'Temporarily unavailable'};
+  if ([doshaReportType,'matching'].includes(report) && !reportCalculationsAvailable(report)) return {available:false,label:'Temporarily unavailable'};
   const languages = report===annualReport ? {languages:['en','ta','hi']} : {};
   const {regularPaise,offerPaise} = itemPrice(report,saved);
   const amount = (offerPaise ?? regularPaise) / 100;
@@ -571,7 +574,8 @@ function validatedChartLayout(value) {
 
 function reportCalculationsAvailable(report) {
   if (report===doshaReportType) return divineWealthConfigured();
-  return prokeralaConfigured() && (['matching',annualReport].includes(report) || divineWealthConfigured());
+  if (report==='matching') return divineMatchingConfigured();
+  return prokeralaConfigured() && (report===annualReport || divineWealthConfigured());
 }
 
 function illustratedProfile(input, type) {
@@ -597,7 +601,8 @@ function beginIllustratedReport(owner, report, language, profile, {onSource}={})
   if(findKundliJob(owner,language)?.status==='running') throw new Error('A report is already being prepared in this language.');
   return startKundliJob(owner,language,profile,{
     edition,generate:async signal=>{
-      const result = await createIllustratedReport(report,profile,language,{signal,onSource});
+      const matchingSource = report==='matching' ? start=>cachedMatchingSource(owner,profile,start) : undefined;
+      const result = await createIllustratedReport(report,profile,language,{signal,onSource,matchingSource});
       signal.throwIfAborted();
       if (result.doshaStatuses && onSource) {
         const saved = await loadBirthProfile(owner).catch(()=>null);
@@ -608,6 +613,25 @@ function beginIllustratedReport(owner, report, language, profile, {onSource}={})
       return result;
     }
   });
+}
+
+function cachedMatchingSource(owner, profile, start) {
+  const [groom,bride] = matchingPeople(profile);
+  const identity = kundliIdentity({name:groom.name,gender:groom.gender,birth:groom.birth,
+    partner:{name:bride.name,gender:bride.gender,birth:bride.birth}},'en');
+  const key = `${owner}|${identity}`;
+  const prior = matchingSources.get(key);
+  if (prior) return prior;
+  const operation = start().catch(error=>{
+    if (matchingSources.get(key)===operation) matchingSources.delete(key);
+    throw error;
+  });
+  matchingSources.set(key,operation);
+  const expiry = setTimeout(()=>{
+    if (matchingSources.get(key)===operation) matchingSources.delete(key);
+  }, 60*60_000);
+  expiry.unref();
+  return operation;
 }
 
 function sendIllustratedJob(res, job, download=false) {
@@ -722,7 +746,15 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (Object.hasOwn(birthReportTypes,report)) {
       if (!supportsBirthReportLanguage(report,language)) return send(res,400,{error:'Choose a report and a supported language.'});
       if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
-      if (!reportCalculationsAvailable(report)) return send(res,503,{error:'The report service is temporarily unavailable.'});
+      if (report==='matching' && language==='ta' && !process.env.SARVAM_API_KEY?.trim()) {
+        return send(res,503,{error:'Tamil translation is temporarily unavailable.'});
+      }
+      if (!reportCalculationsAvailable(report)) {
+        const error = report==='matching'
+          ? 'Kundli Matching needs the configured DivineAPI PDF Reports credentials and billing contact number.'
+          : 'The report service is temporarily unavailable.';
+        return send(res,503,{error});
+      }
       const profile = illustratedProfile({name,gender,birth:details,partner,chartLayout},report);
       const job = beginIllustratedReport(owner,report,language,profile);
       return send(res,job.status==='ready'?200:202,{id:job.id,status:job.status,pages:job.pages});
@@ -1549,6 +1581,9 @@ export function createServer() {
           }
         }
         if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
+        if (report==='matching' && language==='ta' && !process.env.SARVAM_API_KEY?.trim()) {
+          return send(res,503,{error:'Tamil translation is temporarily unavailable.'});
+        }
         if(findKundliJob(currentUser.id,language)?.status==='running') {
           return send(res,409,{error:'A report is already being prepared in this language.'});
         }
