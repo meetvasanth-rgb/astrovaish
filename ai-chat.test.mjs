@@ -79,6 +79,8 @@ test('Meera keeps yearly text sections and preserves the verified family timing'
     const {system} = JSON.parse(options.body);
     assert.match(system,/Avoid headings, lists and abbreviations/);
     assert.match(system,/not an announcer, lecturer, report reader or motivational speaker/);
+    assert.match(system,/calm and gently reassuring/);
+    assert.match(system,/Do not add giggles, laughter, sighs or dramatic reactions/);
     assert.match(system,/Give one idea at a time/);
     assert.match(system,/no more than two and vary them across turns/);
     assert.doesNotMatch(system,/give each area its own section/);

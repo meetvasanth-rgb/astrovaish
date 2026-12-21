@@ -2,21 +2,23 @@ const MAX_AUDIO_BYTES = 1_000_000;
 const SARVAM_TTS_TEXT_LIMIT = 2500;
 const ananyaVoiceId = '4O1sYUnmtThcBoSBrri7';
 const rishiVoiceId = 'Sxk6njaoa7XLsAFT7WcN';
+const ELEVENLABS_CONVERSATION_MODEL = 'eleven_v4_turbo';
 const meeraElevenLabs = Object.freeze({
-  voiceSettings:{stability:0.38,similarity_boost:0.78,speed:0.96},
+  modelId:ELEVENLABS_CONVERSATION_MODEL,
+  voiceSettings:{stability:0.38,similarity_boost:0.78},
   specialist:'meera',
   timeoutMs:30_000,
   attempts:3
 });
 const ananyaElevenLabs = Object.freeze({
-  modelId:'eleven_v3',
-  voiceSettings:{stability:0.5,similarity_boost:0.75,speed:0.94},
+  modelId:ELEVENLABS_CONVERSATION_MODEL,
+  voiceSettings:{stability:0.42,similarity_boost:0.78},
   specialist:'ananya',
   timeoutMs:12_000
 });
 const rishiElevenLabs = Object.freeze({
-  modelId:'eleven_v3',
-  voiceSettings:{stability:0.5,similarity_boost:0.75},
+  modelId:ELEVENLABS_CONVERSATION_MODEL,
+  voiceSettings:{stability:0.4,similarity_boost:0.8},
   specialist:'rishi',
   timeoutMs:12_000
 });
@@ -94,22 +96,16 @@ function prepareSpeech(text, language) {
     });
 }
 
-function prepareRishiPerformance(text) {
-  const sentences = text.match(/[^.!?]+[.!?]+(?:["'’”]+)?|[^.!?]+$/gu)?.map(sentence=>sentence.trim()).filter(Boolean) ?? [];
-  if (!sentences.length) return text;
-  if (sentences.length === 1) return `[warmly] ${sentences[0]}`;
-  const performed = [`[warmly] ${sentences[0]}`, '[short pause]', `[thoughtfully] ${sentences[1]}`];
-  if (sentences.length > 2) performed.push('[exhales softly]', '[short pause]', ...sentences.slice(2));
-  return performed.join('\n');
-}
-
-function prepareConversationalPerformance(text) {
+function prepareConversationalPerformance(text, specialist = 'meera') {
   if (/\[[^\]]+\]/u.test(text)) return text;
   const sentences = text.match(/[^.!?।]+[.!?।]+(?:["'’”]+)?|[^.!?।]+$/gu)?.map(sentence=>sentence.trim()).filter(Boolean) ?? [];
   if (!sentences.length) return text;
-  if (sentences.length === 1) return `[warmly] ${sentences[0]}`;
-  const performed = [`[warmly] ${sentences[0]}`, '[short pause]', `[thoughtfully] ${sentences[1]}`];
-  if (sentences.length > 2) performed.push('[short pause]', ...sentences.slice(2));
+  const opening = specialist === 'rishi' ? 'calm, nuanced and conversational'
+    : specialist === 'ananya' ? 'gentle, attentive and conversational'
+      : 'warm, grounded and conversational';
+  if (sentences.length === 1) return `[${opening}] ${sentences[0]}`;
+  const performed = [`[${opening}] ${sentences[0]}`, '[brief reflective pause]', `[gently reassuring] ${sentences[1]}`];
+  if (sentences.length > 2) performed.push('[short pause]', `[calm and practical] ${sentences.slice(2).join(' ')}`);
   return performed.join('\n');
 }
 
@@ -120,7 +116,7 @@ export function astrologerVoiceKey(specialist, language) {
     ? ananyaVoiceId : specialist === 'rishi' && language === 'en' ? rishiVoiceId : null;
   const voice = elevenLabsVoice ? `elevenlabs-${elevenLabsVoice}:${speaker}` : speaker ?? `elevenlabs-${language}`;
   const performance = ((specialist === 'meera' || specialist === 'ananya') && ['ta','en'].includes(language))
-    ? ':expressive-conversation-v1' : '';
+    ? ':v4-turbo-expressive-v1' : specialist === 'rishi' && language === 'en' ? ':v4-turbo-expressive-v1' : '';
   return language === 'ta' ? `${voice}:spoken-numbers-v2${performance}` : `${voice}${performance}`;
 }
 
@@ -250,7 +246,7 @@ export async function speakMeeraReply(text, env = process.env, fetchImpl = fetch
   ].filter(Boolean))];
   for (const voiceId of voiceIds) {
     const audio = await tryElevenLabsVoice(
-      prepareConversationalPerformance(cleaned),env,fetchImpl,language,voiceId,meeraElevenLabs);
+      prepareConversationalPerformance(cleaned,'meera'),env,fetchImpl,language,voiceId,meeraElevenLabs);
     if (audio) return audio;
   }
   // Never substitute another astrologer's speaker for Meera. If her approved
@@ -267,11 +263,11 @@ export async function speakAstrologerReply(text, specialist, env = process.env, 
     throw new Error('This astrologer’s voice is temporarily unavailable.');
   }
   if (specialist === 'ananya' && ['ta','en'].includes(language) && env.ELEVENLABS_API_KEY?.trim()) {
-    const audio = await tryElevenLabsVoice(prepareConversationalPerformance(cleaned),env,fetchImpl,language,ananyaVoiceId,ananyaElevenLabs);
+    const audio = await tryElevenLabsVoice(prepareConversationalPerformance(cleaned,'ananya'),env,fetchImpl,language,ananyaVoiceId,ananyaElevenLabs);
     if (audio) return audio;
   }
   if (specialist === 'rishi' && language === 'en' && env.ELEVENLABS_API_KEY?.trim()) {
-    const audio = await tryElevenLabsVoice(prepareRishiPerformance(cleaned),env,fetchImpl,language,rishiVoiceId,rishiElevenLabs);
+    const audio = await tryElevenLabsVoice(prepareConversationalPerformance(cleaned,'rishi'),env,fetchImpl,language,rishiVoiceId,rishiElevenLabs);
     if (audio) return audio;
   }
   const result = await sarvamLongReply(cleaned,env,fetchImpl,language,speaker,specialist==='ananya' ? 0.94 : undefined);

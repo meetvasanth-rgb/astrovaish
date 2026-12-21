@@ -16,12 +16,13 @@ test('Tamil calls verbalise full dates, standalone years and joined endings befo
     const body = JSON.parse(options.body);
     if (endpoint.includes('elevenlabs.io')) {
       providers.push('elevenlabs');
-      assert.match(body.text,/^\[warmly\][\s\S]*\[short pause\][\s\S]*\[thoughtfully\]/);
+      assert.match(body.text,/^\[(?:warm, grounded|gentle, attentive) and conversational\][\s\S]*\[brief reflective pause\][\s\S]*\[gently reassuring\]/);
       assert.equal(body.text.replace(/\[[^\]]+\]\s*/gu,'').replace(/\s+/gu,' ').trim(),spoken);
+      assert.equal(body.model_id,'eleven_v4_turbo');
       if (endpoint.includes('/test-voice?')) {
         assert.equal(body.voice_settings.stability,0.38);
         assert.equal(body.voice_settings.similarity_boost,0.78);
-        assert.equal(body.voice_settings.speed,0.96);
+        assert.equal(body.voice_settings.speed,undefined);
       }
       return new Response('ID3 fixture',{headers:{'Content-Type':'audio/mpeg'}});
     }
@@ -61,11 +62,11 @@ test('Ananya uses the same ElevenLabs voice for Tamil and English and can fall b
         const body = JSON.parse(options.body);
         providers.push(hostname);
         if (hostname === 'api.elevenlabs.io') {
-          assert.equal(body.text,`[warmly] ${text}`);
+          assert.equal(body.text,`[gentle, attentive and conversational] ${text}`);
           assert.equal(pathname,'/v1/text-to-speech/4O1sYUnmtThcBoSBrri7');
-          assert.equal(body.model_id,'eleven_v3');
+          assert.equal(body.model_id,'eleven_v4_turbo');
           assert.equal(body.language_code,language);
-          assert.equal(body.voice_settings.speed,0.94);
+          assert.equal(body.voice_settings.speed,undefined);
           return fallback ? new Response(null,{status:403}) : new Response('Maya audio',{headers:{'Content-Type':'audio/mpeg'}});
         }
         assert.equal(body.text,text);
@@ -90,11 +91,11 @@ test('Rishi uses Amit Gupta for English and can fall back to Sarvam', async () =
       providers.push(hostname);
       if (hostname === 'api.elevenlabs.io') {
         assert.equal(pathname,'/v1/text-to-speech/Sxk6njaoa7XLsAFT7WcN');
-        assert.equal(body.model_id,'eleven_v3');
+        assert.equal(body.model_id,'eleven_v4_turbo');
         assert.equal(body.language_code,'en');
-        assert.equal(body.voice_settings.stability,0.5);
-        assert.equal(body.voice_settings.similarity_boost,0.75);
-        assert.equal(body.text,'[warmly] Move with patience.\n[short pause]\n[thoughtfully] The opportunity is real.\n[exhales softly]\n[short pause]\nClarity matters more than speed.');
+        assert.equal(body.voice_settings.stability,0.4);
+        assert.equal(body.voice_settings.similarity_boost,0.8);
+        assert.equal(body.text,'[calm, nuanced and conversational] Move with patience.\n[brief reflective pause]\n[gently reassuring] The opportunity is real.\n[short pause]\n[calm and practical] Clarity matters more than speed.');
         return fallback ? new Response(null,{status:403}) : new Response('Amit audio',{headers:{'Content-Type':'audio/mpeg'}});
       }
       assert.equal(hostname,'api.sarvam.ai');
@@ -208,7 +209,7 @@ test('Tamil, Hindi, Malayalam and Telugu calls use the selected language across 
     ml:{script:/\p{Script=Malayalam}/u,question:'എന്റെ ജാതകത്തിൽ ജോലിയെക്കുറിച്ച് എന്താണ് കാണുന്നത്?',reply:'പത്താം ഭാവത്തിൽ ഗുരുവാണ്. ജോലിയിൽ ഒരു പുതിയ ചുമതലയെക്കുറിച്ച് ചോദിക്കൂ.'},
     te:{script:/\p{Script=Telugu}/u,question:'నా జాతకం ఉద్యోగం గురించి ఏం చెబుతోంది?',reply:'గురువు పదో భావంలో ఉన్నాడు. పనిలో కొత్త బాధ్యత గురించి అడిగి చూడండి.'}
   };
-  const languagePrompt={ta:/natural, respectful conversational Tamil/,hi:/conversational Hindi as spoken in northern India/,
+  const languagePrompt={ta:/natural, respectful spoken Tamil/,hi:/conversational Hindi as spoken in northern India/,
     ml:/conversational Malayalam as spoken in Kerala/,te:/conversational Telugu as spoken in Andhra Pradesh and Telangana/};
   const chartCue={ta:/ஜாதக/,hi:/कुंडली/,ml:/ജാതക/,te:/జాతక/};
   let language, expectedSpeaker, audioRequests;
