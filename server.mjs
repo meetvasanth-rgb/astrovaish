@@ -1112,7 +1112,9 @@ export function createServer() {
           const hold = {en:'One moment, please.',ta:'ஒரு நொடி, சொல்லறேன்.',hi:'बस एक पल।',ml:'ഒരു നിമിഷം, പറയാം.',te:'ఒక్క క్షణం, చెబుతాను.'};
           const text = {
             en:{checking:'Give me a moment to check your birth chart.',greeting:`Hello${callerName ? `, ${callerName}` : ''}. I’m ${name}. What would you like to explore in your birth chart?`},
-            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பார்த்துச் சொல்றேன்.',greeting:`வணக்கம்${callerName ? ` ${callerName}` : ''}, நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
+            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பாத்துட்டு சொல்றேன்.',greeting:specialist === 'meera'
+              ? `ஹாய்${callerName ? ` ${callerName}` : ''}! நான் மீரா, Astrovaish-ல உங்க AI astrologer. எப்படி இருக்கீங்க? இன்னைக்கு எதைப் பத்தி பேசலாம்?`
+              : `வணக்கம்${callerName ? ` ${callerName}` : ''}, நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
             hi:{checking:'एक पल रुकिए, ज़रा आपकी कुंडली देख लूँ।',greeting:`नमस्ते${callerName ? ` ${callerName}` : ''}, मैं ${hindiName} हूँ। आप अपनी कुंडली के बारे में क्या जानना चाहेंगे?`},
             ml:{checking:'ഒരു നിമിഷം, നിങ്ങളുടെ ജാതകം നോക്കി പറയാം.',greeting:`നമസ്കാരം${callerName ? ` ${callerName}` : ''}, ഞാൻ ${malayalamName}. നിങ്ങളുടെ ജാതകത്തെക്കുറിച്ച് എന്താണ് അറിയേണ്ടത്?`},
             te:{checking:'ఒక్క క్షణం, మీ జాతకం చూసి చెబుతాను.',greeting:`నమస్కారం${callerName ? ` ${callerName}` : ''}, నేను ${teluguName}. మీ జాతకం గురించి ఏం తెలుసుకోవాలనుకుంటున్నారు?`}
