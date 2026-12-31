@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, cre
 import { promisify } from 'node:util';
 import pg from 'pg';
 import { createReportPurchaseStore, reportPurchaseSchema } from './report-purchases.mjs';
+import { createWalletStore, walletSchema } from './wallet-store.mjs';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_DAYS = 30;
@@ -12,11 +13,13 @@ const memoryUsage = new Map();
 const memoryBirthProfiles = new Map();
 const memoryPreferences = new Map();
 const memoryKundlis = new Map();
+const memoryProfileReports = new Map();
 const memoryDoshaScreenings = new Map();
 const memoryReplyReports = new Map();
 const memoryPrices = new Map();
 let pool = null;
 export const reportPurchases = createReportPurchaseStore(() => pool);
+export const walletStore = createWalletStore(() => pool);
 
 export function rememberPasswordlessUser(user) {
   memoryUsers.set(user.email || `phone:${user.phone}`, { ...user, passwordHash: null, passwordSalt: null });
@@ -133,12 +136,27 @@ export async function initialiseAccounts(env = process.env) {
       pages integer NOT NULL,
       PRIMARY KEY(user_id,language)
     );
+    ALTER TABLE astrovaish_kundlis ADD COLUMN IF NOT EXISTS subject_name text;
+    CREATE TABLE IF NOT EXISTS astrovaish_profile_reports (
+      user_id text NOT NULL REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+      id text NOT NULL,
+      type text NOT NULL,
+      language text NOT NULL,
+      subject_name text NOT NULL,
+      pages integer,
+      pdf bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(user_id,id)
+    );
+    ALTER TABLE astrovaish_profile_reports ADD COLUMN IF NOT EXISTS summary text;
+    ALTER TABLE astrovaish_profile_reports ADD COLUMN IF NOT EXISTS findings jsonb;
     CREATE TABLE IF NOT EXISTS astrovaish_prices (
       item text PRIMARY KEY,
       regular_paise integer NOT NULL CHECK (regular_paise >= 0),
       offer_paise integer CHECK (offer_paise >= 0 AND offer_paise < regular_paise)
     );
     ${reportPurchaseSchema}
+    ${walletSchema}
     CREATE TABLE IF NOT EXISTS astrovaish_dosha_screenings (
       user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
       birth_hash text NOT NULL,
@@ -250,6 +268,7 @@ export async function deleteAccount(user) {
   memoryBirthProfiles.delete(user.id);
   memoryPreferences.delete(user.id);
   memoryKundlis.delete(user.id);
+  memoryProfileReports.delete(user.id);
   reportPurchases.forget(user.id);
   memoryDoshaScreenings.delete(user.id);
 }
@@ -285,7 +304,7 @@ export async function saveDoshaScreening(userId,birth,statuses,checkedOn) {
 export async function loadKundli(userId,language,filter={}) {
   if(pool){
     const result=await pool.query(
-      `SELECT id,identity,pages,${filter.metadata?'NULL AS pdf':'pdf'} FROM astrovaish_kundlis
+      `SELECT id,identity,pages,subject_name AS "subjectName",${filter.metadata?'NULL AS pdf':'pdf'} FROM astrovaish_kundlis
        WHERE user_id=$1 AND language=$2 AND ($3::text IS NULL OR identity=$3) AND ($4::text IS NULL OR id=$4)`,
       [userId,language,filter.identity??null,filter.id??null]
     );
@@ -296,18 +315,64 @@ export async function loadKundli(userId,language,filter={}) {
   return report;
 }
 
-export async function saveKundli(userId,language,{identity,id,pdf,pages}) {
+export async function saveKundli(userId,language,{identity,id,pdf,pages,subjectName=null}) {
   if(pool){
     await pool.query(
-      `INSERT INTO astrovaish_kundlis(user_id,language,identity,id,pdf,pages) VALUES($1,$2,$3,$4,$5,$6)
-       ON CONFLICT(user_id,language) DO UPDATE SET identity=EXCLUDED.identity,id=EXCLUDED.id,pdf=EXCLUDED.pdf,pages=EXCLUDED.pages`,
-      [userId,language,identity,id,pdf,pages]
+      `INSERT INTO astrovaish_kundlis(user_id,language,identity,id,pdf,pages,subject_name) VALUES($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT(user_id,language) DO UPDATE SET identity=EXCLUDED.identity,id=EXCLUDED.id,pdf=EXCLUDED.pdf,pages=EXCLUDED.pages,subject_name=EXCLUDED.subject_name`,
+      [userId,language,identity,id,pdf,pages,subjectName]
     );
     return;
   }
   const reports=memoryKundlis.get(userId)??new Map();
-  reports.set(language,{identity,id,pdf,pages});
+  reports.set(language,{identity,id,pdf,pages,subjectName});
   memoryKundlis.set(userId,reports);
+}
+
+export async function saveProfileReport(userId, {id,type,language,subjectName,pages=null,pdf,findings=null}) {
+  if (pool) {
+    await pool.query(`INSERT INTO astrovaish_profile_reports(user_id,id,type,language,subject_name,pages,pdf,findings)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,id) DO NOTHING`,
+    [userId,id,type,language,subjectName,pages,pdf,findings]);
+    return;
+  }
+  const reports = memoryProfileReports.get(userId) ?? new Map();
+  if (!reports.has(id)) reports.set(id,{id,type,language,subjectName,pages,pdf,findings,createdAt:new Date()});
+  memoryProfileReports.set(userId,reports);
+}
+
+export async function listProfileReports(userId) {
+  if (pool) {
+    const {rows} = await pool.query(`SELECT id,type,language,subject_name AS "subjectName",pages,created_at AS "createdAt"
+      FROM astrovaish_profile_reports WHERE user_id=$1 ORDER BY created_at DESC,id`,[userId]);
+    return rows;
+  }
+  return [...(memoryProfileReports.get(userId)?.values() ?? [])].reverse()
+    .map(({id,type,language,subjectName,pages,createdAt}) => ({id,type,language,subjectName,pages,createdAt}));
+}
+
+export async function loadProfileReport(userId,id,{includePdf=false}={}) {
+  if (pool) {
+    const {rows} = await pool.query(`SELECT id,type,language,subject_name AS "subjectName",pages,created_at AS "createdAt",summary,findings${includePdf?',pdf':''}
+      FROM astrovaish_profile_reports WHERE user_id=$1 AND id=$2`,[userId,id]);
+    return rows[0] ?? null;
+  }
+  const report = memoryProfileReports.get(userId)?.get(id);
+  if (!report || includePdf) return report ?? null;
+  const {pdf,...metadata} = report;
+  return metadata;
+}
+
+export async function saveProfileReportSummary(userId,id,summary) {
+  if (pool) {
+    const {rows} = await pool.query(`UPDATE astrovaish_profile_reports SET summary=COALESCE(summary,$3)
+      WHERE user_id=$1 AND id=$2 RETURNING summary`,[userId,id,summary]);
+    return rows[0]?.summary ?? null;
+  }
+  const report = memoryProfileReports.get(userId)?.get(id);
+  if (!report) return null;
+  report.summary ??= summary;
+  return report.summary;
 }
 
 export async function loadBirthProfile(userId) {

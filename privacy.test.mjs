@@ -34,6 +34,36 @@ test('privacy and account deletion are available on public pages', async () => {
   assert.match(deletion.data,/href="\/\?delete-account=1"/);
 });
 
+test('signed-out visitors can find the birth-form privacy note, support and both report previews', async () => {
+  const app = createServer();
+  const reports = await requestFrom(app,'GET','/reports');
+  const support = await requestFrom(app,'GET','/support');
+  assert.equal(reports.status,200);
+  assert.match(reports.data,/<form id="birth-form" aria-describedby="birth-form-privacy">/);
+  assert.match(reports.data,/<nav aria-label="Privacy and support">\s*<a href="\/privacy">Privacy policy<\/a>\s*<a href="\/support">Support<\/a>/);
+  assert.equal(support.status,200);
+  assert.match(support.data,/mailto:contact@astrovaish\.com/);
+  for (const slug of ['full-horoscope','detailed-kundli-matching']) {
+    const url = `/report-previews/${slug}-en.pdf`;
+    assert.ok(reports.data.includes(`href="${url}"`));
+    const preview = await requestFrom(app,'GET',url);
+    assert.equal(preview.status,200);
+    assert.equal(preview.headers['Content-Type'],'application/pdf');
+    assert.match(preview.data,/^%PDF-/);
+    const head = await requestFrom(app,'HEAD',url);
+    assert.equal(head.status,200);
+    assert.equal(head.headers['Content-Length'],preview.headers['Content-Length']);
+    assert.equal(head.data,'');
+    const imageUrl = `/report-previews/${slug}-en.webp`;
+    assert.ok(reports.data.includes(`src="${imageUrl}"`));
+    const image = await requestFrom(app,'GET',imageUrl);
+    assert.equal(image.status,200);
+    assert.equal(image.headers['Content-Type'],'image/webp');
+  }
+  const other = await requestFrom(app,'GET','/report-previews/private-chart.pdf');
+  assert.equal(other.status,404);
+});
+
 test('changing contacts requires a fresh account-bound code and keeps the existing profile', async t => {
   const previousTestMode = process.env.OTP_TEST_MODE;
   process.env.OTP_TEST_MODE = 'true';

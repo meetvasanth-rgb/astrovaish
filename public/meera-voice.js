@@ -41,10 +41,13 @@
     callTimer.hidden = false;
     callTimerInterval = setInterval(update,1000);
   }
-  const astrologerName = () => appLanguage.t(activeAstrologer().name);
+  const callSpecialist = () => session?.specialist ?? chatSpecialist;
+  const callAstrologer = () => chatAstrologers.get(callSpecialist()) ?? activeAstrologer();
+  const astrologerName = () => appLanguage.t(callAstrologer().name);
   const voiceUrl = (path = '', params = {}) => '/api/ai-chat/voice' + path + '?' +
-    new URLSearchParams({specialist:chatSpecialist,...params});
+    new URLSearchParams({specialist:callSpecialist(),...params});
   const callStates = {
+    microphone:['Opening microphone','மைக்ரோஃபோன் திறக்கிறது','माइक्रोफ़ोन खुल रहा है','മൈക്രോഫോൺ തുറക്കുന്നു','మైక్రోఫోన్ తెరుచుకుంటోంది'],
     calling:[() => 'Calling ' + astrologerName(), 'அழைப்பு இணைகிறது','कॉल जुड़ रही है','കോൾ ബന്ധിപ്പിക്കുന്നു','కాల్ కలుస్తోంది'],
     listening:['Listening','கேட்கிறேன்','सुन रहे हैं','കേൾക്കുന്നു','వింటున్నాను'],
     checking:['Checking your chart','ஜாதகத்தைப் பார்க்கிறார்','कुंडली देख रहे हैं','ജാതകം നോക്കുന്നു','జాతకం చూస్తున్నాను'],
@@ -125,16 +128,27 @@
   function markCall(active) {
     keepCallDisplayAwake(active);
     callButton.toggleAttribute('data-call-active',active);
-    callLabel.textContent = active ? 'End call' : 'Call ' + astrologerName() + ' AI';
-    callButton.title = callLabel.textContent;
+    document.body.classList.toggle('chat-call-active',active);
+    updateCallLabel(active);
     if (!active) {
       stopCallTimer();
       setCallState();
     }
   }
+
+  function updateCallLabel(active = callButton.hasAttribute('data-call-active')) {
+    callLabel.textContent = appLanguage.t(active ? 'End call' : 'Call');
+    const label = active ? callLabel.textContent : appLanguage.t('Call {name}', {name:localizedAstrologerName()});
+    callButton.title = label;
+    callButton.setAttribute('aria-label', label);
+  }
+  updateCallLabel();
+  document.addEventListener('astrovaish-display-language', () => updateCallLabel());
+
   const idleLabel = start.textContent;
   const owner = () => currentUser?.id;
-  const onChat = () => location.pathname === '/chat' && owner();
+  const onChat = () => location.pathname === '/chat' && owner() &&
+    (!chatReportId() || activeProfileReport?.id === chatReportId());
   let active;
   let capability;
   let session;
@@ -153,6 +167,54 @@
     cancel.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
   }
 
+  function releaseTurnMicrophone(turn,keepSession) {
+    const stream = turn?.stream;
+    if (!stream) return;
+    turn.stream = null;
+    if (keepSession && stream===session?.microphone) {
+      for (const track of stream.getAudioTracks()) track.enabled=false;
+    } else {
+      if (stream===session?.microphone) session.microphone=null;
+      for (const track of stream.getTracks()) track.stop();
+    }
+  }
+
+  function requestMicrophone() {
+    return navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false,channelCount:1},video:false
+    });
+  }
+
+  function rememberMicrophone(opening,stream) {
+    opening.microphone = stream;
+    opening.usedMicrophone = true;
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener('ended',()=>{
+        if (session!==opening || opening.microphone!==stream) return;
+        opening.microphone = null;
+        for (const remaining of stream.getTracks()) remaining.stop();
+        if (opening.paid) endPaidCall(appLanguage.t('The microphone couldn’t start. Check that it’s on and available.'));
+        else if (active?.stream===stream || !active) pauseForMicrophone();
+      },{once:true});
+    }
+  }
+
+  function stopSessionMicrophone() {
+    const stream = session?.microphone;
+    if (!stream) return;
+    session.microphone=null;
+    for (const track of stream.getTracks()) track.stop();
+  }
+
+  function pauseForMicrophone() {
+    const inCall = Boolean(session?.call);
+    const message = appLanguage.t(inCall ? 'Microphone paused. Tap Resume call to reconnect.'
+      : 'Microphone paused. Tap the microphone to reconnect.');
+    stopTurn(inCall);
+    status.textContent = message;
+    if (inCall) setCallState('paused',message);
+  }
+
   function stopTurn(keepSession = false) {
     const turn = active;
     active = null;
@@ -165,8 +227,13 @@
       sendNativeCommand(turn,'voice-cancel');
     }
     if (turn?.recorder?.state === 'recording') turn.recorder.stop();
-    turn?.stream?.getTracks().forEach(track => track.stop());
-    setVoiceAudioMode(keepSession ? 'playback' : 'auto');
+    releaseTurnMicrophone(turn,keepSession);
+    if (!keepSession) {
+      stopSessionMicrophone();
+      setVoiceAudioMode('auto');
+    } else if (!session?.microphone) {
+      setVoiceAudioMode('playback');
+    }
     turn?.audio?.pause();
     if (turn?.audioSource) {
       turn.audioSource.stop();
@@ -175,6 +242,7 @@
     if (turn?.url) URL.revokeObjectURL(turn.url);
     turn?.showReply?.();
     if (!keepSession) {
+      websiteWallet.endCall();
       connecting?.abort();
       connecting = null;
       ring.pause();
@@ -556,10 +624,10 @@
   function finish(turn,clip) {
     clearTimeout(turn.timer);
     clearInterval(turn.meter);
-    turn.stream?.getTracks().forEach(track => track.stop());
     if (!belongs(turn) || turn.finishing) return;
-    // Release the microphone's voice-processing route before playing the cue or hold audio.
-    setVoiceAudioMode('playback');
+    releaseTurnMicrophone(turn,true);
+    // iOS keeps the approved track muted between turns. Changing audio sessions here can interrupt it.
+    if (!session?.microphone) setVoiceAudioMode('playback');
     turn.finishing=true;
     turn.clip=clip;
     turn.question=null;
@@ -587,7 +655,7 @@
       const language = opening.language;
       if (!turn.question) {
         const {question}=await requestJson(voiceUrl('/transcribe'),{
-          method:'POST',headers:{'X-Meera-Language':language},body:turn.clip,
+          method:'POST',headers:{'X-Meera-Language':language,...websiteWallet.sessionHeaders(true)},body:turn.clip,
           signal:AbortSignal.any([turn.controller.signal,AbortSignal.timeout(25_000)])
         });
         if (!belongs(turn)) return;
@@ -607,8 +675,8 @@
       }
       if (!turn.file) {
         const response = await fetch(voiceUrl('/reply'),{
-          method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({question:turn.question,reply:turn.reply,language}),
+          method:'POST',headers:{'Content-Type':'application/json',...websiteWallet.sessionHeaders(true)},
+          body:JSON.stringify({question:turn.question,reply:turn.reply,language,reportId:opening.reportId}),
           signal:AbortSignal.any([turn.controller.signal,AbortSignal.timeout(35_000)])
         });
         if (!response.ok) {
@@ -729,9 +797,9 @@
   }
 
   async function openSession(call=false) {
-    const preferred = aiLanguage.value==='auto' ? accountPreferences?.language ?? appLanguage.current : aiLanguage.value;
+    const preferred = aiLanguage.value==='auto' ? accountPreferences?.language ?? activeProfileReport?.language ?? appLanguage.current : aiLanguage.value;
     const language = ['en','ta','hi','ml','te'].includes(preferred) ? preferred : 'ta';
-    const opening = session = {language,call,answered:false};
+    const opening = session = {language,call,answered:false,specialist:chatSpecialist,reportId:activeProfileReport?.id};
     setVoiceAudioMode('playback');
     if (VoiceAudioContext && (call || (handsFree && !nativeRecording) || (canDetectSpeech && nativeWebVoice))) {
       try {
@@ -770,16 +838,31 @@
     });
   }
 
+  const endPaidCall = error=>{
+    stopTurn();
+    status.textContent = error;
+    setCallState(null,error);
+  };
+
   callButton.addEventListener('click',startCall);
 
   async function startCall() {
     if (!onChat()) return;
     if (session?.call || connecting) {
       stopTurn();
-      status.textContent = 'Call ended.';
+      status.textContent = '';
       return;
     }
     if (session || active || aiSend.disabled) return;
+    const specialist = chatSpecialist;
+    let approval;
+    try {
+      approval = await websiteWallet.approveCall(specialist);
+    } catch (error) {
+      endPaidCall(error.message);
+      return;
+    }
+    if (!approval || !onChat() || specialist!==chatSpecialist || session || connecting) return;
     const controller = new AbortController();
     connecting = controller;
     status.textContent = 'Calling ' + astrologerName() + '…';
@@ -793,7 +876,8 @@
     const opening=session;
     opening.callAudio=new AbortController();
     const callAudioSignal=opening.callAudio.signal;
-    const promptQuery = {v:chatSpecialist==='ananya' ? '8' : '6',language:opening.language};
+    const promptQuery = {v:opening.specialist==='ananya' ? '10' : '6',language:opening.language};
+    if (opening.reportId) promptQuery.report = opening.reportId;
     const greeting = fetch(voiceUrl('/greeting',promptQuery),{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
       .then(response=>response.ok?response.blob():null,()=>null);
     opening.cues = Object.fromEntries(['checking','hold'].map(line => {
@@ -808,18 +892,48 @@
       .then(bytes=>bytes && opening.context?opening.context.decodeAudioData(bytes):null).catch(()=>null);
     try {
       const [opened,clip] = await Promise.all([ready,greeting,ringDelay(signal)]);
-      if (signal.aborted || !opened || !session?.call) return;
+      if (signal.aborted || session!==opening) return;
+      if (!opened || !clip?.size) throw new Error('The greeting is unavailable.');
       ring.pause();
+      const context = opening.context;
+      const buffer = context ? await context.decodeAudioData(await clip.arrayBuffer()) : null;
+      if (signal.aborted || session!==opening) return;
+      try {
+        if (!approval.free) {
+          setCallState('microphone');
+          setVoiceAudioMode('play-and-record');
+          const stream = await requestMicrophone();
+          if (signal.aborted || session!==opening) {
+            for (const track of stream.getTracks()) track.stop();
+            return;
+          }
+          const tracks = stream.getAudioTracks();
+          if (!tracks.some(track=>track.readyState==='live')) {
+            for (const track of stream.getTracks()) track.stop();
+            throw new Error(appLanguage.t('The microphone couldn’t start. Check that it’s on and available.'));
+          }
+          for (const track of tracks) track.enabled = false;
+          opening.paid = true;
+          rememberMicrophone(opening,stream);
+        }
+        if (!await websiteWallet.connectCall(approval,signal,endPaidCall)) {
+          if (session===opening) stopTurn();
+          return;
+        }
+      } catch (error) {
+        if (session===opening) {
+          endPaidCall(error.name==='NotAllowedError'
+            ? appLanguage.t('The browser couldn’t open the microphone. Check site and device permissions.') : error.message);
+        }
+        return;
+      }
+      if (signal.aborted || session!==opening) return;
       connecting = null;
-      if (!clip) throw new Error('The greeting is unavailable.');
       const turn = {owner:owner(),controller,chunks:[]};
       active = turn;
       cancel.hidden = false;
       status.textContent = astrologerName() + ' answered…';
-      if (session.context) {
-        const context=session.context;
-        const buffer=await context.decodeAudioData(await clip.arrayBuffer());
-        if(!belongs(turn)) return;
+      if (context) {
         const source=context.createBufferSource();
         source.buffer=buffer;
         source.connect(context.destination);
@@ -849,7 +963,7 @@
     if (!onChat() || connecting) return;
     if ((handsFree || session?.call) && (active?.audioSource || (active?.audio && !active.audio.paused))) {
       stopTurn(true);
-      startTurn();
+      startTurn({reconnect:true});
       return;
     }
     if (active?.audio) {
@@ -877,11 +991,15 @@
       return;
     }
     if (sendRecording()) return;
-    if (!active && session?.call && !aiSend.disabled) {
-      startTurn();
+    if (!active && session && !aiSend.disabled) {
+      startTurn({reconnect:true});
       return;
     }
     if (!active && !session && !aiSend.disabled) {
+      if (websiteWallet.isCallBilled()) {
+        await startCall();
+        return;
+      }
       if (!await openSession()) return;
       if (session && onChat() && !active) startTurn();
       else stopTurn();
@@ -907,13 +1025,21 @@
     return true;
   }
 
-  async function startTurn() {
+  async function startTurn({reconnect=false}={}) {
+    const opening = session;
+    if (!opening) return;
+    const retained = opening.microphone?.getAudioTracks().some(track=>track.readyState==='live');
+    if (opening.usedMicrophone && !retained && !reconnect) {
+      pauseForMicrophone();
+      return;
+    }
     const turn = {owner:owner(),controller:new AbortController(),chunks:[]};
     active = turn;
     start.disabled = true;
     start.hidden = handsFree;
     cancel.hidden = false;
     status.textContent = handsFree ? 'Opening microphone…' : 'Allow microphone access to speak.';
+    if (opening.call) setCallState('microphone');
     // Current Android WebViews can detect pauses from the same noise-suppressed
     // stream they record. Older builds keep their native microphone bridge.
     const useWebRecorder = !nativeRecording || (session.context &&
@@ -924,13 +1050,14 @@
         return;
       }
       setVoiceAudioMode('play-and-record');
-      turn.stream = await navigator.mediaDevices.getUserMedia({
-        audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false,channelCount:1},video:false
-      });
-      if (!belongs(turn)) {
-        turn.stream.getTracks().forEach(track => track.stop());
+      const stream = retained ? opening.microphone : await requestMicrophone();
+      if (!belongs(turn) || session!==opening) {
+        if (!retained) for (const track of stream.getTracks()) track.stop();
         return;
       }
+      turn.stream = stream;
+      if (!retained && iosAudioRouting && (opening.call || handsFree)) rememberMicrophone(opening,stream);
+      for (const track of stream.getAudioTracks()) track.enabled = true;
       const formats = iosAudioRouting
         ? ['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus']
         : ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
@@ -993,7 +1120,7 @@
     if (!onChat() || !session?.call) return;
     if (active?.audio?.paused) start.click();
     else if (active && (active.clip || active.question)) answerTurn(active);
-    else if (!active && !aiSend.disabled) startTurn();
+    else if (!active && !aiSend.disabled) startTurn({reconnect:true});
   });
   sendCall.addEventListener('click',sendRecording);
   cancel.addEventListener('click',() => { stopTurn(); status.textContent = ''; });
@@ -1001,6 +1128,11 @@
   document.addEventListener('astrovaish-astrologer-selected',() => {
     markCall(false);
     start.setAttribute('aria-label','Start voice chat with ' + astrologerName());
+    refresh();
+  });
+  document.addEventListener('astrovaish-report-context-change',() => {
+    stopTurn();
+    status.textContent = '';
     refresh();
   });
   document.addEventListener('meera-typed-turn',() => { if (session) { stopTurn(); status.textContent = ''; } });

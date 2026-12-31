@@ -1,13 +1,13 @@
+import { registerReportBodyFonts, reportBodyFonts } from './report-body-fonts.mjs';
 import PDFKit from 'pdfkit';
 import { PDFDocument } from 'pdf-lib';
 import { parseDocument } from 'htmlparser2';
-import { fileURLToPath } from 'node:url';
 
 const width = 491;
 const margin = 52;
 const readingTop = 82;
 const readingBottomMargin = 77;
-const fonts = {ta:'NotoSansTamil-Regular.ttf',hi:'NotoSansDevanagari.ttf'};
+const languages = ['ta','hi'];
 const ignored = new Set(['script','style','iframe','object','template','noscript']);
 const children = node=>node?.children ?? [];
 function textOf(node) {
@@ -27,10 +27,10 @@ function descendants(node,match) {
 export async function flowAnnualTranslation(html,language,{signal,pageOffset=1}={}) {
   const dom = parseDocument(html);
   const root = descendants(dom,node=>node.name==='body')[0];
-  if (!root || !Object.hasOwn(fonts,language)) throw new Error('Invalid translated horoscope.');
+  if (!root || !languages.includes(language)) throw new Error('Invalid translated horoscope.');
   const doc = new PDFKit({size:'A4',margins:{top:readingTop,bottom:readingBottomMargin,left:margin,right:margin},
     autoFirstPage:false,bufferPages:true});
-  doc.registerFont('Reading',fileURLToPath(new URL('./assets/fonts/'+fonts[language],import.meta.url)));
+  registerReportBodyFonts(doc);
   const chunks=[];
   const finished=new Promise((resolve,reject)=>{
     doc.on('data',chunk=>chunks.push(chunk));
@@ -46,7 +46,7 @@ export async function flowAnnualTranslation(html,language,{signal,pageOffset=1}=
   };
   let paragraphCount = 0;
   const script = language==='ta' ? /\p{Script=Tamil}/u : /\p{Script=Devanagari}/u;
-  const font = (value,size,color='#273a42')=>doc.font(script.test(value)?'Reading':'Helvetica').fontSize(size).fillColor(color);
+  const font = (value,size,color='#273a42')=>doc.font(script.test(value)?reportBodyFonts[language]:reportBodyFonts.en).fontSize(size).fillColor(color);
   const limit = 765;
   function newPage() {
     doc.addPage();

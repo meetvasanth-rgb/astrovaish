@@ -1,9 +1,12 @@
+import { bhavaHoroscopeConfigured } from './bhava-horoscope.mjs';
 import { astrologerVoiceAvailable, astrologerVoiceKey, meeraVoiceLanguages, speakAstrologerReply, transcribeMeeraAudio } from './meera-voice.mjs';
 import http from 'node:http';
 import {byKundliJobId,cancelKundliJobs,findKundliJob,kundliIdentity,startKundliJob} from './kundli-jobs.mjs';
 import {createProkeralaTamilKundli} from './prokerala-kundli.mjs';
 import { vedicChartLayouts } from './vedic-chart-addon.mjs';
+import { basicReportUpgrades } from './basic-report-reading.mjs';
 import { birthReportTypes, createIllustratedReport, supportsBirthReportLanguage } from './illustrated-reports.mjs';
+import { readPages } from './divine-life-report.mjs';
 import { annualReport, annualUnavailable, annualHoroscopeEnabled } from './annual-horoscope.mjs';
 import { doshaReportType } from './dosha-remedies.mjs';
 import { doshaChatReply, doshaCheckEndpoint, doshaCheckStatus, doshaLocationReply, doshaLocationTurn, doshaRemedyRequest, isDoshaLocationPrompt } from './dosha-chat.mjs';
@@ -18,17 +21,20 @@ import { buildKundliPdf } from './plain-report.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf } from './rahu-ketu-report.mjs';
 import { writeClaudeRahuKetuReading } from './claude-rahu-ketu.mjs';
 import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteSession, initialiseAccounts, loadBirthProfile, loadKundli, loadPreferences, saveKundli, registerUser, rememberProcessorReference, saveBirthProfile, saveOnboarding, savePreferences, saveReplyReport, sessionCookie, userFromRequest, usingPersistentAccounts, verifyUser } from './auth.mjs';
-import { appDisplayLanguages, loadDoshaScreening, loadPrices, reportPurchases, saveDoshaScreening, savePrice } from './auth.mjs';
+import { appDisplayLanguages, loadDoshaScreening, loadPrices, reportPurchases, walletStore, saveDoshaScreening, savePrice } from './auth.mjs';
+import { listProfileReports, loadProfileReport, saveProfileReport, saveProfileReportSummary } from './auth.mjs';
 import { applyReportPayment, checkoutSamplePdf, openReportPurchase } from './report-checkout.mjs';
-import { checkoutForBrowser, fetchCheckoutPayment, findOrderPayment, paymentMatches, razorpayTestConfig, validRazorpaySignature, verifyCheckoutSignature } from './razorpay.mjs';
+import { applyWalletPayment, walletActive, walletId, walletRequest, walletSessionResponse } from './wallet.mjs';
+import { checkoutForBrowser, fetchCheckoutPayment, findOrderPayment, paymentMatches, razorpayLiveConfig, razorpayTestConfig, validRazorpaySignature, verifyCheckoutSignature } from './razorpay.mjs';
 import { forgetOtpAccount, initialiseOtpAccounts, requestContactChangeCode, requestDeletionCode, requestOtp, verifyContactChange, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
 import { asksForDashaTiming, astrovaishAstrologers, isAiSpecialist, isAstrovaishAstrologer, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraFollowups, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isMeeraVoiceAstrology, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, meeraYearWindow, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
-import { dashaDate, meeraCalendarDay } from './ai-chat.mjs';
-import { predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
+import { dashaDate, explainSavedReport, meeraCalendarDay, saveReportChatTurn } from './ai-chat.mjs';
+import { personalizedPredictionCopy, predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { divineWealthConfigured, downloadDivineWealth, refreshDivineWealth, startDivineWealth } from './wealth-report.mjs';
+import { divineMatchingConfigured, matchingPeople } from './divine-matching.mjs';
 import { gemstoneReply, isGemstoneQuestion, rishiGemstoneChoice, verifiedGemstoneOptions } from './gemstone-guidance.mjs';
 import { isRelationshipReading, practicalRelationshipReply, relationshipReadingPrompt } from './relationship-guidance.mjs';
 import { explainTarotSpread, prepareTarotQuestion } from './tarot-guide.mjs';
@@ -44,16 +50,21 @@ const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; cha
 const siteArtwork = new Set(['/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-checkout-logo.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
 const sitePages = new Map([
   ...['/', '/index.html', '/onboarding', '/reports', '/chat', '/predictions', '/profile', '/settings'].map(route => [route, 'index.html']),
-  ...['privacy', 'delete-account'].map(page => [`/${page}`, `${page}.html`])
+  ...['privacy', 'support', 'delete-account'].map(page => [`/${page}`, `${page}.html`])
+]);
+const publicReportPreviews = new Set([
+  '/report-previews/full-horoscope-en.pdf','/report-previews/full-horoscope-en.webp',
+  '/report-previews/detailed-kundli-matching-en.pdf','/report-previews/detailed-kundli-matching-en.webp'
 ]);
 for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
-  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp']) {
+  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp', '/site-kundli-matching.webp']) {
   siteArtwork.add(asset);
 }
 const speechAssets = new Map([['/vendor/fvad.js','text/javascript; charset=utf-8'],['/vendor/fvad.wasm','application/wasm'],['/vendor/fvad-LICENSE.txt','text/plain; charset=utf-8']]);
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const kundliSources = new Map();
+const matchingSources = new Map();
 const forecastCache = new Map();
 const savedForecastCache = new Map();
 const wealthReportCache = new Map();
@@ -509,11 +520,67 @@ function safeFilename(name) {
   return (typeof name === 'string' ? name : '').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase() || 'client';
 }
 
+function reportFilename(name, title) {
+  const subject = [...String(name ?? '').normalize('NFC').toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^[\p{M}-]+|-+$/gu,'')].slice(0,50).join('').replace(/-+$/u,'');
+  return `${subject || 'client'}-astrovaish-${safeFilename(title.replaceAll('&',' and '))}.pdf`;
+}
+
+function reportDisposition(name, title) {
+  const filename = reportFilename(name,title);
+  const ascii = reportFilename(safeFilename(String(name ?? '').normalize('NFKD').replace(/\p{M}/gu,'')),title);
+  const fallback = `attachment; filename="${ascii}"`;
+  return filename === ascii ? fallback : `${fallback}; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+function catalogReportTitle(report) {
+  return report === 'vedic-life' ? 'full-astrology-report' : savedReportTitle(report);
+}
+
+function savedReportTitle(type) {
+  const titles = {'premium-kundli':'Premium Kundli','rahu-ketu':'Rahu–Ketu Report',kundli:'Kundli'};
+  return birthReportTypes[type]?.titles?.[0] ?? titles[type] ?? 'Astrology Report';
+}
+
+function savedReportSpecialist(type) {
+  return ({marriage:'ananya',matching:'ananya','basic-matching':'ananya',wealth:'lakshmi','rahu-ketu':'rishi',[doshaReportType]:'rishi'})[type] ?? 'meera';
+}
+
+function reportSummaryMetadata({id,type,language,subjectName,pages,createdAt}) {
+  return {id,type,language,subjectName,pages,createdAt,title:savedReportTitle(type),
+    specialist:savedReportSpecialist(type),download:`/api/birth-reports/${id}/download`};
+}
+
+async function reportExcerpts(pdf, question, history) {
+  const rows = await readPages(pdf,AbortSignal.timeout(25_000));
+  const words = text => text.toLowerCase().match(/\p{L}[\p{L}\p{M}\p{N}]{2,}|\p{N}{2,}/gu) ?? [];
+  const terms = new Set(words(question+' '+(history.findLast(turn=>turn.role==='user')?.content ?? '')));
+  const pages = rows.map((page,index)=>{
+    const text = page.map(row=>row.text).join('\n').trim();
+    const tokens = new Set(words(text));
+    const relevance = [...terms].filter(term=>tokens.has(term)).length;
+    return {page:index+1,text,relevance};
+  }).filter(page=>page.text.length>=40);
+  const relevant = [...pages].sort((a,b)=>b.relevance-a.relevance).filter(page=>page.relevance).slice(0,10);
+  const step = Math.max(1,Math.floor(pages.length/22));
+  const spread = pages.filter((_,index)=>index%step===0 || index===pages.length-1);
+  let remaining = 78_000;
+  const selected = [];
+  for (const page of new Set([...relevant,...spread,...pages])) {
+    if (remaining<=0) break;
+    const text = page.text.slice(0,Math.min(4300,remaining));
+    remaining -= text.length;
+    selected.push({page:page.page,text});
+  }
+  return selected.sort((a,b)=>a.page-b.page);
+}
+
 function purgeAccountCaches(userId) {
   for (const cache of [savedForecastCache, forecastCache]) {
     for (const key of cache.keys()) if (key.split('|')[1] === userId) cache.delete(key);
   }
   for (const key of wealthReportCache.keys()) if (JSON.parse(key)[1] === userId) wealthReportCache.delete(key);
+  for (const key of matchingSources.keys()) if (key.startsWith(`${userId}|`)) matchingSources.delete(key);
   cancelKundliJobs(userId);
   for (const [key, report] of premiumReportCache) if (report.userId === userId) premiumReportCache.delete(key);
 }
@@ -522,7 +589,8 @@ const reportSources = new Set(['rishi-dev','meera','astro-chat','astrovaish','ta
 const reportReasons = new Set(['harmful','harassment','misleading','privacy','other']);
 const isJson = req => /^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '');
 
-const pricedReports = {...birthReportTypes,kundli:{titles:['Classic Premium Kundli']}};
+const catalogReports = {...birthReportTypes,kundli:{titles:['Classic Premium Kundli']}};
+const pricedReports = Object.fromEntries(Object.entries(catalogReports).filter(([,report])=>!report.free));
 const pricedAstrologerSessions = Object.fromEntries(Object.entries(astrovaishAstrologers).flatMap(([id,{name}]) => [
   [`chat:${id}`,{title:`${name} · Text chat`,unit:'minute'}],
   [`call:${id}`,{title:`${name} · Voice call`,unit:'minute'}]
@@ -531,7 +599,7 @@ const pricingItems = {
   ...Object.fromEntries(Object.entries(pricedReports).map(([report,{titles}]) => [report,{title:titles[0],unit:'report'}])),
   ...pricedAstrologerSessions
 };
-const testPricingItems = Object.fromEntries(Object.entries(birthReportTypes).map(([report,{titles}])=>[
+const testPricingItems = Object.fromEntries(Object.entries(birthReportTypes).filter(([,report])=>!report.free).map(([report,{titles}])=>[
   `test:${report}`,{title:titles[0],unit:'test-report'}
 ]));
 const maxPricePaise = 2_147_483_647;
@@ -555,11 +623,19 @@ async function requiresReportPayment(report) {
 
 function catalogOffer(report, saved) {
   if (report===annualReport && !annualHoroscopeEnabled()) return {available:false,label:'Temporarily unavailable'};
-  if (report===doshaReportType && !reportCalculationsAvailable(report)) return {available:false,label:'Temporarily unavailable'};
-  const languages = report===annualReport ? {languages:['en','ta','hi']} : {};
+  const {free,paid,languages:offeredLanguages} = catalogReports[report];
+  if ((free || report===doshaReportType) && !reportCalculationsAvailable(report)) {
+    return {available:false,label:'Temporarily unavailable'};
+  }
+  if (free) return {amount:0,currency:'INR',label:'Free',languages:offeredLanguages};
+  const supported = report==='matching' && !process.env.SARVAM_API_KEY?.trim()
+    ? offeredLanguages.filter(language=>!matchingTranslationsNeeded(language)) : offeredLanguages;
+  const languages = supported ? {languages:supported} : {};
   const {regularPaise,offerPaise} = itemPrice(report,saved);
   const amount = (offerPaise ?? regularPaise) / 100;
-  return {amount,currency:'INR',label:amount ? inr.format(amount) : 'Free',...languages,
+  const payment = paid ? {requiresPayment:true,...(!reportCalculationsAvailable(report) ? {available:false} : {})} : {};
+  if (paid && !amount) return {amount:null,currency:'INR',label:'Paid',...languages,...payment};
+  return {amount,currency:'INR',label:amount ? inr.format(amount) : 'Free',...languages,...payment,
     ...(offerPaise === null ? {} : {originalLabel:inr.format(regularPaise / 100)})};
 }
 
@@ -569,9 +645,17 @@ function validatedChartLayout(value) {
   return layout;
 }
 
+function matchingTranslationsNeeded(language) {
+  return ['ta','ml','te'].includes(language);
+}
+
 function reportCalculationsAvailable(report) {
   if (report===doshaReportType) return divineWealthConfigured();
-  return prokeralaConfigured() && (['matching',annualReport].includes(report) || divineWealthConfigured());
+  if (report==='matching') return divineMatchingConfigured();
+  if (report==='basic-horoscope') return prokeralaConfigured() && bhavaHoroscopeConfigured();
+  if (report==='basic-matching') return prokeralaConfigured() && Boolean(process.env.ASTROLOGY_ACCESS_TOKEN ||
+    (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY));
+  return prokeralaConfigured() && (report===annualReport || divineWealthConfigured());
 }
 
 function illustratedProfile(input, type) {
@@ -582,22 +666,35 @@ function illustratedProfile(input, type) {
   }
   const profile = person(input);
   profile.chartLayout = validatedChartLayout(input.chartLayout);
-  if(type === 'matching') {
+  if (type==='matching' || type==='basic-matching') {
     profile.partner = person(input.partner);
     if(profile.gender===profile.partner.gender) throw new Error('Tamil Porutham needs one bride and one groom.');
   }
   return profile;
 }
 
-function beginIllustratedReport(owner, report, language, profile, {onSource}={}) {
+function basicMatch([groom,bride], request) {
+  const fields = (person,prefix) => Object.entries(providerBirthFields(person.birth))
+    .map(([key,value])=>[prefix+'_'+key,value]);
+  const payload = Object.fromEntries([...fields(groom,'m'),...fields(bride,'f')]);
+  return forecastProviderCall('match_dashakoot_points',payload,request);
+}
+
+async function beginIllustratedReport(owner, report, language, profile, {onSource}={}) {
   const edition = 'illustrated-' + report;
-  const prior = findKundliJob(owner,language,kundliIdentity(profile,language,edition));
+  const upgrade = basicReportUpgrades[report];
+  const upgradePrice = upgrade ? itemPrice(upgrade,await loadPrices(upgrade)) : undefined;
+  const prior = findKundliJob(owner,language,kundliIdentity(profile,language,edition,upgradePrice));
   if(prior?.edition===edition && prior.status!=='failed')return prior;
   if(!reportCalculationsAvailable(report)) throw new Error('The report service is temporarily unavailable.');
   if(findKundliJob(owner,language)?.status==='running') throw new Error('A report is already being prepared in this language.');
   return startKundliJob(owner,language,profile,{
-    edition,generate:async signal=>{
-      const result = await createIllustratedReport(report,profile,language,{signal,onSource});
+    edition,
+    upgradePrice,
+    archive:onSource ? result=>saveProfileReport(owner,{...result,type:report,language}) : undefined,
+    generate:async signal=>{
+      const matchingSource = report==='matching' ? start=>cachedMatchingSource(owner,profile,start) : undefined;
+      const result = await createIllustratedReport(report,profile,language,{signal,onSource,matchingSource,basicMatch,upgradePrice});
       signal.throwIfAborted();
       if (result.doshaStatuses && onSource) {
         const saved = await loadBirthProfile(owner).catch(()=>null);
@@ -610,28 +707,79 @@ function beginIllustratedReport(owner, report, language, profile, {onSource}={})
   });
 }
 
+function cachedMatchingSource(owner, profile, start) {
+  const [groom,bride] = matchingPeople(profile);
+  const identity = kundliIdentity({name:groom.name,gender:groom.gender,birth:groom.birth,
+    partner:{name:bride.name,gender:bride.gender,birth:bride.birth}},'en');
+  const key = `${owner}|${identity}`;
+  const prior = matchingSources.get(key);
+  if (prior) return prior;
+  const operation = start().catch(error=>{
+    if (matchingSources.get(key)===operation) matchingSources.delete(key);
+    throw error;
+  });
+  matchingSources.set(key,operation);
+  const expiry = setTimeout(()=>{
+    if (matchingSources.get(key)===operation) matchingSources.delete(key);
+  }, 60*60_000);
+  expiry.unref();
+  return operation;
+}
+
 function sendIllustratedJob(res, job, download=false) {
   if (!job?.edition?.startsWith('illustrated-') || (download && job.status!=='ready')) {
     return send(res,404,{error:'Report unavailable. Start a new report.'});
   }
   if (!download) return send(res,200,{id:job.id,status:job.status,error:job.error,pages:job.pages});
   const report=job.edition.slice('illustrated-'.length);
-  const type=report==='vedic-life'?'full-horoscope':report;
   res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':job.pdf.length,'Cache-Control':'no-store',
-    'Content-Disposition':`attachment; filename="astrovaish-${type}-${job.language}.pdf"`});
+    'Content-Disposition':reportDisposition(job.subjectName,catalogReportTitle(report))});
   return res.end(job.pdf);
 }
 
-function sendReportPurchase(res,purchase) {
-  if (purchase.refunded) return send(res,409,{error:'This test payment was refunded.'});
-  if (purchase.paymentId) return send(res,200,{status:'ready',download:'/api/birth-reports/purchases/'+purchase.id+'/download'});
-  if (!purchase.orderId || purchase.paymentPending) return send(res,202,{status:'payment_pending',purchaseId:purchase.id});
-  return send(res,200,{status:'checkout',purchaseId:purchase.id,keyId:purchase.keyId,orderId:purchase.orderId,
-    amount:purchase.amount,currency:'INR',title:birthReportTypes[purchase.report].titles[0]});
+const reportFulfillments = new Map();
+
+function preparePurchasedReport(purchase) {
+  if (!purchase?.paymentId || purchase.refunded || purchase.fulfilledAt ||
+      reportFulfillments.has(purchase.id) || reportFulfillments.size>=3) return;
+  const operation = (async()=>{
+    const profile = await reportPurchases.claimFulfillment(purchase.id);
+    if (!profile) return;
+    try {
+      const extended = purchase.language==='ta' || (purchase.report==='matching' && matchingTranslationsNeeded(purchase.language));
+      const signal = AbortSignal.timeout((extended ? 25 : 12)*60_000);
+      const matchingSource = purchase.report==='matching'
+        ? start=>cachedMatchingSource(purchase.userId,profile,start) : undefined;
+      const onSource = url=>rememberProcessorReference(purchase.userId,'divineapi-pdf',url);
+      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,onSource});
+      signal.throwIfAborted();
+      await reportPurchases.finishFulfillment(purchase.id,{...result,subjectName:profile.name},saveProfileReport);
+    } catch (error) {
+      console.error('Paid report generation failed:',purchase.id,error.name);
+      await reportPurchases.finishFulfillment(purchase.id,null);
+    }
+  })().catch(error=>console.error('Paid report queue failed:',purchase.id,error.name))
+    .finally(()=>reportFulfillments.delete(purchase.id));
+  reportFulfillments.set(purchase.id,operation);
 }
 
-async function serveRazorpayWebhook(req,res) {
-  const config = razorpayTestConfig();
+const reportPurchasePath = id=>'/api/birth-reports/purchases/'+id;
+
+function sendReportPurchase(res,purchase,live) {
+  const headers = {'Cache-Control':'no-store'};
+  if (purchase.refunded) return send(res,409,{error:live ? 'This payment was refunded.' : 'This test payment was refunded.'},headers);
+  if (purchase.paymentId) {
+    if (!live) return send(res,200,{status:'ready',download:reportPurchasePath(purchase.id)+'/download'},headers);
+    if (purchase.fulfilledAt) return send(res,200,{status:'ready',id:purchase.id},headers);
+    preparePurchasedReport(purchase);
+    return send(res,202,{status:'report_pending',purchaseId:purchase.id},headers);
+  }
+  if (!purchase.orderId || purchase.paymentPending) return send(res,202,{status:'payment_pending',purchaseId:purchase.id},headers);
+  return send(res,200,{status:'checkout',purchaseId:purchase.id,keyId:purchase.keyId,orderId:purchase.orderId,
+    amount:purchase.amount,currency:'INR',title:birthReportTypes[purchase.report].titles[0],testMode:!live},headers);
+}
+
+async function serveRazorpayWebhook(req,res,config,live) {
   if (!config?.webhookSecret) return send(res,404,{error:'Not found.'});
   let event;
   try {
@@ -643,11 +791,22 @@ async function serveRazorpayWebhook(req,res) {
   } catch {
     return send(res,400,{error:'Invalid webhook payload.'});
   }
-  const payment = event?.payload?.payment?.entity;
-  if (['payment.captured','refund.processed'].includes(event?.event) && payment?.order_id) {
-    const purchase = await reportPurchases.forOrder(payment.order_id,config.keyId);
-    // Repeated delivery updates the same payment row, and a refund is never reversed by an older capture.
-    if (purchase) await applyReportPayment(purchase,payment);
+  if (['payment.captured','order.paid','refund.processed'].includes(event?.event)) {
+    let payment = event?.payload?.payment?.entity;
+    if (event.event==='refund.processed') {
+      const paymentId = event?.payload?.refund?.entity?.payment_id ?? payment?.id;
+      if (/^pay_[a-z0-9]{1,64}$/i.test(paymentId ?? '')) payment = await fetchCheckoutPayment(config,paymentId);
+    }
+    if (payment?.order_id) {
+      const prior = await reportPurchases.forOrder(payment.order_id,config.keyId);
+      if (prior) {
+        const purchase = await applyReportPayment(prior,payment);
+        if (live) preparePurchasedReport(purchase);
+      } else if (live && usingPersistentAccounts()) {
+        const topup = await walletStore.topupForOrder(payment.order_id,config.keyId);
+        if (topup) await applyWalletPayment(walletStore,topup,payment);
+      }
+    }
   }
   return send(res,200,{received:true});
 }
@@ -700,6 +859,9 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (offerPaise !== null && (!Number.isInteger(offerPaise) || offerPaise < 0 || offerPaise >= regularPaise)) {
       return send(res,400,{error:'The offer price must be lower than the regular price.'},headers);
     }
+    if (pricedReports[item]?.paid && (offerPaise ?? regularPaise) === 0) {
+      return send(res,400,{error:'Set a price above zero for the detailed report.'},headers);
+    }
     await savePrice(item,{regularPaise,offerPaise});
     return send(res,200,{item,regularPaise,offerPaise},headers);
   }
@@ -718,13 +880,23 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (typeof name !== 'string' || !name.trim() || name.length > 80 || !['male','female'].includes(gender)) {
       return send(res,400,{error:'Enter the person’s name and gender.'});
     }
-    if (!['en','ta','hi'].includes(language)) return send(res,400,{error:'Select English, Tamil or Hindi.'});
+    if (report==='kundli' && !['en','ta','hi'].includes(language)) {
+      return send(res,400,{error:'Select English, Tamil or Hindi.'});
+    }
     if (Object.hasOwn(birthReportTypes,report)) {
       if (!supportsBirthReportLanguage(report,language)) return send(res,400,{error:'Choose a report and a supported language.'});
       if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
-      if (!reportCalculationsAvailable(report)) return send(res,503,{error:'The report service is temporarily unavailable.'});
+      if (report==='matching' && matchingTranslationsNeeded(language) && !process.env.SARVAM_API_KEY?.trim()) {
+        return send(res,503,{error:'Report translation is temporarily unavailable.'});
+      }
+      if (!reportCalculationsAvailable(report)) {
+        const error = report==='matching'
+          ? 'Kundli Matching needs the configured DivineAPI PDF Reports credentials and billing contact number.'
+          : 'The report service is temporarily unavailable.';
+        return send(res,503,{error});
+      }
       const profile = illustratedProfile({name,gender,birth:details,partner,chartLayout},report);
-      const job = beginIllustratedReport(owner,report,language,profile);
+      const job = await beginIllustratedReport(owner,report,language,profile);
       return send(res,job.status==='ready'?200:202,{id:job.id,status:job.status,pages:job.pages});
     }
     if (report!=='kundli') return send(res,400,{error:'Select a report type.'});
@@ -758,7 +930,8 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (!download) return send(res,200,{status:job.status,pages:job.pages,error:job.error});
     res.writeHead(200,{
       ...headers, 'Content-Type':'application/pdf','Content-Length':job.pdf.length,'Cache-Control':'no-store',
-      'Content-Disposition':`attachment; filename="${job.edition==='divine-vedic-life'?'astrovaish-full-horoscope-ta':`astrovaish-test-kundli-${job.language}${job.edition==='prokerala-premium'?'-prokerala-premium':job.chapterOnly?'-chapter-1':''}`}.pdf"`
+      'Content-Disposition':reportDisposition(job.subjectName,job.edition==='divine-vedic-life'?'full-astrology-report':
+        `test-kundli-${job.language}${job.edition==='prokerala-premium'?'-prokerala-premium':job.chapterOnly?'-chapter-1':''}`)
     });
     return res.end(job.pdf);
   }
@@ -798,9 +971,10 @@ async function streamMantra(req, res, pathname) {
   await pipeline(createReadStream(file,{start,end}),res).catch(() => res.destroy());
 }
 
-export function createServer() {
+export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpayLiveConfig() : null}={}) {
   const tarotRequests = new Map();
   const replyReportRequests = new Map();
+  const reportSummaries = new Map();
   let activeTarotReplies = 0;
   return http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url, 'http://localhost');
@@ -816,8 +990,9 @@ export function createServer() {
         return send(res,400,{error:error instanceof SyntaxError ? 'Invalid Kundli request.' : error.message});
       }
     }
-    if (req.method==='POST' && pathname==='/api/razorpay/test-webhook') {
-      try { return await serveRazorpayWebhook(req,res); }
+    if (req.method==='POST' && ['/api/razorpay/test-webhook','/api/razorpay/webhook'].includes(pathname)) {
+      const live = pathname==='/api/razorpay/webhook';
+      try { return await serveRazorpayWebhook(req,res,live ? liveConfig() : razorpayTestConfig(),live); }
       catch { return send(res,503,{error:'Payment processing is temporarily unavailable.'}); }
     }
     const previewUser = process.env.PREVIEW_USER;
@@ -935,9 +1110,44 @@ export function createServer() {
       const preferences = await loadPreferences(id).catch(()=>null);
       return send(res, 200, { user:{ id, name, email, phone }, ...(preferences ? {preferences} : {}) });
     }
-    const protectedApi = ['/api/birth-reports','/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/predictions','/api/ai-chat','/api/birth-profile','/api/account'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/birth-reports','/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/predictions','/api/ai-chat','/api/birth-profile','/api/account','/api/wallet'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
+    const walletAvailable = () => walletActive(process.env) && usingPersistentAccounts();
+    const walletEnabled = () => walletAvailable() &&
+      !/\bAstrovaish(?:Android|IOS)\//i.test(req.headers['user-agent'] ?? '');
+    const walletCallsActive = () => process.env.ASTROVAISH_WALLET_CALLS_ENABLED==='true';
+    if (pathname==='/api/wallet' || pathname.startsWith('/api/wallet/')) {
+      if (!walletEnabled()) return send(res,404,{error:'Website wallet unavailable.'});
+      try {
+        const result = await walletRequest({req,path:pathname,user:currentUser,config:liveConfig(),store:walletStore,
+          readJson,searchParams:requestUrl.searchParams,pricesFor:loadPrices,isAstrologer:isAstrovaishAstrologer,
+          canStart:(kind,specialist)=>meeraConfigured() &&
+            (kind==='chat' || (walletCallsActive() && astrologerVoiceAvailable(currentUser.id,specialist)))});
+        return send(res,result.status,result.body,{'Cache-Control':'no-store'});
+      } catch (error) {
+        console.error('Wallet request failed:',error.code ?? error.name);
+        return send(res,error instanceof SyntaxError ? 400 : 503,{error:'The wallet request could not be completed. Try again.'});
+      }
+    }
+    async function authorizeWalletUse(specialist,kind) {
+      if (!walletEnabled() || (kind==='call' && !walletCallsActive())) return true;
+      const id = req.headers['x-astrovaish-session'];
+      if (!walletId(id)) {
+        send(res,402,{error:'Confirm the wallet rate to start a session.'});
+        return false;
+      }
+      try {
+        const metered = await walletStore.meter({userId:currentUser.id,id,specialist,kind,renew:true});
+        if (metered.status==='active') return true;
+        const result = walletSessionResponse(metered);
+        send(res,result.status,result.body,{'Cache-Control':'no-store'});
+      } catch {
+        send(res,503,{error:'Could not verify your wallet session. Try again.'});
+      }
+      return false;
+    }
+
     if (req.method === 'PUT' && pathname === '/api/account/onboarding') {
       if (!currentUser.phone) return send(res,403,{error:'Verify your mobile number to set up your account.'});
       if (!isJson(req)) return send(res,415,{error:'Submit the setup form again.'});
@@ -1099,25 +1309,41 @@ export function createServer() {
         const language = Object.hasOwn(meeraVoiceLanguages,requestedLanguage) ? requestedLanguage : 'ta';
         const line = pathname.split('/').at(-1);
         try {
+          const reportId = requestUrl.searchParams.get('report');
+          const inReport = reportId !== null && line !== 'hold';
+          if (inReport) {
+            const report = /^[a-f0-9-]{36}$/i.test(reportId) && await loadProfileReport(currentUser.id,reportId);
+            if (!report || savedReportSpecialist(report.type)!==specialist) return send(res,404,{error:'Saved report unavailable.'});
+          }
           const profile = line === 'greeting' ? await loadBirthProfile(currentUser.id).catch(()=>null) : null;
           const callerName = line === 'greeting' ? callFirstName(profile?.name,currentUser.name) : '';
-          if (specialist === 'meera' && ['en','ta'].includes(language) && line !== 'hold' && !callerName) {
+          if (!inReport && specialist === 'meera' && ['en','ta'].includes(language) && line !== 'hold' && !callerName) {
             const audio = await readFile(path.join(root,'public','audio',`meera-${line}-${language}.mp3`));
             return sendAudio(audio,'private, max-age=3600');
           }
-          const tamilName = {meera:'மீரா',arjun:'அர்ஜுன்',lakshmi:'லட்சுமி',ananya:'அனன்யா',rishi:'ரிஷி'}[specialist];
-          const hindiName = {meera:'मीरा',arjun:'अर्जुन',lakshmi:'लक्ष्मी',ananya:'अनन्या',rishi:'ऋषि'}[specialist];
-          const malayalamName = {meera:'മീര',arjun:'അർജുൻ',lakshmi:'ലക്ഷ്മി',ananya:'അനന്യ',rishi:'ഋഷി'}[specialist];
-          const teluguName = {meera:'మీరా',arjun:'అర్జున్',lakshmi:'లక్ష్మి',ananya:'అనన్య',rishi:'ఋషి'}[specialist];
+          const tamilName = {meera:'மீரா',arjun:'அர்ஜுன்',lakshmi:'லட்சுமி',ananya:'மோனிகா',rishi:'ரிஷி'}[specialist];
+          const hindiName = {meera:'मीरा',arjun:'अर्जुन',lakshmi:'लक्ष्मी',ananya:'मोनिका',rishi:'ऋषि'}[specialist];
+          const malayalamName = {meera:'മീര',arjun:'അർജുൻ',lakshmi:'ലക്ഷ്മി',ananya:'മോണിക്ക',rishi:'ഋഷി'}[specialist];
+          const teluguName = {meera:'మీరా',arjun:'అర్జున్',lakshmi:'లక్ష్మి',ananya:'మోనిక',rishi:'ఋషి'}[specialist];
           const hold = {en:'One moment, please.',ta:'ஒரு நொடி, சொல்லறேன்.',hi:'बस एक पल।',ml:'ഒരു നിമിഷം, പറയാം.',te:'ఒక్క క్షణం, చెబుతాను.'};
-          const text = {
+          const chartLines = {
             en:{checking:'Give me a moment to check your birth chart.',greeting:`Hello${callerName ? `, ${callerName}` : ''}. I’m ${name}. What would you like to explore in your birth chart?`},
-            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பார்த்துச் சொல்றேன்.',greeting:`வணக்கம்${callerName ? ` ${callerName}` : ''}, நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
+            ta:{checking:'ஒரு நிமிஷம், உங்க ஜாதகத்தைப் பாத்துட்டு சொல்றேன்.',greeting:specialist === 'meera'
+              ? `ஹாய்${callerName ? ` ${callerName}` : ''}! நான் மீரா, Astrovaish-ல உங்க AI astrologer. எப்படி இருக்கீங்க? இன்னைக்கு எதைப் பத்தி பேசலாம்?`
+              : `வணக்கம்${callerName ? ` ${callerName}` : ''}, நான் ${tamilName}. உங்க ஜாதகத்தைப் பற்றி என்ன தெரிஞ்சுக்கணும்?`},
             hi:{checking:'एक पल रुकिए, ज़रा आपकी कुंडली देख लूँ।',greeting:`नमस्ते${callerName ? ` ${callerName}` : ''}, मैं ${hindiName} हूँ। आप अपनी कुंडली के बारे में क्या जानना चाहेंगे?`},
             ml:{checking:'ഒരു നിമിഷം, നിങ്ങളുടെ ജാതകം നോക്കി പറയാം.',greeting:`നമസ്കാരം${callerName ? ` ${callerName}` : ''}, ഞാൻ ${malayalamName}. നിങ്ങളുടെ ജാതകത്തെക്കുറിച്ച് എന്താണ് അറിയേണ്ടത്?`},
             te:{checking:'ఒక్క క్షణం, మీ జాతకం చూసి చెబుతాను.',greeting:`నమస్కారం${callerName ? ` ${callerName}` : ''}, నేను ${teluguName}. మీ జాతకం గురించి ఏం తెలుసుకోవాలనుకుంటున్నారు?`}
-          }[language][line] ?? hold[language];
-          const {data:audio} = await cachedSavedForecast(`astrologer-opening-v3|${specialist}|${language}|${astrologerVoiceKey(specialist,language)}|${line}|${callerName}`,
+          };
+          const reportLines = {
+            en:{checking:'Give me a moment to look at the report.',greeting:`Hi${callerName ? ` ${callerName}` : ''}, I’m ${name}. I have the report open. What would you like to talk about?`},
+            ta:{checking:'ஒரு நிமிஷம், அறிக்கையைப் பாத்துட்டு சொல்றேன்.',greeting:`ஹாய்${callerName ? ` ${callerName}` : ''}! நான் ${tamilName}. அறிக்கை என் முன்னாடி இருக்கு. எதைப் பத்தி பேசலாம்?`},
+            hi:{checking:'एक पल दीजिए, मैं रिपोर्ट देख लूँ।',greeting:`नमस्ते, मैं ${hindiName} हूँ। रिपोर्ट मेरे सामने है। आप इसके बारे में क्या जानना चाहेंगे?`},
+            ml:{checking:'ഒരു നിമിഷം, റിപ്പോർട്ട് നോക്കട്ടെ.',greeting:`നമസ്കാരം, ഞാൻ ${malayalamName}. റിപ്പോർട്ട് എന്റെ മുന്നിലുണ്ട്. അതിനെക്കുറിച്ച് എന്താണ് അറിയേണ്ടത്?`},
+            te:{checking:'ఒక్క క్షణం, రిపోర్టు చూసి చెబుతాను.',greeting:`నమస్కారం, నేను ${teluguName}. రిపోర్టు నా ముందే ఉంది. దాని గురించి ఏం తెలుసుకోవాలనుకుంటున్నారు?`}
+          };
+          const text = (inReport ? reportLines : chartLines)[language][line] ?? hold[language];
+          const {data:audio} = await cachedSavedForecast(`astrologer-opening-v3|${specialist}|${language}|${astrologerVoiceKey(specialist,language)}|${line}|${callerName}${specialist === 'ananya' && line === 'greeting' ? '|Monica' : ''}${inReport ? '|report' : ''}`,
             () => speakAstrologerReply(text,specialist,process.env,fetch,language));
           return sendAudio(audio,callerName ? 'no-store' : 'private, max-age=3600');
         } catch {
@@ -1126,6 +1352,7 @@ export function createServer() {
       }
       if (req.method === 'POST' && pathname === '/api/ai-chat/voice/transcribe') {
         if (!enabled) return send(res,503,unavailable);
+        if (!await authorizeWalletUse(specialist,'call')) return;
         try {
           return send(res,200,{question:cleanAiQuestion(await transcribeMeeraAudio(req),2)});
         } catch (error) {
@@ -1135,14 +1362,20 @@ export function createServer() {
       if (req.method === 'POST' && pathname === '/api/ai-chat/voice/reply') {
         if (!enabled) return send(res,503,unavailable);
         if (!isJson(req)) return send(res,415,{error:'Send the reply request as JSON.'});
+        if (!await authorizeWalletUse(specialist,'call')) return;
         try {
-          const {question,reply,language} = await readJson(req,16_384);
+          const {question,reply,language,reportId} = await readJson(req,16_384);
           const voiceLanguage = Object.hasOwn(meeraVoiceLanguages,language) ? language : 'ta';
-          const [previous,last] = await loadAiHistory(currentUser.id,2,specialist,{raw:true});
+          if (reportId != null) {
+            const report = typeof reportId==='string' && /^[a-f0-9-]{36}$/i.test(reportId) &&
+              await loadProfileReport(currentUser.id,reportId);
+            if (!report || savedReportSpecialist(report.type)!==specialist) return send(res,404,{error:'Saved report unavailable.'});
+          }
+          const [previous,last] = await loadAiHistory(currentUser.id,2,specialist,{raw:true,reportId});
           if (last?.role !== 'assistant' || previous?.role !== 'user' || last.content !== reply || previous.content !== question) {
             return send(res,409,{error:'Only the latest reply from this astrologer can be played.'});
           }
-          const {data:audio} = await cachedSavedForecast(`astrologer-voice|${specialist}|${currentUser.id}|${JSON.stringify([voiceLanguage,astrologerVoiceKey(specialist,voiceLanguage),question,reply])}`,
+          const {data:audio} = await cachedSavedForecast(`astrologer-voice|${specialist}|${currentUser.id}|${JSON.stringify([voiceLanguage,astrologerVoiceKey(specialist,voiceLanguage),question,reply,...(reportId ? [reportId] : [])])}`,
             () => speakAstrologerReply(last.content,specialist,process.env,fetch,voiceLanguage));
           return sendAudio(audio);
         } catch {
@@ -1209,6 +1442,11 @@ export function createServer() {
         if (sharedAstrologer && payload.childBirth) {
           return send(res,400,{error:'This conversation uses your own birth chart. Reopen Chat to continue.'});
         }
+        if (sharedAstrologer && walletEnabled() && !voice) {
+          if (!meeraConfigured()) return send(res,503,{error:'This astrologer is temporarily unavailable.'});
+          if (payload.birth) validateBirth(payload.birth);
+        }
+        if (sharedAstrologer && !await authorizeWalletUse(specialist,voice ? 'call' : 'chat')) return;
         const recent = specialist==='compare' ? [] : await loadAiHistory(userId,10,specialist);
         const remedyLocation = remedyRequest ? null : doshaLocationTurn(question,recent);
         let voiceHistory;
@@ -1491,19 +1729,53 @@ export function createServer() {
         return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid AI astrologer request.' : error.message });
       }
     }
+    if (req.method==='GET' && pathname==='/api/astrologer-rates') {
+      const headers = {'Cache-Control':'no-store'};
+      try {
+        const prices = await loadPrices();
+        const rate = price => price?.offerPaise ?? price?.regularPaise ?? null;
+        const rates = Object.fromEntries(Object.keys(astrovaishAstrologers).map(id=>[
+          id,{chatPaise:rate(prices['chat:'+id]),callPaise:rate(prices['call:'+id])}
+        ]));
+        return send(res,200,{rates,billingActive:walletEnabled() && Boolean(liveConfig()),
+          callsBilled:walletEnabled() && walletCallsActive(),appFree:walletAvailable() && !walletEnabled()},headers);
+      } catch {
+        return send(res,503,{error:'Astrologer rates are temporarily unavailable.'},headers);
+      }
+    }
     if(req.method==='GET' && pathname==='/api/report-catalog') {
       try {
         const saved = await loadPrices();
-        const catalog = Object.fromEntries(Object.keys(pricedReports).map(report=>[report,catalogOffer(report,saved[report])]));
+        const catalog = Object.fromEntries(Object.keys(catalogReports).map(report=>[report,catalogOffer(report,saved[report])]));
         const config = razorpayTestConfig();
-        if (config && checkoutForBrowser(req,await userFromRequest(req),config)) {
-          for (const report of Object.keys(birthReportTypes)) {
-            const test = saved['test:'+report] ?? itemPrice('test:'+report);
-            const offer = test.regularPaise>0 || saved['test:'+report] ? catalogOffer(report,test) : catalog[report];
-            if (offer.amount>0) catalog[report] = {...offer,testCheckout:true};
+        const account = requestUrl.searchParams.has('public') ? null : await userFromRequest(req);
+        const live = liveConfig();
+        if (!requestUrl.searchParams.has('public') && live) {
+          const webCheckout = checkoutForBrowser(req,account ?? {},live);
+          const androidApp = /\bAstrovaishAndroid\//i.test(req.headers['user-agent'] ?? '');
+          for (const [report,offer] of Object.entries(catalog)) {
+            if (Object.hasOwn(birthReportTypes,report) && offer.available!==false && offer.amount>0) {
+              if (webCheckout) catalog[report] = {...offer,liveCheckout:true};
+              else if (androidApp) catalog[report] = {...offer,websiteCheckoutOnly:true};
+            }
           }
         }
-        return send(res,200,catalog);
+        if (checkoutForBrowser(req,account,config)) {
+          for (const item of Object.keys(testPricingItems)) {
+            const report = item.slice(5);
+            if (catalog[report].liveCheckout) continue;
+            const test = saved['test:'+report] ?? itemPrice('test:'+report);
+            const hasTestPrice = test.regularPaise>0 || saved['test:'+report];
+            const amount = (test.offerPaise ?? test.regularPaise)/100;
+            if (hasTestPrice && amount>0) {
+              catalog[report] = {amount,currency:'INR',label:inr.format(amount),testCheckout:true,
+                ...(test.offerPaise===null ? {} : {originalLabel:inr.format(test.regularPaise/100)})};
+            } else if (catalog[report].amount>0 && !hasTestPrice) {
+              catalog[report] = {...catalog[report],testCheckout:true};
+            }
+          }
+        }
+        return send(res,200,catalog,{'Cache-Control':'no-store'});
       } catch {
         return send(res,503,{error:'Report prices are temporarily unavailable.'});
       }
@@ -1521,13 +1793,11 @@ export function createServer() {
         if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
         const chartLayout = input.chartLayout === '' ? preferences?.chartLayout : input.chartLayout ?? preferences?.chartLayout;
         const profile=illustratedProfile({...input,chartLayout},report);
-        const prior=findKundliJob(currentUser.id,language,kundliIdentity(profile,language,'illustrated-'+report));
-        if(!input.testCheckout && prior?.edition==='illustrated-'+report && prior.status!=='failed') {
-          return send(res,prior.status==='ready'?200:202,{id:prior.id,status:prior.status});
-        }
-        const {regularPaise,offerPaise} = itemPrice(report,await loadPrices(report));
+        const {free,paid} = birthReportTypes[report];
+        if (free && input.testCheckout) return send(res,400,{error:'This report is free. Generate it without checkout.'});
+        const identity = kundliIdentity(profile,language,'illustrated-'+report);
+        const {regularPaise,offerPaise} = free ? {regularPaise:0,offerPaise:null} : itemPrice(report,await loadPrices(report));
         let amount = offerPaise ?? regularPaise;
-        if (amount>0 && !input.testCheckout) return send(res,402,{error:checkoutUnavailable});
         if (input.testCheckout) {
           const config = razorpayTestConfig();
           if (!checkoutForBrowser(req,currentUser,config) || req.headers?.['sec-fetch-site']==='cross-site') {
@@ -1539,18 +1809,33 @@ export function createServer() {
           if (!amount) return send(res,409,{error:'The report price changed. Refresh the page to continue.'});
           try {
             const purchase = await openReportPurchase(config,{userId:currentUser.id,report,language,amount,
-              chartLayout:profile.chartLayout,identity:kundliIdentity(profile,language,'illustrated-'+report)});
-            return sendReportPurchase(res,purchase);
+              chartLayout:profile.chartLayout,identity});
+            return sendReportPurchase(res,purchase,false);
           } catch (error) {
             console.error('Report test order failed:',error.name);
             return send(res,503,{error:'Test checkout could not load. Try again to resume the same order.'});
           }
         }
-        if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
-        if(findKundliJob(currentUser.id,language)?.status==='running') {
-          return send(res,409,{error:'A report is already being prepared in this language.'});
+        const config = liveConfig();
+        if ((paid || amount>0) && (!amount || !checkoutForBrowser(req,currentUser,config))) {
+          return send(res,402,{error:checkoutUnavailable});
         }
-        const job=beginIllustratedReport(currentUser.id,report,language,profile,{
+        if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
+        if (report==='matching' && matchingTranslationsNeeded(language) && !process.env.SARVAM_API_KEY?.trim()) {
+          return send(res,503,{error:'Report translation is temporarily unavailable.'});
+        }
+        if (amount>0) {
+          if (req.headers?.['sec-fetch-site']==='cross-site') return send(res,403,{error:'Open Astrovaish to pay for a report.'});
+          try {
+            const purchase = await openReportPurchase(config,{userId:currentUser.id,report,language,amount,
+              chartLayout:profile.chartLayout,identity,profile});
+            return sendReportPurchase(res,purchase,true);
+          } catch (error) {
+            console.error('Report order failed:',error.name);
+            return send(res,503,{error:'Checkout could not load. Try again to resume the same order.'});
+          }
+        }
+        const job=await beginIllustratedReport(currentUser.id,report,language,profile,{
           onSource:url=>rememberProcessorReference(currentUser.id,'divineapi-pdf',url)
         });
         return send(res,job.status==='ready'?200:202,{id:job.id,status:job.status});
@@ -1560,22 +1845,23 @@ export function createServer() {
     }
     const purchasePath = pathname.match(/^\/api\/birth-reports\/purchases\/([a-f0-9-]{36})(\/download)?$/i);
     if (purchasePath && ['GET','POST'].includes(req.method)) {
-      const config = razorpayTestConfig();
-      if (!checkoutForBrowser(req,currentUser,config) || req.headers?.['sec-fetch-site']==='cross-site') {
-        return send(res,404,{error:'Report purchase unavailable.'});
-      }
+      if (req.headers?.['sec-fetch-site']==='cross-site') return send(res,404,{error:'Report purchase unavailable.'});
       try {
         let purchase = await reportPurchases.owned(purchasePath[1],currentUser.id);
-        if (purchase?.keyId!==config.keyId) return send(res,404,{error:'Report purchase unavailable.'});
+        const live = purchase?.keyId.startsWith('rzp_live_');
+        const config = live ? liveConfig() : razorpayTestConfig();
+        if (!checkoutForBrowser(req,currentUser,config) || purchase?.keyId!==config.keyId) {
+          return send(res,404,{error:'Report purchase unavailable.'});
+        }
         if (purchasePath[2]) {
-          if (req.method!=='GET' || !purchase.paymentId || purchase.refunded) {
+          if (live || req.method!=='GET' || !purchase.paymentId || purchase.refunded) {
             return send(res,404,{error:'Report purchase unavailable.'});
           }
           const pdf = await reportPurchases.loadPdf(purchase.id,currentUser.id) ??
             await reportPurchases.savePdf(purchase.id,currentUser.id,await checkoutSamplePdf(purchase,birthReportTypes[purchase.report].titles[0]));
           if (!pdf) return send(res,404,{error:'Report purchase unavailable.'});
           res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Cache-Control':'no-store',
-            'Content-Disposition':`attachment; filename="astrovaish-test-${purchase.report}-${purchase.language}.pdf"`});
+            'Content-Disposition':reportDisposition(currentUser.name,`test-${catalogReportTitle(purchase.report)}`)});
           return res.end(pdf);
         }
         if (req.method==='POST') {
@@ -1591,14 +1877,117 @@ export function createServer() {
           const payment = await findOrderPayment(config,purchase);
           if (payment) purchase = await applyReportPayment(purchase,payment);
         }
-        return sendReportPurchase(res,purchase);
+        return sendReportPurchase(res,purchase,live);
       } catch (error) {
-        return send(res,error instanceof SyntaxError ? 400 : 503,{error:'Test payment status could not be checked. Try again to resume the same order.'});
+        return send(res,error instanceof SyntaxError ? 400 : 503,{error:'Payment status could not be checked. Try again to resume the same order.'});
+      }
+    }
+    if (req.method==='GET' && pathname==='/api/birth-reports/library') {
+      try {
+        const reports = await listProfileReports(currentUser.id);
+        return send(res,200,{reports:reports.map(reportSummaryMetadata)},{'Cache-Control':'no-store'});
+      } catch {
+        return send(res,503,{error:'Your saved reports are temporarily unavailable.'});
+      }
+    }
+    const reportSummary = pathname.match(/^\/api\/birth-reports\/([a-f0-9-]{36})\/summary$/i);
+    if (reportSummary && ['GET','POST'].includes(req.method)) {
+      try {
+        const userId = currentUser.id;
+        const id = reportSummary[1];
+        const report = await loadProfileReport(userId,id);
+        if (!report) return send(res,404,{error:'Saved report unavailable.'});
+        const findings = report.type==='basic-horoscope' ? report.findings : null;
+        const data = {report:reportSummaryMetadata(report),summary:report.summary ?? null,summaryAvailable:meeraConfigured()};
+        if (findings) {
+          data.findings = findings;
+          const sections = findings.sections.map(({label,title,reading,basis,reason})=>
+            `## ${label}\n${title}\n\n${reading}\n\n${basis}${reason ? ' '+reason : ''}`);
+          if (findings.timing) {
+            const {label,dates,reading,basis} = findings.timing;
+            sections.push(`## ${label}\n${dates}\n\n${reading}\n\n${basis}`);
+          }
+          data.summary = sections.join('\n\n');
+          data.upgrade = await loadPrices('vedic-life').then(price=>catalogOffer('vedic-life',price)).catch(()=>null);
+        }
+        if (req.method==='GET' || data.summary) return send(res,200,data,{'Cache-Control':'no-store'});
+        if (req.headers['sec-fetch-site']==='cross-site' || !isJson(req)) return send(res,403,{error:'Open the report in Astrovaish to summarize it.'});
+        if (!data.summaryAvailable) return send(res,503,{error:'Your report summary is temporarily unavailable.'});
+        const key = userId+'|'+id;
+        let pending = reportSummaries.get(key);
+        if (!pending) {
+          pending = (async()=>{
+            const saved = await loadProfileReport(userId,id,{includePdf:true});
+            if (!saved) return null;
+            if (saved.summary) return saved.summary;
+            const question = 'Summarize this exact report in up to three brief sections, each with a short Markdown level-two heading and a short paragraph. Include useful timing or dates only if explicitly stated in the report, and flag conflicting findings clearly.';
+            const pages = await reportExcerpts(saved.pdf,question,[]);
+            if (!pages.length) return null;
+            const summary = await explainSavedReport({question,language:report.language,specialist:data.report.specialist,title:data.report.title,pages,history:[]});
+            return saveProfileReportSummary(userId,id,summary);
+          })().finally(()=>reportSummaries.delete(key));
+          reportSummaries.set(key,pending);
+        }
+        data.summary = await pending;
+        if (!data.summary) return send(res,422,{error:'This PDF has no readable report text.'});
+        return send(res,200,data);
+      } catch {
+        return send(res,503,{error:'Your report summary is temporarily unavailable.'});
+      }
+    }
+    const reportChat = pathname.match(/^\/api\/birth-reports\/([a-f0-9-]{36})\/chat$/i);
+    if (reportChat && ['GET','POST'].includes(req.method)) {
+      try {
+        const userId = currentUser.id;
+        const report = await loadProfileReport(userId,reportChat[1],{includePdf:req.method==='POST'});
+        if (!report) return send(res,404,{error:'Saved report unavailable.'});
+        const specialist = savedReportSpecialist(report.type);
+        const history = await loadAiHistory(userId,10,specialist,{raw:true,reportId:report.id});
+        if (req.method==='GET') return send(res,200,{report:reportSummaryMetadata(report),messages:history},{'Cache-Control':'no-store'});
+        if (!isJson(req)) return send(res,415,{error:'Send the question as JSON.'});
+        let question,language,voice;
+        try {
+          const input = await readJson(req,4096);
+          voice = input.voice===true;
+          question = cleanAiQuestion(input.question,voice ? 2 : 3);
+          language = chatLanguage(input.language ?? report.language,question,true);
+        } catch(error) {
+          return send(res,400,{error:error instanceof SyntaxError ? 'Invalid question.' : error.message});
+        }
+        if (!meeraConfigured()) return send(res,503,{error:'Report chat is temporarily unavailable.'});
+        if (voice && !astrologerVoiceAvailable(userId,specialist)) {
+          return send(res,503,{error:'This astrologer’s voice is temporarily unavailable.'});
+        }
+        const limit = Number(process.env.ASTROVAISH_AI_DAILY_LIMIT);
+        if (Number.isSafeInteger(limit) && limit > 0) {
+          try { await consumeUsage(userId,'AI astrologer questions',limit); }
+          catch(error) { return send(res,429,{error:error.message}); }
+        }
+        const pages = await reportExcerpts(report.pdf,question,history);
+        if (!pages.length) return send(res,422,{error:'This PDF has no readable report text.'});
+        if (!await authorizeWalletUse(specialist,voice ? 'call' : 'chat')) return;
+        const reply = await explainSavedReport({question,language,specialist,title:savedReportTitle(report.type),pages,history,voice});
+        await saveReportChatTurn(userId,report.id,specialist,question,reply);
+        return send(res,200,{reply},{'Cache-Control':'no-store'});
+      } catch {
+        return send(res,503,{error:'The report explanation is temporarily unavailable. Please try again.'});
       }
     }
     const birthReportDownload=pathname.match(/^\/api\/birth-reports\/([a-f0-9-]{36})(\/download)?$/i);
     if(req.method==='GET' && birthReportDownload){
-      return sendIllustratedJob(res,byKundliJobId(currentUser.id,birthReportDownload[1]),birthReportDownload[2]);
+      const [,id,download] = birthReportDownload;
+      const job = byKundliJobId(currentUser.id,id);
+      if (job?.edition?.startsWith('illustrated-')) return sendIllustratedJob(res,job,download);
+      try {
+        const report = await loadProfileReport(currentUser.id,id,{includePdf:Boolean(download)});
+        if (!report) return send(res,404,{error:'Report unavailable. Start a new report.'});
+        if (!download) return send(res,200,{id,status:'ready',pages:report.pages});
+        res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':report.pdf.length,'Cache-Control':'no-store',
+          'Content-Disposition':reportDisposition(report.subjectName,catalogReportTitle(report.type))});
+        return res.end(report.pdf);
+      } catch {
+        return send(res,503,{error:'Your saved report is temporarily unavailable.'});
+      }
     }
 
     if (req.method==='POST' && pathname==='/api/kundli-edition') {
@@ -1647,6 +2036,7 @@ export function createServer() {
             kundliSources.set(sourceKey,operation);
             try{return await operation;}finally{kundliSources.delete(sourceKey);}
           },
+          archive:result=>saveProfileReport(currentUser.id,{...result,type:'premium-kundli',language}),
           save:pdf=>saveKundli(currentUser.id,language,pdf)
         });
         return send(res,202,{id:job.id,status:job.status});
@@ -1670,7 +2060,7 @@ export function createServer() {
       }
       if(!download)return send(res,200,{status:'ready',pages:entry.pages});
       res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':entry.pdf.length,
-        'Content-Disposition':`attachment; filename="astrovaish-kundli-${language}.pdf"`,'Cache-Control':'no-store'});
+        'Content-Disposition':reportDisposition(entry.subjectName || currentUser.name,'premium-kundli'),'Cache-Control':'no-store'});
       res.end(entry.pdf);
       return;
     }
@@ -1686,11 +2076,10 @@ export function createServer() {
         const chartLayout = validatedChartLayout(payload.chartLayout ?? preferences?.chartLayout);
         const report = await createPremiumReport({...payload,chartLayout});
         const id = randomUUID();
-        const safeName = report.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
         if (!(await userFromRequest(req))) return send(res,401,{error:'Sign in to continue.'});
         await rememberProcessorReference(currentUser.id,'astrologyapi-pdf',report.pdfUrl);
-        premiumReportCache.set(id, { ...report, userId:currentUser.id, safeName, createdAt: Date.now() });
-        return send(res, 200, { downloadUrl: `/api/premium-report/${id}`, filename: `astrovaish-${safeName}-premium-kundli.pdf`, pages: 150 });
+        premiumReportCache.set(id, { ...report, userId:currentUser.id, createdAt: Date.now() });
+        return send(res, 200, { downloadUrl: `/api/premium-report/${id}`, filename:reportFilename(report.name,'premium-kundli'), pages: 150 });
       } catch (error) {
         return send(res, 400, { error: error instanceof SyntaxError ? 'Invalid report request.' : error.message });
       }
@@ -1721,7 +2110,8 @@ export function createServer() {
         }
         const pdf = await buildRahuKetuPdf({name,birth,analysis,language,claude});
         const suffix=`rahu-ketu${language==='ta'?'-tamil':''}${claude?'-claude':''}-report`;
-        res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':`attachment; filename="astrovaish-${safeFilename(name)}-${suffix}.pdf"`,'Cache-Control':'no-store'}); res.end(pdf); return;
+        await saveProfileReport(currentUser.id,{id:randomUUID(),type:'rahu-ketu',language,subjectName:name,pdf});
+        res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':pdf.length,'Content-Disposition':reportDisposition(name,suffix),'Cache-Control':'no-store'}); res.end(pdf); return;
       } catch (error) {
         if(error instanceof TransitProviderUnavailable) return send(res,503,
           {error:'Transit calculations are temporarily unavailable. Please try again later.'},
@@ -1765,7 +2155,8 @@ export function createServer() {
         if (entry.job.failed) return send(res,502,{error:'The report provider could not finish your Wealth Report.'});
         if (!entry.job.pdfUrl) return send(res,202,{status:'processing',requestId:entry.id},{'Retry-After':'3'});
         const pdf = await downloadDivineWealth(entry.job);
-        res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="astrovaish-wealth-report.pdf"','Cache-Control':'no-store'});
+        await saveProfileReport(currentUser.id,{id:entry.id,type:'wealth',language,subjectName:name,pdf});
+        res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':reportDisposition(name,'wealth-and-finance'),'Cache-Control':'no-store'});
         return res.end(pdf);
       } catch (error) {
         if (error instanceof SyntaxError) return send(res,400,{error:'Invalid wealth report data.'});
@@ -1829,7 +2220,7 @@ export function createServer() {
             if (error.message.includes('Daily Predictions limit')) error.statusCode = 429;
             throw error;
           });
-          const [natal, transit] = await Promise.all([
+          const [natal, transit, dasha] = await Promise.all([
             savedNatalChart(currentUser.id,birth),
             cachedSavedForecast(`prediction-moon|${date}|${timeZone}`,async () => {
               const input = forecastTransitInput(window.start,timeZone);
@@ -1841,22 +2232,34 @@ export function createServer() {
               const response = await providerCall('planets',input);
               if (!response.ok || !Array.isArray(response.data)) throw new Error('Daily planetary positions are temporarily unavailable.');
               return response.data;
-            })
+            }),
+            cachedSavedForecast(`prediction-dasha|${currentUser.id}|${cacheKey(birth)}|${date}`,
+              () => providerCall('current_vdasha',birth)).then(result=>result.data).catch(()=>null)
           ]);
           const result = buildChartForecast({window,natal,dasha:null,schedule:[],samples:[{day:window.start,planets:transit.data}]});
           if (!result.moonSign || !result.checkpoints.length) throw new Error('Daily planetary positions are temporarily unavailable.');
-          return { forecast:result, ...predictionDetails(birth,window,result,transit.data,natal) };
+          const details = predictionDetails(birth,window,result,transit.data,natal);
+          const chart = chartContext(natal,dasha?.ok ? dasha.data : null);
+          const dashaLevels = (chart.current_vimshottari_dasha_levels || []).map(period=>({
+            level:period.level,planet:period.planet,start:period.start,end:period.end
+          }));
+          const personal = await personalizedPredictionCopy({
+            date,place:location.place || timeZone,birthMoon:result.moonSign,birthNakshatra:result.birthNakshatra,
+            natalContext:result.natalContext,today:details.lunar,currentDasha:dashaLevels,fallback:details
+          }).catch(()=>null);
+          if (!personal) return {forecast:result,...details};
+          return {forecast:result,...details,...personal};
         });
         const reading = {date,timeZone,...daily};
         const language = payload.language;
         if (language !== 'en' && appDisplayLanguages.includes(language) && process.env.SARVAM_API_KEY?.trim()) {
           const translate = text => cachedSavedForecast(`prediction-copy|${language}|${text}`,
             () => ensureChatLanguage(text,language)).then(({data}) => data);
-          const copy = [daily.headline,daily.action,daily.topics.career,daily.topics.love,daily.topics.emotion];
+          const copy = [daily.headline,daily.guidance,daily.action,daily.caution];
           const translated = await Promise.all(copy.map(translate)).catch(() => null);
           if (translated) {
-            const [headline,action,career,love,emotion] = translated;
-            Object.assign(reading,{headline,action,topics:{career,love,emotion},readingLanguage:language});
+            const [headline,guidance,action,caution] = translated;
+            Object.assign(reading,{headline,guidance,action,caution,readingLanguage:language});
           }
         }
         if (payload.includeTimings === false) return send(res,200,reading);
@@ -1936,9 +2339,11 @@ export function createServer() {
         if (!response.ok) return send(res, 502, { error: 'The completed PDF is temporarily unavailable.' });
         const pdf = Buffer.from(await response.arrayBuffer());
         if (pdf.subarray(0, 5).toString() !== '%PDF-') return send(res, 502, { error: 'The provider did not return a valid PDF.' });
+        await saveProfileReport(currentUser.id,{id:premiumDownload[1],type:'premium-kundli',
+          language:report.language || 'en',subjectName:report.name,pdf});
         res.writeHead(200, {
           'Content-Type': 'application/pdf', 'Content-Length': pdf.length,
-          'Content-Disposition': `attachment; filename="astrovaish-${report.safeName}-premium-kundli.pdf"`,
+          'Content-Disposition':reportDisposition(report.name,'premium-kundli'),
           'Cache-Control': 'no-store'
         });
         res.end(pdf);
@@ -1988,11 +2393,10 @@ export function createServer() {
         if (!results) return send(res, 409, { error: 'Run the chart calculation first. The PDF uses the displayed result and will not spend extra API credits.' });
         const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 80) : 'Astrovaish Client';
         const pdf = await buildKundliPdf({ name, birth, results });
-        const safeName = name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'kundli';
         res.writeHead(200, {
           'Content-Type': 'application/pdf',
           'Content-Length': pdf.length,
-          'Content-Disposition': `attachment; filename="astrovaish-${safeName}-kundli.pdf"`,
+          'Content-Disposition':reportDisposition(name,'kundli'),
           'Cache-Control': 'no-store'
         });
         res.end(pdf);
@@ -2026,8 +2430,23 @@ export function createServer() {
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/mantras\/[0-6]-108\.mp3$/.test(pathname)) {
       return streamMantra(req,res,pathname);
     }
+    if ((req.method === 'GET' || req.method === 'HEAD') && publicReportPreviews.has(pathname)) {
+      try {
+        const data = await readFile(path.join(root,'public',pathname.slice(1)));
+        const isPdf = pathname.endsWith('.pdf');
+        res.writeHead(200,{
+          'Content-Type':isPdf ? 'application/pdf' : 'image/webp',
+          'Content-Length':data.length,
+          ...(isPdf ? {'Content-Disposition':`attachment; filename="astrovaish-sample-${path.basename(pathname)}"`} : {}),
+          'Cache-Control':'public, max-age=3600'
+        });
+        return res.end(req.method === 'HEAD' ? undefined : data);
+      } catch {
+        return send(res,404,{error:'Report preview not found.'});
+      }
+    }
     const isArtwork = ['/audio/meera-ringback.wav','/audio/meera-hold.wav','/audio/meera-hold.mp3','/audio/astrovaish-call-hold.mp3'].includes(pathname) || siteArtwork.has(pathname) || /^\/mantras\/[0-6]\.mp3$/.test(pathname);
-    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/app-language.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
     const filename = sitePages.get(pathname) ?? pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
@@ -2045,6 +2464,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.PORT) || 3000;
   if (process.env.RAILWAY_ENVIRONMENT && !process.env.DATABASE_URL) {
     throw new Error('Connect a PostgreSQL database before enabling Astrovaish customer accounts.');
+  }
+  if (usingPersistentAccounts()) {
+    const resumePaidReports = ()=>reportPurchases.readyToFulfill()
+      .then(purchases=>purchases.forEach(preparePurchasedReport))
+      .catch(error=>console.error('Paid report queue unavailable:',error.name));
+    resumePaidReports();
+    setInterval(resumePaidReports,60_000).unref();
   }
   const host = process.env.RAILWAY_ENVIRONMENT ? '0.0.0.0' : '127.0.0.1';
   createServer().listen(port, host, () => console.log(`AstroVaish test page listening on ${host}:${port}`));

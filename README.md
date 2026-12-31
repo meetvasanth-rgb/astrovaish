@@ -24,6 +24,18 @@ The homepage and birth-details form remain open to every visitor. When a visitor
 
 The old preview Basic Authentication gate is optional. Set `ENABLE_PREVIEW_AUTH=true` only when you deliberately want the entire website hidden behind `PREVIEW_USER` and `PREVIEW_PASSWORD`.
 
+## Live Razorpay checkout for website reports
+
+In the Astrovaish Railway service, set `RAZORPAY_LIVE_KEY_ID` and `RAZORPAY_LIVE_KEY_SECRET` from the activated Razorpay account in Live Mode. In the same dashboard, configure `https://astrovaish.com/api/razorpay/webhook` for `payment.captured` and `refund.processed`. Set the webhook secret as `RAZORPAY_LIVE_WEBHOOK_SECRET` in Railway and confirm automatic payment capture in Razorpay before setting `ASTROVAISH_RAZORPAY_LIVE_MODE=true`.
+
+Checkout reads its prices from Admin Pricing. A captured website payment creates the purchased PDF and saves it in the customer’s My reports library. Basic Horoscope and Basic Horoscope Matching bypass checkout.
+
+## Website consultation credits
+
+The website wallet uses the configured Live Razorpay account and its existing signed webhook for capture and refund events. Enable website text-chat billing with `ASTROVAISH_WALLET_ENABLED=true`. Website call billing has a separate `ASTROVAISH_WALLET_CALLS_ENABLED` switch. The installed apps continue to use their free chat and call flows while native purchases are deferred.
+
+Text chat charges the Admin rate on the first accepted message in each 60-second window. Idle minutes are skipped. A wallet top-up becomes spendable only after Razorpay confirms capture. Credits are redeemable for Astrovaish consultations.
+
 ## Razorpay Test Mode for Birth Reports
 
 Set `ASTROVAISH_RAZORPAY_TEST_MODE=true` and provide `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, and a comma-separated `RAZORPAY_TEST_CUSTOMERS` list of signed-in account emails. The key ID must start with `rzp_test_`. Store the secrets in Railway variables. Test checkout is for the website and produces a marked sample PDF with fictional birth details.

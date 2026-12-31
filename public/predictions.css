@@ -8,7 +8,6 @@
   padding-top: clamp(18px, 3.5vw, 44px);
   font: 400 var(--prediction-body-size)/1.5 var(--prediction-font);
 }
-#predictions-page h1,
 #predictions-page h2,
 #predictions-page h3 { margin: 0; font-family: inherit; font-weight: 600; line-height: 1.25; letter-spacing: 0; }
 #predictions-page h2 { font-size: var(--prediction-title-size); }
@@ -30,17 +29,6 @@
 #predictions-page #prediction-sign-in { background: var(--accent); border-color: var(--accent); color: #fff; }
 #predictions-page summary { width: fit-content; max-width: 100%; color: var(--accent); cursor: pointer; font-size: var(--prediction-label-size); font-weight: 600; }
 #predictions-page a { color: var(--accent); }
-.prediction-header {
-  min-height: 134px;
-  display: grid;
-  align-content: center;
-  padding: clamp(18px, 4vw, 42px);
-  color: var(--on-dark);
-  border-radius: 17px;
-  background: radial-gradient(ellipse at right, #614127, var(--dark) 72%);
-}
-.prediction-header h1 { color: var(--gold); font-size: clamp(1.75rem, 4vw, 2.5rem); }
-.prediction-header p { margin: 8px 0 0; color: var(--on-dark); }
 .prediction-grid, .prediction-column { display: grid; gap: 14px; align-content: start; }
 .prediction-grid { margin-top: 14px; grid-template-columns: minmax(0, 1.25fr) minmax(0,1fr); }
 .prediction-card { min-width: 0; padding: clamp(16px, 3vw, 25px); border: 1px solid var(--line); border-radius: 15px; background: var(--paper); }

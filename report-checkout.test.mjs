@@ -53,7 +53,8 @@ test('Razorpay test checkout uses Admin prices and unlocks only the buyer’s ca
   const catalog = async headers=>(await call('/api/report-catalog',{headers})).json()['vedic-life'];
   assert.equal((await catalog(buyer)).amount,499);
   assert.equal((await catalog(buyer)).testCheckout,true);
-  assert.equal((await catalog({})).amount,0);
+  assert.equal((await catalog({})).requiresPayment,true);
+  assert.ok(!(await catalog({})).amount);
   const native = {...buyer,'user-agent':'Mozilla AstrovaishIOS/1'};
   assert.equal((await catalog(native)).testCheckout,undefined);
   process.env.RAZORPAY_TEST_KEY_ID='rzp_live_fixture';

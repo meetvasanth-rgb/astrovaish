@@ -1,5 +1,11 @@
 const ORIGIN = 'https://pdf.divineapi.com';
-const LANGUAGES = { en:'en', ta:'tm', hi:'hi' };
+const LANGUAGES = {en:'en',ta:'tm',hi:'hi',ml:'ml',te:'tl'};
+const regionalBranding = {
+  ml:{bio:'Astrovaish നൽകുന്ന വ്യക്തിഗത വൈദിക ജ്യോതിഷ റിപ്പോർട്ട്.',
+    titles:{'vedic-life-report':'സമ്പൂർണ്ണ ജാതകം','wealth-finance-report':'സമ്പത്തും ധനകാര്യവും','marriage-love-life-report':'വിവാഹവും കുടുംബവും'}},
+  te:{bio:'Astrovaish అందించే వ్యక్తిగత వైదిక జ్యోతిష నివేదిక.',
+    titles:{'vedic-life-report':'పూర్తి జాతకం','wealth-finance-report':'సంపద, ఆర్థిక వ్యవహారాలు','marriage-love-life-report':'వివాహం, కుటుంబం'}}
+};
 const MAX_PDF_BYTES = 30 * 1024 * 1024;
 
 export function divineWealthConfigured(env = process.env) {
@@ -56,7 +62,9 @@ export function startDivineDoshas(profile,env=process.env,fetchImpl=fetch) {
 
 async function startDivineReport({ birth, name, gender, language },reportType,reportName,env,fetchImpl) {
   if (!divineWealthConfigured(env)) throw new Error('The Wealth Report service is not configured yet.');
-  if (!Object.hasOwn(LANGUAGES,language)) throw new Error('Choose English, Tamil or Hindi.');
+  if (!Object.hasOwn(LANGUAGES,language)) throw new Error('Choose a supported report language.');
+  const branding = regionalBranding[language];
+  const localizedTitle = branding?.titles[reportType];
   if (!birth.place || !['male','female'].includes(gender)) throw new Error('Save your birthplace and gender to create the Wealth Report.');
   const {day,month,year,hour,min,place,lat,lon,tzone} = birth;
   const result = await requestReport(ORIGIN+'/api/v1/reports/generate',{
@@ -69,9 +77,9 @@ async function startDivineReport({ birth, name, gender, language },reportType,re
       company_name:'Astrovaish',company_url:'https://astrovaish.com',
       company_email:env.ASTROVAISH_COMPANY_EMAIL || 'contact@astrovaish.com',
       company_mobile:env.DIVINEAPI_COMPANY_MOBILE?.trim() || '',
-      company_bio:'Personal Vedic astrology reports from Astrovaish.',
+      company_bio:branding?.bio ?? 'Personal Vedic astrology reports from Astrovaish.',
       footer_text:'Astrovaish',logo_url:'https://astrovaish.com/assets/report/ganesha-cover.png',
-      report_name:reportName, background_color:'#FFFFFF',
+      report_name:localizedTitle ? 'Astrovaish · '+localizedTitle : reportName, background_color:'#FFFFFF',
       theme_color:'#9C681E', heading_color:'#514036', text_primary_color:'#433B35', text_secondary_color:'#62564D'
     })
   },fetchImpl);

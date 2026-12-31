@@ -15,23 +15,27 @@ export const reportPurchaseSchema = `
     pdf bytea,
     UNIQUE (user_id, report, language, identity, key_id)
   );
+  ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS report_profile jsonb;
+  ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfilled_at timestamptz;
+  ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfillment_after timestamptz;
+  ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfillment_attempts integer NOT NULL DEFAULT 0;
 `;
 
 const purchaseFields = `id, user_id AS "userId", report, language, identity, chart_layout AS "chartLayout",
-  amount, key_id AS "keyId", order_id AS "orderId", payment_id AS "paymentId", refunded`;
+  amount, key_id AS "keyId", order_id AS "orderId", payment_id AS "paymentId", refunded, fulfilled_at AS "fulfilledAt"`;
 
 export function createReportPurchaseStore(getPool) {
   const purchases = new Map();
 
   async function reserve(data) {
     const pool = getPool();
-    const {id,userId,report,language,identity,chartLayout,amount,keyId} = data;
+    const {id,userId,report,language,identity,chartLayout,amount,keyId,profile=null} = data;
     if (pool) {
       const {rows} = await pool.query(`INSERT INTO astrovaish_report_purchases
-        (id, user_id, report, language, identity, chart_layout, amount, key_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        (id, user_id, report, language, identity, chart_layout, amount, key_id, report_profile)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
         ON CONFLICT (user_id,report,language,identity,key_id) DO UPDATE SET identity=EXCLUDED.identity
-        RETURNING ${purchaseFields}`, [id,userId,report,language,identity,chartLayout,amount,keyId]);
+        RETURNING ${purchaseFields}`, [id,userId,report,language,identity,chartLayout,amount,keyId,profile]);
       return rows[0];
     }
     const existing = [...purchases.values()].find(purchase => purchase.userId===userId && purchase.report===report &&
@@ -100,7 +104,7 @@ export function createReportPurchaseStore(getPool) {
   async function recordRefund(id,paymentId) {
     const pool = getPool();
     if (pool) {
-      await pool.query(`UPDATE astrovaish_report_purchases SET payment_id=$2, refunded=true, pdf=NULL
+      await pool.query(`UPDATE astrovaish_report_purchases SET payment_id=$2, refunded=true, pdf=NULL, report_profile=NULL
         WHERE id=$1 AND (payment_id IS NULL OR payment_id=$2)`, [id,paymentId]);
     } else {
       const purchase = purchases.get(id);
@@ -108,6 +112,7 @@ export function createReportPurchaseStore(getPool) {
         purchase.paymentId = paymentId;
         purchase.refunded = true;
         delete purchase.pdf;
+        delete purchase.profile;
       }
     }
   }
@@ -128,9 +133,62 @@ export function createReportPurchaseStore(getPool) {
     if (purchase?.userId===userId && purchase.paymentId && !purchase.refunded) return purchase.pdf ??= pdf;
   }
 
+  async function claimFulfillment(id) {
+    const pool = getPool();
+    if (pool) return (await pool.query(`UPDATE astrovaish_report_purchases
+      SET fulfillment_after=now()+interval '30 minutes', fulfillment_attempts=fulfillment_attempts+1
+      WHERE id=$1 AND payment_id IS NOT NULL AND NOT refunded AND fulfilled_at IS NULL
+        AND report_profile IS NOT NULL AND (fulfillment_after IS NULL OR fulfillment_after<=now())
+      RETURNING report_profile AS profile`,[id])).rows[0]?.profile;
+    const purchase = purchases.get(id);
+    if (!purchase?.profile || !purchase.paymentId || purchase.refunded || purchase.fulfilledAt || purchase.fulfillmentAfter>Date.now()) return;
+    purchase.fulfillmentAfter = Date.now()+30*60_000;
+    purchase.fulfillmentAttempts = (purchase.fulfillmentAttempts ?? 0)+1;
+    return purchase.profile;
+  }
+
+  async function finishFulfillment(id,result,saveMemoryReport) {
+    const pool = getPool();
+    if (pool) {
+      if (!result) {
+        await pool.query(`UPDATE astrovaish_report_purchases SET fulfillment_after=now()+interval '1 minute' WHERE id=$1`,[id]);
+        return;
+      }
+      await pool.query(`WITH purchase AS (
+          UPDATE astrovaish_report_purchases SET fulfilled_at=now(), report_profile=NULL, fulfillment_after=NULL
+          WHERE id=$1 AND NOT refunded AND payment_id IS NOT NULL AND fulfilled_at IS NULL
+          RETURNING id,user_id,report,language
+        )
+        INSERT INTO astrovaish_profile_reports(user_id,id,type,language,subject_name,pages,pdf)
+        SELECT user_id,id,report,language,$2,$3,$4 FROM purchase ON CONFLICT(user_id,id) DO NOTHING`,
+      [id,result.subjectName,result.pages,result.pdf]);
+      return;
+    }
+    const purchase = purchases.get(id);
+    if (!purchase || purchase.refunded || purchase.fulfilledAt) return;
+    if (!result) {
+      purchase.fulfillmentAfter = Date.now()+60_000;
+      return;
+    }
+    await saveMemoryReport(purchase.userId,{...result,id,type:purchase.report,language:purchase.language});
+    purchase.fulfilledAt = new Date();
+    delete purchase.profile;
+    delete purchase.fulfillmentAfter;
+  }
+
+  async function readyToFulfill() {
+    const pool = getPool();
+    if (pool) return (await pool.query(`SELECT ${purchaseFields} FROM astrovaish_report_purchases
+      WHERE payment_id IS NOT NULL AND NOT refunded AND fulfilled_at IS NULL AND report_profile IS NOT NULL
+      AND fulfillment_attempts<3 AND (fulfillment_after IS NULL OR fulfillment_after<=now())
+      ORDER BY fulfillment_after NULLS FIRST LIMIT 4`)).rows;
+    return [...purchases.values()].filter(purchase=>purchase.paymentId && purchase.profile && !purchase.refunded &&
+      !purchase.fulfilledAt && (purchase.fulfillmentAttempts ?? 0)<3 && !(purchase.fulfillmentAfter>Date.now())).slice(0,4);
+  }
+
   function forget(userId) {
     for (const [id,purchase] of purchases) if (purchase.userId===userId) purchases.delete(id);
   }
 
-  return {reserve,owned,forOrder,claimOrder,finishOrder,recordCapture,recordRefund,loadPdf,savePdf,forget};
+  return {reserve,owned,forOrder,claimOrder,finishOrder,recordCapture,recordRefund,loadPdf,savePdf,claimFulfillment,finishFulfillment,readyToFulfill,forget};
 }

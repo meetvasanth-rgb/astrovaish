@@ -3,12 +3,35 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSession, registerUser, saveBirthProfile } from './auth.mjs';
 import { createServer } from './server.mjs';
-import { startDivineWealth } from './wealth-report.mjs';
+import { startDivineWealth, startDivineLife, startDivineMarriage } from './wealth-report.mjs';
 
 const birth = { day:12,month:3,year:1985,hour:9,min:40,lat:13.08,lon:80.27,tzone:5.5,place:'Chennai, India' };
 const env = { DIVINEAPI_ACCESS_TOKEN:'sample-token',DIVINEAPI_API_KEY:'sample-key',DIVINEAPI_COMPANY_MOBILE:'' };
 const statusUrl = 'https://pdf.divineapi.com/api/v1/reports/sample/status?token=private';
 const pdfUrl = 'https://pdf.divineapi.com/reports/pdfs/sample.pdf?token=private';
+
+test('Full Horoscope, Wealth and Marriage request native Malayalam and Telugu from the Vedic PDF API',async ()=>{
+  for (const [language,code,script] of [['ml','ml',/\p{Script=Malayalam}/u],['te','tl',/\p{Script=Telugu}/u]]) {
+    const profile = {birth,name:'Demo Reader',gender:'male',language};
+    for (const [type,generate] of [
+      ['vedic-life-report',startDivineLife],['wealth-finance-report',startDivineWealth],
+      ['marriage-love-life-report',startDivineMarriage]
+    ]) {
+      const job = await generate(profile,env,async (url,options)=>{
+        const payload = JSON.parse(options.body);
+        assert.equal(payload.report_type,type);
+        assert.equal(payload.lan,code);
+        assert.equal(payload.remedy,type==='vedic-life-report');
+        assert.match(payload.report_name,script);
+        assert.match(payload.company_bio,script);
+        return Response.json({status:'completed',pdfUrl});
+      });
+      assert.deepEqual(job,{pdfUrl});
+    }
+  }
+  await assert.rejects(startDivineWealth({birth,name:'Demo Reader',gender:'male',language:'kn'},env,
+    async ()=>assert.fail('Unsupported languages should not start a provider request')),/supported report language/);
+});
 
 test('DivineAPI uses live server credentials and rejects status URLs on untrusted hosts', async () => {
   await assert.rejects(startDivineWealth({birth,name:'Demo Reader',gender:'male',language:'ta'},env,async (url,options) => {
@@ -70,7 +93,7 @@ test('wealth reports stay private and rechecking a report reuses a single vendor
   const session=await createSession(user.id);
   const cookie=`astrovaish_session=${session.token}`;
   assert.equal((await request(cookie)).status,409);
-  await saveBirthProfile(user.id,{name:'Sample Reader',gender:'male',birth});
+  await saveBirthProfile(user.id,{name:'Sample Reader மீரா',gender:'male',birth});
   const pending=await request(cookie);
   assert.equal(pending.status,202);
   assert.doesNotMatch(pending.body,/divineapi\.com|token=private/);
@@ -79,6 +102,8 @@ test('wealth reports stay private and rechecking a report reuses a single vendor
   const report=await request(cookie,{language:'en',requestId});
   assert.equal(report.status,200);
   assert.equal(report.headers['Content-Type'],'application/pdf');
+  assert.match(report.headers['Content-Disposition'],/^attachment; filename="sample-reader-astrovaish-wealth-and-finance\.pdf"; filename\*=UTF-8''/);
+  assert.equal(decodeURIComponent(report.headers['Content-Disposition'].split("UTF-8''")[1]),'sample-reader-மீரா-astrovaish-wealth-and-finance.pdf');
   assert.match(report.body.toString(),/^%PDF-/);
   assert.equal((await request(cookie)).status,200);
   assert.equal(starts,1);

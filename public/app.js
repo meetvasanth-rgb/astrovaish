@@ -142,7 +142,10 @@ kundliButton.addEventListener('click', async () => {
 
 async function downloadResponse(response, filename) {
   if (!response.ok) { const data=await response.json().catch(()=>({})); throw new Error(data.error||'The report could not be downloaded.'); }
-  const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=filename; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const disposition=response.headers.get('Content-Disposition') ?? '';
+  const encodedName=disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const downloadName=encodedName ? decodeURIComponent(encodedName) : disposition.match(/filename="([^"]+)"/i)?.[1] || filename;
+  const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download=downloadName; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
 kundliDownload.addEventListener('click', async () => {

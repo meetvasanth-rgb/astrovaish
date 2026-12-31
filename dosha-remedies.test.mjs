@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { PDFDict, PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import { setTimeout as delay } from 'node:timers/promises';
 import { registerUser,createSession,saveBirthProfile,loadDoshaScreening } from './auth.mjs';
+import { doshaFinding } from './dosha-remedies.mjs';
 import { createIllustratedReport } from './illustrated-reports.mjs';
 import { readPages } from './divine-life-report.mjs';
 import { createServer } from './server.mjs';
@@ -85,6 +86,25 @@ test('Doshas & Remedies keeps one verified finding and its remedy together and s
   }),/could not verify every dosha result/);
 });
 
+test('regional Doshas localize every known practice and temple while preserving status and source URLs',()=>{
+  for (const [language,script] of [['ml',/\p{Script=Malayalam}/u],['te',/\p{Script=Telugu}/u]]) {
+    for (const [key,terms] of Object.entries({pitru:'Shraddha Rudrabhishekam',mangal:'Hanuman red lentil',
+      kaalSarpa:'Shiva mantra Abhishek',sadeSati:'Shani sesame'})) {
+      const finding=doshaFinding(key,'present',language,terms);
+      assert.match(finding.name,script);
+      assert.match(finding.description,script);
+      for (const text of finding.remedies) assert.match(text,script);
+      assert.deepEqual(finding.temples.map(temple=>temple.url),doshaTemples[key].map(temple=>temple.url));
+      assert.match(finding.templePhoto.caption[language],script);
+      for (const temple of finding.temples) {
+        assert.match(temple.title,script);
+        assert.match(temple.practice,script);
+      }
+      assert.equal(doshaFinding(key,'review',language,terms).remedies.length,0);
+    }
+  }
+});
+
 test('a reading with no indicated doshas omits the remedy sections', async () => {
   const result = await createIllustratedReport('doshas-remedies',{...profile,chartLayout:'south'},'en',{
     env,fetchImpl:await fixture('Absent','Absent')
@@ -161,7 +181,7 @@ test('Birth Reports and Admin can generate and download Doshas & Remedies', asyn
     assert.equal(status.status,'ready',JSON.stringify(status));
     const download = await request(job+'/download',headers);
     assert.equal(download.status,200);
-    assert.match(download.headers['Content-Disposition'],new RegExp(`astrovaish-doshas-remedies-${language}\\.pdf`));
+    assert.equal(download.headers['Content-Disposition'],'attachment; filename="sample-reader-astrovaish-doshas-and-remedies.pdf"');
     const pages = await readPages(download.body);
     assert.equal(pages.length,status.pages);
     const expected = language==='ta' ? 'பரிகாரம்' : 'उपाय';

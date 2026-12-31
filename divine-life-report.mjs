@@ -1,3 +1,4 @@
+import { registerReportBodyFonts, reportBodyFonts } from './report-body-fonts.mjs';
 import PDFKit from 'pdfkit';
 import { PDFDocument } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +51,7 @@ function findLifeSection(pages,type) {
   });
 }
 
-export async function readPages(bytes,signal) {
+export async function readPages(bytes,signal,{includePositions=false}={}) {
   const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,useSystemFonts:false,verbosity:0});
   try {
@@ -69,6 +70,7 @@ export async function readPages(bytes,signal) {
       }
       pages.push([...rows].sort(([a],[b])=>b-a).map(([y,items])=>({
         y, size:Math.max(...items.map(item=>item.height||0)),text:items.map(item=>item.str).join(' ').replaceAll('\0',''),
+        ...(includePositions ? {items:items.map(item=>({text:item.str,x:item.transform[4]})).sort((a,b)=>a.x-b.x)} : {}),
         columns:(from,to)=>compact(items.filter(item=>item.transform[4]>=from&&item.transform[4]<to).map(item=>item.str).join(''))
       })));
     }
@@ -143,7 +145,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   const next=periods.find(row=>row.start===current.end);
   const {width,height}=source.getPage(forecastIndex<0?1:forecastIndex).getSize();
   const doc=new PDFKit({size:[width,height],margin:0,autoFirstPage:false});
-  doc.registerFont('Tamil',asset('fonts/NotoSansTamil-Regular.ttf'));
+  registerReportBodyFonts(doc);
   doc.registerFont('Bold',asset('fonts/NotoSansTamil-Bold.ttf'));
   const chunks=[];
   doc.on('data',chunk=>chunks.push(chunk));
@@ -154,7 +156,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   const left=30, bodyWidth=width-60;
   const brown='#514036', ink='#433B35', gold='#9C681E';
   const heading='முக்கிய தசா காலங்கள்', forecast=month+' முன்னறிவிப்பு';
-  const addText=(value,x,y,size=11,bold=false,w=bodyWidth)=>doc.font(bold?'Bold':'Tamil').fontSize(size).fillColor(bold?brown:ink).text(value,x,y,{width:w,lineGap:4});
+  const addText=(value,x,y,size=11,bold=false,w=bodyWidth)=>doc.font(bold?'Bold':reportBodyFonts.ta).fontSize(size).fillColor(bold?brown:ink).text(value,x,y,{width:w,lineGap:4});
   const footer=()=>{
     doc.moveTo(57,height-44).lineTo(width-57,height-44).lineWidth(.7).strokeColor('#000000').stroke();
     doc.font('Times-Roman').fontSize(7).fillColor('#262626').text('Astrovaish',57,height-40);
@@ -277,7 +279,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   addArt('full-horoscope',56,bannerWidth,149);
   doc.font('Times-Bold').fontSize(23).fillColor(brown).text('Astrovaish Full Horoscope',left,doc.y+18,{width:bodyWidth,align:'center'});
   doc.font('Bold').fontSize(16).fillColor(brown).text(profile.name,left+18,doc.y+18,{width:bodyWidth-36,align:'center',lineGap:4});
-  doc.font('Tamil').fontSize(10).fillColor(ink)
+  doc.font(reportBodyFonts.ta).fontSize(10).fillColor(ink)
     .text(`${label(Date.UTC(birth.year,birth.month-1,birth.day))} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`,
       left+18,doc.y+10,{width:bodyWidth-36,align:'center'});
   doc.text(birth.place,left+18,doc.y+4,{width:bodyWidth-36,align:'center',lineGap:4});

@@ -11,11 +11,12 @@ const jobs=new Map();
 const jobLimit=4;
 const jobLanguages=Object.keys(annualCopy);
 
-export function kundliIdentity(profile,language,edition){
+export function kundliIdentity(profile,language,edition,upgradePrice){
   const {name,gender,birth,partner,chartLayout}=profile;
   const version=language==='ta'?`ta-${TAMIL_LAYOUT_VERSION}-${edition??'full'}`:VERSION;
   const identity = partner ? [version,name,gender,birth,partner] : [version,name,gender,birth];
   if(chartLayout) identity.push(chartLayout);
+  if(upgradePrice) identity.push([upgradePrice.regularPaise,upgradePrice.offerPaise]);
   return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 
@@ -37,7 +38,7 @@ export function cancelKundliJobs(userId){
 
 export function startKundliJob(userId,language,profile,services){
   const slot=`${userId}|${language}`;
-  const identity=kundliIdentity(profile,language,services.edition);
+  const identity=kundliIdentity(profile,language,services.edition,services.upgradePrice);
   const prior=jobs.get(slot);
   if(prior?.status==='running'){
     if(prior.identity!==identity||prior.edition!==services.edition)throw new Error('A Kundli in this language is already being prepared.');
@@ -46,15 +47,18 @@ export function startKundliJob(userId,language,profile,services){
   if([...jobs.values()].filter(job=>job.status==='running').length>=jobLimit)throw new Error('Kundli generation is busy. Please try again shortly.');
   const controller=new AbortController();
   const chapterOnly=services.edition==='chapter-1';
-  const job={id:randomUUID(),identity,language,chapterOnly,edition:services.edition,controller,status:'running'};
+  const job={id:randomUUID(),identity,language,chapterOnly,edition:services.edition,controller,status:'running',subjectName:profile.name};
   jobs.set(slot,job);
-  const expiry=setTimeout(()=>controller.abort(),(language==='ta'?25:12)*60_000);
+  const localizedMatching = services.edition==='illustrated-matching' && ['ml','te'].includes(language);
+  const expiry=setTimeout(()=>controller.abort(),(language==='ta' || localizedMatching ? 25 : 12)*60_000);
   expiry.unref();
   (async()=>{
     try{
       const result=services.generate ? await services.generate(controller.signal) : await generateKundli();
       controller.signal.throwIfAborted();
-      if(services.save)await services.save({identity,id:job.id,...result});
+      const completed={identity,id:job.id,subjectName:job.subjectName,...result};
+      if(services.archive)await services.archive(completed);
+      if(services.save)await services.save(completed);
       else job.pdf=result.pdf;
       job.pages=result.pages;
       job.status='ready';

@@ -1,8 +1,10 @@
+import { registerReportBodyFonts, reportBodyFonts } from './report-body-fonts.mjs';
 import PDFKit from 'pdfkit';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { nakshatraFromLongitude, prokeralaBirthParams, prokeralaGet, prokeralaPlanetRows } from './prokerala.mjs';
+import { regionalBasicChart } from './basic-report-regional-copy.mjs';
 import { signNames } from './kundli-timeline.mjs';
 import { taStar } from './rahu-ketu-report.mjs';
 
@@ -72,7 +74,9 @@ export function moonBirthLabels(moon) {
   return {
     en:[moon.sign,moon.nakshatra,String(moon.pada)],
     ta:[signNames[moon.sign],taStar(moon.nakshatra),String(moon.pada)],
-    hi:[signsHindi[signs.indexOf(moon.sign)],starsHindi[starIndex],String(moon.pada)]
+    hi:[signsHindi[signs.indexOf(moon.sign)],starsHindi[starIndex],String(moon.pada)],
+    ...Object.fromEntries(Object.entries(regionalBasicChart).map(([language,{terms}])=>
+      [language,[terms[moon.sign],terms[moon.nakshatra],String(moon.pada)]]))
   };
 }
 
@@ -100,6 +104,7 @@ function addIllustration(doc,[filename,credit],height=120) {
 
 async function reflowChapter(rows, continuation, art) {
   const doc = new PDFKit({size:'A4',margin:52});
+  registerReportBodyFonts(doc);
   const chunks = [];
   const output = new Promise((resolve,reject)=>{
     doc.on('data',chunk=>chunks.push(chunk));
@@ -121,7 +126,7 @@ async function reflowChapter(rows, continuation, art) {
     }
   }
   for (const paragraph of paragraphs) {
-    doc.font('Helvetica').fontSize(paragraph.size+2).fillColor('#384a4e').text(paragraph.text,{width,lineGap:4});
+    doc.font(reportBodyFonts.en).fontSize(paragraph.size+2).fillColor('#384a4e').text(paragraph.text,{width,lineGap:4});
     doc.moveDown(.6);
   }
   doc.end();

@@ -13,9 +13,18 @@ export function razorpayTestConfig(env = process.env) {
   return {keyId,secret,webhookSecret,testers};
 }
 
+export function razorpayLiveConfig(env = process.env) {
+  const keyId = env.RAZORPAY_LIVE_KEY_ID?.trim();
+  const secret = env.RAZORPAY_LIVE_KEY_SECRET?.trim();
+  const webhookSecret = env.RAZORPAY_LIVE_WEBHOOK_SECRET?.trim();
+  if (env.ASTROVAISH_RAZORPAY_LIVE_MODE !== 'true' || !/^rzp_live_[A-Za-z0-9]+$/.test(keyId ?? '') ||
+      !secret || !webhookSecret) return null;
+  return {keyId,secret,webhookSecret};
+}
+
 export function checkoutForBrowser(req, user, config) {
-  if (!config || !user?.email || /\bAstrovaish(?:Android|IOS)\//i.test(req.headers?.['user-agent'] ?? '')) return false;
-  return config.testers.includes(user.email.toLowerCase());
+  if (!config || !user || /\bAstrovaish(?:Android|IOS)\//i.test(req.headers?.['user-agent'] ?? '')) return false;
+  return !config.testers || Boolean(user.email && config.testers.includes(user.email.toLowerCase()));
 }
 
 export function validRazorpaySignature(secret, body, signature) {
@@ -31,7 +40,7 @@ async function razorpayRequest(config, path, body) {
     body:body ? JSON.stringify(body) : undefined,
     redirect:'error',signal:AbortSignal.timeout(8000)
   });
-  if (!response.ok) throw new Error('Razorpay Test Mode is temporarily unavailable. Try again.');
+  if (!response.ok) throw new Error('Razorpay is temporarily unavailable. Try again.');
   return response.json();
 }
 

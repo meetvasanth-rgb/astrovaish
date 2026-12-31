@@ -78,10 +78,28 @@ test('Meera keeps yearly text sections and preserves the verified family timing'
   const spoken = await createMeeraReply({...input,question:voiceQuestion,voice:true},{CLAUDE_API_KEY:'test-key'},async (_url,options) => {
     const {system} = JSON.parse(options.body);
     assert.match(system,/Avoid headings, lists and abbreviations/);
+    assert.match(system,/not an announcer, lecturer, report reader or motivational speaker/);
+    assert.match(system,/calm and gently reassuring/);
+    assert.match(system,/Do not add giggles, laughter, sighs or dramatic reactions/);
+    assert.match(system,/Give one idea at a time/);
+    assert.match(system,/no more than two and vary them across turns/);
     assert.doesNotMatch(system,/give each area its own section/);
     return Response.json({content:[{type:'text',text:'Focus on one change at work.'}]});
   });
   assert.equal(spoken,'Focus on one change at work.');
+
+  const tamilSpoken = await createMeeraReply({...input,question:'வேலை மாறலாமா?',voice:true,language:'ta'},
+    {CLAUDE_API_KEY:'test-key'},async (_url,options) => {
+      const {system} = JSON.parse(options.body);
+      assert.match(system,/respectful “நீங்க” and “உங்க”/);
+      assert.match(system,/“இருக்கீங்க”, “சொல்லுங்க”, “பாத்துட்டு”, “ஆனா”/);
+      assert.match(system,/“job”, “career” or “plan”/);
+      assert.match(system,/Never use “டா”, “டி”, “மச்சான்”/);
+      assert.match(system,/silently check whether someone would naturally say it aloud/);
+      assert.match(system,/Preserve the verified chart calculations and interpretation/);
+      return Response.json({content:[{type:'text',text:'சரி, கொஞ்சம் பாத்துட்டு பேசலாம்.'}]});
+    });
+  assert.equal(tamilSpoken,'சரி, கொஞ்சம் பாத்துட்டு பேசலாம்.');
 });
 
 test('voice rapport uses the caller name once when the server schedules it', async () => {

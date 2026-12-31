@@ -6,11 +6,19 @@ const placeStatus = document.querySelector('#place-status');
 const status = document.querySelector('#test-status');
 const download = document.querySelector('#test-download');
 function updateReportSelection() {
+  const report = form.elements.report.value;
+  const language = form.elements.language;
+  const extended = report !== 'kundli';
+  for (const option of language.options) {
+    option.hidden = option.disabled = ['ml','te'].includes(option.value) && !extended;
+  }
+  if (language.selectedOptions[0]?.disabled) language.value = 'ta';
   download.hidden = true;
   download.removeAttribute('href');
   status.textContent = '';
 }
 form.elements.language.addEventListener('change',updateReportSelection);
+form.elements.report.addEventListener('change',updateReportSelection);
 updateReportSelection();
 
 async function request(path, options) {
@@ -142,7 +150,7 @@ form.addEventListener('submit', async event => {
       body:JSON.stringify({...profile,language,report,chartLayout:values.get('chartLayout')})
     });
     const job = `/admin/kundli/jobs/${result.id}`;
-    const deadline = Date.now() + (language==='ta'?26:13) * 60_000;
+    const deadline = Date.now() + (language==='ta' || report==='matching' && ['ml','te'].includes(language) ? 26 : 13) * 60_000;
     while (result.status === 'running' && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve,3500));
       result = await request(job);
@@ -151,7 +159,7 @@ form.addEventListener('submit', async event => {
     download.href = job + '/download';
     download.hidden = false;
     status.className = 'form-message success';
-    status.textContent = `${person}’s ${{en:'English',ta:'Tamil',hi:'Hindi'}[language]} ${title} is ready (${result.pages} pages).`;
+    status.textContent = `${person}’s ${{en:'English',ta:'Tamil',hi:'Hindi',ml:'Malayalam',te:'Telugu'}[language]} ${title} is ready (${result.pages} pages).`;
   } catch (error) {
     status.className = 'form-message error';
     status.textContent = error.message
