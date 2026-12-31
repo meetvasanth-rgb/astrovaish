@@ -67,7 +67,7 @@ const speechAssets = new Map([['/vendor/fvad.js','text/javascript; charset=utf-8
 const chartCache = new Map();
 const premiumReportCache = new Map();
 const kundliSources = new Map();
-const matchingSources = new Map();
+const providerReportSources = new Map();
 const forecastCache = new Map();
 const savedForecastCache = new Map();
 const wealthReportCache = new Map();
@@ -583,7 +583,7 @@ function purgeAccountCaches(userId) {
     for (const key of cache.keys()) if (key.split('|')[1] === userId) cache.delete(key);
   }
   for (const key of wealthReportCache.keys()) if (JSON.parse(key)[1] === userId) wealthReportCache.delete(key);
-  for (const key of matchingSources.keys()) if (key.startsWith(`${userId}|`)) matchingSources.delete(key);
+  for (const key of providerReportSources.keys()) if (key.startsWith(`${userId}|`)) providerReportSources.delete(key);
   cancelKundliJobs(userId);
   for (const [key, report] of premiumReportCache) if (report.userId === userId) premiumReportCache.delete(key);
 }
@@ -631,8 +631,9 @@ function catalogOffer(report, saved) {
     return {available:false,label:'Temporarily unavailable'};
   }
   if (free) return {amount:0,currency:'INR',label:'Free',languages:offeredLanguages};
-  const supported = report==='matching' && !process.env.SARVAM_API_KEY?.trim()
-    ? offeredLanguages.filter(language=>!matchingTranslationsNeeded(language)) : offeredLanguages;
+  const translated = report===annualReport || report==='matching';
+  const supported = translated && !process.env.SARVAM_API_KEY?.trim()
+    ? offeredLanguages.filter(language=>report===annualReport ? language==='en' : !matchingTranslationsNeeded(language)) : offeredLanguages;
   const languages = supported ? {languages:supported} : {};
   const {regularPaise,offerPaise} = itemPrice(report,saved);
   const amount = (offerPaise ?? regularPaise) / 100;
@@ -654,6 +655,7 @@ function matchingTranslationsNeeded(language) {
 }
 
 function reportCalculationsAvailable(report) {
+  if (report===annualReport) return annualHoroscopeEnabled();
   if (report===doshaReportType) return divineWealthConfigured();
   if (report==='matching') return divineMatchingConfigured();
   if (report==='basic-horoscope') return prokeralaConfigured() && bhavaHoroscopeConfigured();
@@ -697,8 +699,9 @@ async function beginIllustratedReport(owner, report, language, profile, {onSourc
     upgradePrice,
     archive:onSource ? result=>saveProfileReport(owner,{...result,type:report,language}) : undefined,
     generate:async signal=>{
-      const matchingSource = report==='matching' ? start=>cachedMatchingSource(owner,profile,start) : undefined;
-      const result = await createIllustratedReport(report,profile,language,{signal,onSource,matchingSource,basicMatch,upgradePrice});
+      const matchingSource = report==='matching' ? start=>cachedReportSource(owner,report,profile,start) : undefined;
+      const annualSource = report===annualReport ? start=>cachedReportSource(owner,report,profile,start) : undefined;
+      const result = await createIllustratedReport(report,profile,language,{signal,onSource,matchingSource,annualSource,basicMatch,upgradePrice});
       signal.throwIfAborted();
       if (result.doshaStatuses && onSource) {
         const saved = await loadBirthProfile(owner).catch(()=>null);
@@ -711,20 +714,20 @@ async function beginIllustratedReport(owner, report, language, profile, {onSourc
   });
 }
 
-function cachedMatchingSource(owner, profile, start) {
-  const [groom,bride] = matchingPeople(profile);
-  const identity = kundliIdentity({name:groom.name,gender:groom.gender,birth:groom.birth,
-    partner:{name:bride.name,gender:bride.gender,birth:bride.birth}},'en');
-  const key = `${owner}|${identity}`;
-  const prior = matchingSources.get(key);
+function cachedReportSource(owner, report, profile, start) {
+  const [person,partner] = report==='matching' ? matchingPeople(profile) : [profile];
+  const identity = kundliIdentity({name:person.name,gender:person.gender,birth:person.birth,
+    ...(partner ? {partner:{name:partner.name,gender:partner.gender,birth:partner.birth}} : {})},'en');
+  const key = `${owner}|${report}|${identity}`;
+  const prior = providerReportSources.get(key);
   if (prior) return prior;
   const operation = start().catch(error=>{
-    if (matchingSources.get(key)===operation) matchingSources.delete(key);
+    if (providerReportSources.get(key)===operation) providerReportSources.delete(key);
     throw error;
   });
-  matchingSources.set(key,operation);
+  providerReportSources.set(key,operation);
   const expiry = setTimeout(()=>{
-    if (matchingSources.get(key)===operation) matchingSources.delete(key);
+    if (providerReportSources.get(key)===operation) providerReportSources.delete(key);
   }, 60*60_000);
   expiry.unref();
   return operation;
@@ -750,12 +753,14 @@ function preparePurchasedReport(purchase) {
     const profile = await reportPurchases.claimFulfillment(purchase.id);
     if (!profile) return;
     try {
-      const extended = purchase.language==='ta' || (purchase.report==='matching' && matchingTranslationsNeeded(purchase.language));
+      const extended = purchase.language==='ta' || (purchase.report===annualReport && purchase.language!=='en') ||
+        (purchase.report==='matching' && matchingTranslationsNeeded(purchase.language));
       const signal = AbortSignal.timeout((extended ? 25 : 12)*60_000);
       const matchingSource = purchase.report==='matching'
-        ? start=>cachedMatchingSource(purchase.userId,profile,start) : undefined;
+        ? start=>cachedReportSource(purchase.userId,purchase.report,profile,start) : undefined;
+      const annualSource = purchase.report===annualReport ? start=>reportPurchases.source(purchase.id,start) : undefined;
       const onSource = url=>rememberProcessorReference(purchase.userId,'divineapi-pdf',url);
-      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,onSource});
+      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,annualSource,onSource});
       signal.throwIfAborted();
       await reportPurchases.finishFulfillment(purchase.id,{...result,subjectName:profile.name},saveProfileReport);
     } catch (error) {
@@ -890,7 +895,7 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (Object.hasOwn(birthReportTypes,report)) {
       if (!supportsBirthReportLanguage(report,language)) return send(res,400,{error:'Choose a report and a supported language.'});
       if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
-      if (report==='matching' && matchingTranslationsNeeded(language) && !process.env.SARVAM_API_KEY?.trim()) {
+      if ((report===annualReport && language!=='en' || report==='matching' && matchingTranslationsNeeded(language)) && !process.env.SARVAM_API_KEY?.trim()) {
         return send(res,503,{error:'Report translation is temporarily unavailable.'});
       }
       if (!reportCalculationsAvailable(report)) {
@@ -1853,7 +1858,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           return send(res,402,{error:checkoutUnavailable});
         }
         if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
-        if (report==='matching' && matchingTranslationsNeeded(language) && !process.env.SARVAM_API_KEY?.trim()) {
+        if ((report===annualReport && language!=='en' || report==='matching' && matchingTranslationsNeeded(language)) && !process.env.SARVAM_API_KEY?.trim()) {
           return send(res,503,{error:'Report translation is temporarily unavailable.'});
         }
         if (amount>0) {

@@ -13,7 +13,8 @@ const jobLanguages=Object.keys(annualCopy);
 
 export function kundliIdentity(profile,language,edition,upgradePrice){
   const {name,gender,birth,partner,chartLayout}=profile;
-  const version=language==='ta'?`ta-${TAMIL_LAYOUT_VERSION}-${edition??'full'}`:VERSION;
+  const version=edition==='illustrated-horoscope-2027' ? 'vedic-pdf-2027-1'
+    : language==='ta'?`ta-${TAMIL_LAYOUT_VERSION}-${edition??'full'}`:VERSION;
   const identity = partner ? [version,name,gender,birth,partner] : [version,name,gender,birth];
   if(chartLayout) identity.push(chartLayout);
   if(upgradePrice) identity.push([upgradePrice.regularPaise,upgradePrice.offerPaise]);
@@ -50,7 +51,8 @@ export function startKundliJob(userId,language,profile,services){
   const job={id:randomUUID(),identity,language,chapterOnly,edition:services.edition,controller,status:'running',subjectName:profile.name};
   jobs.set(slot,job);
   const localizedMatching = services.edition==='illustrated-matching' && ['ml','te'].includes(language);
-  const expiry=setTimeout(()=>controller.abort(),(language==='ta' || localizedMatching ? 25 : 12)*60_000);
+  const localizedAnnual = services.edition==='illustrated-horoscope-2027' && language!=='en';
+  const expiry=setTimeout(()=>controller.abort(),(language==='ta' || localizedMatching || localizedAnnual ? 25 : 12)*60_000);
   expiry.unref();
   (async()=>{
     try{

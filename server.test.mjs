@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { readPages } from './divine-life-report.mjs';
+import { annualFixturePdf } from './fixtures/vedic-annual.mjs';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, saveProfileReport, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
@@ -261,6 +262,8 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     DIVINEAPI_ACCESS_TOKEN:'pdf-token-fixture',
     DIVINEAPI_VEDIC_API_KEY:'vedic-key-fixture',
     DIVINEAPI_VEDIC_ACCESS_TOKEN:'vedic-token-fixture',
+    DIVINEAPI_COMPANY_MOBILE:'0000000000',
+    SARVAM_API_KEY:'fixture-translate',
     REPORT_PRICE_HOROSCOPE_2027:'0'
   };
   for (const [key,value] of Object.entries(settings)) {
@@ -273,10 +276,24 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
   for (let count = 0; count < 4; count++) await consumeUsage(user.id,'Birth Reports',4);
 
   let annualRequests = 0;
+  let pdfRequests = 0;
+  const sourcePdf = await annualFixturePdf({name:user.name,birth});
   const solarYears = [];
   const names = ['Ascendant','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'];
   t.mock.method(globalThis,'fetch',async (url,options) => {
     const {pathname,searchParams} = new URL(url);
+    if (pathname==='/indian-api/v2/vedic-yearly-prediction-5-year') {
+      pdfRequests++;
+      assert.equal(options.body.get('api_key'),settings.DIVINEAPI_API_KEY);
+      assert.equal(options.headers.Authorization,`Bearer ${settings.DIVINEAPI_ACCESS_TOKEN}`);
+      return Response.json({status:'success',data:{download_url:'https://reports.divinestore.net/generate/123-56'}});
+    }
+    if (pathname==='/generate/123-56') return new Response(sourcePdf,{headers:{'content-type':'application/pdf'}});
+    if (pathname==='/translate') {
+      const input = JSON.parse(options.body);
+      const prefix = {ta:'தமிழ் விளக்கம் ',hi:'हिंदी विवरण ',ml:'മലയാളം വിവരണം ',te:'తెలుగు వివరణ '}[input.target_language_code.slice(0,2)];
+      return Response.json({translated_text:prefix.repeat(5)+input.input});
+    }
     if (pathname==='/indian-api/v1/varshphal/planetary-positions') {
       assert.equal(options.body.get('api_key'),settings.DIVINEAPI_VEDIC_API_KEY);
       assert.equal(options.headers.Authorization,`Bearer ${settings.DIVINEAPI_VEDIC_ACCESS_TOKEN}`);
@@ -323,13 +340,13 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     assert.equal(started.status,202,String(started.body));
     const jobPath = path+'/'+JSON.parse(started.body).id;
     let job;
-    for (let attempt = 0; attempt < 100; attempt++) {
-      await delay(20);
+    for (let attempt = 0; attempt < 1800; attempt++) {
+      await delay(100);
       job = JSON.parse((await call(jobPath,headers)).body);
       if (job.status !== 'running') break;
     }
     assert.equal(job.status,'ready',JSON.stringify(job));
-    assert.ok(job.pages >= 6);
+    assert.ok(job.pages >= 18);
     const download = await call(jobPath+'/download',headers);
     assert.equal(download.status,200);
     assert.equal(download.headers['Content-Disposition'],'attachment; filename="report-tester-astrovaish-personalized-horoscope-2027.pdf"');
@@ -338,15 +355,16 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     const chartLabel = {en:'North Indian layout',ta:'ன்னிந்திய வடிவம்',hi:'उत्तर भारतीय शैली',ml:'രീതി',te:'పద్ధతి'}[language];
     const compact = value => value.normalize('NFC').replace(/\s/gu,'');
     assert.ok(pages[1].some(row=>compact(row.text).includes(compact(chartLabel))),JSON.stringify(pages[1]));
-    assert.ok(pages.at(-1).some(row=>row.text.includes('2027')));
+    assert.ok(pages.flat().some(row=>row.text.includes('2027')));
     assert.ok(!pages.flat().some(row=>/western/i.test(row.text)));
-    assert.ok(pages.slice(2).some(page=>page.some(row=>/DivineAPI/.test(row.text))));
+    assert.ok(pages.flat().some(row=>row.text.includes('complete source paragraph')));
     if (language==='en') {
-      assert.ok(pages[2].some(row=>row.text.includes('Before the 2027 solar return')));
-      assert.ok(pages[3].some(row=>row.text.includes('From the 2027 solar return')));
+      assert.ok(pages[5].some(row=>row.text.includes('Before the 2027 solar return')));
+      assert.ok(pages[6].some(row=>row.text.includes('From the 2027 solar return')));
     }
   }
   assert.equal(annualRequests,5);
+  assert.equal(pdfRequests,2);
 
   assert.deepEqual(solarYears.sort(),Array(5).fill('2026').concat(Array(5).fill('2027')));
   const library = JSON.parse((await call('/api/birth-reports/library',account)).body);

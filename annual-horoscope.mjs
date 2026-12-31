@@ -1,10 +1,12 @@
 import { prokeralaConfigured } from './prokerala.mjs';
+import { divineWealthConfigured } from './wealth-report.mjs';
 
 export const annualReport = 'horoscope-2027';
 export const annualYear = 2027;
 export const annualUnavailable = 'The report is temporarily unavailable.';
 export function annualHoroscopeEnabled(env=process.env) {
   return env.ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED === 'true' && prokeralaConfigured(env) &&
+    divineWealthConfigured(env) && Boolean(env.DIVINEAPI_COMPANY_MOBILE?.trim()) &&
     Boolean(env.DIVINEAPI_VEDIC_API_KEY?.trim() && env.DIVINEAPI_VEDIC_ACCESS_TOKEN?.trim());
 }
 

@@ -10,6 +10,7 @@ import { appendWealthLayout, moonBirthLabels, prepareWealthLayout } from './weal
 import { annualHoroscopeCharts, annualReport, annualCopy } from './annual-horoscope.mjs';
 import { divisionalCharts, loadVedicBirthCharts, makeVedicChartPages } from './vedic-chart-addon.mjs';
 import { vedicAnnualPhases, vedicAnnualReading } from './vedic-annual-reading.mjs';
+import { divineAnnualReading } from './divine-annual-report.mjs';
 import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha-remedies.mjs';
 import { downloadDivineMatchingPdf, matchingPeople, readMatchingPdf, startDivineMatchingPdf } from './divine-matching.mjs';
 import { localPoruthamValue, poruthamCopy, poruthamDescription, poruthamResult } from './porutham-report-copy.mjs';
@@ -203,7 +204,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
     writeReportText(doc,text,x,y,{width:w,lineGap:leading(text,size,lineGap),...options});
   }
   function header(title) {
-    if (basic || regional) drawReportBadge(doc,52);
+    if (basic || regional || annual) drawReportBadge(doc,52);
     else doc.font('Helvetica-Bold').fontSize(11+fontIncrease).fillColor('#93632d').text('ASTROVAISH',52,55);
     doc.moveTo(52,79).lineTo(52+w,79).strokeColor('#d9cebb').stroke();
     body(title,92,basic ? kundliType.pageTitle : 27,'#384a4e',{bold:Boolean(basic)});
@@ -561,25 +562,38 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
   }
   if (matching) renderMatchingPages(doc,language,matching,{w,header,body,textHeight,addArtwork});
   if (annual) {
-    for (const {title,art,paragraphs} of annual.topics) {
+    for (const {title,subtitle,art,rows,paragraphs} of annual.topics) {
       doc.addPage();
       header(title);
+      if (subtitle) body(subtitle,doc.y+9,12,'#93632d');
+      for (const row of rows ?? []) {
+        const columnWidth=w/row.length;
+        const height=Math.max(...row.map(value=>textHeight(value,11,{width:columnWidth-18,lineGap:4})))+20;
+        if (doc.y+height+8>doc.page.maxY()) {
+          doc.addPage();
+          header(title);
+        }
+        const y=doc.y+8;
+        row.forEach((value,index)=>body(value,y,11,'#384a4e',{x:52+index*columnWidth,width:columnWidth-18,lineGap:4}));
+        doc.y=y+height-8;
+        doc.moveTo(52,doc.y).lineTo(52+w,doc.y).lineWidth(.5).strokeColor('#d9cebb').stroke();
+      }
       if (art) {
         const image = doc.openImage(file('report/vedic-life/'+art+'.jpg'));
-        const scale = Math.min(w/image.width,160/image.height);
+        const scale = Math.min(w/image.width,145/image.height);
         const y = doc.y + 14;
         doc.image(image,(doc.page.width-image.width*scale)/2,y,{width:image.width*scale});
         doc.y = y + image.height*scale;
         if (artCredits[art]) body(artCredits[art],doc.y+8,8);
       }
       for (const paragraph of paragraphs) {
-        const size = 13;
-        const lineGap = 5;
-        if (doc.y+12+textHeight(paragraph,size,{lineGap})>doc.page.maxY()) {
+        const size = 11.5;
+        const lineGap = 4;
+        if (doc.y+8+textHeight(paragraph,size,{lineGap})>doc.page.maxY()) {
           doc.addPage();
           header(title);
         }
-        body(paragraph,doc.y+12,size,'#384a4e',{lineGap});
+        body(paragraph,doc.y+8,size,'#384a4e',{lineGap});
       }
     }
     const {title,intro,periods} = annual.timing;
@@ -741,7 +755,7 @@ export async function createIllustratedReportSample(type,language,layout) {
   return output;
 }
 
-export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource,matchingSource,basicMatch,upgradePrice}={}) {
+export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource,matchingSource,annualSource,basicMatch,upgradePrice}={}) {
   const request = (url,options={}) => fetchImpl(url,{
     ...options,signal:AbortSignal.any([signal,options.signal??AbortSignal.timeout(20_000)].filter(Boolean))
   });
@@ -807,13 +821,14 @@ export async function createIllustratedReport(type, profile, language, {signal,e
   }
   let annual;
   if (type===annualReport) {
-    const [birthReading, phases] = await Promise.all([
+    const [birthReading, phases, providerReading] = await Promise.all([
       vedicAnnualReading(charts[0],profile.birth,language,env,request),
-      annualHoroscopeCharts(profile,{signal,env,fetchImpl:request})
+      annualHoroscopeCharts(profile,{signal,env,fetchImpl:request}),
+      divineAnnualReading(profile,language,{signal,env,request,onSource,annualSource})
     ]);
     const yearly = vedicAnnualPhases(phases,language,profile.name,birthReading.topics);
-    charts.push(...yearly.charts);
-    annual = {...birthReading,topics:yearly.topics};
+    charts.push(...divisionalCharts(charts[0],[9,10,2]),...yearly.charts);
+    annual = {timing:birthReading.timing,topics:[yearly.topics[0],...providerReading.topics]};
   }
   let source;
   if(report.start){
@@ -859,7 +874,13 @@ export async function createIllustratedReport(type, profile, language, {signal,e
     if(replaced.size && !regional) charts.push(...divisionalCharts(charts[0], [9,10,2]));
   }
   const regionalLife = type==='vedic-life' && Boolean(regionalBasicChart[language]);
-  await insertCharts(output,charts,layout,language,{position:regionalLife?2:1,branded:regional});
+  await insertCharts(output,charts,layout,language,{position:regionalLife?2:1,branded:regional || type===annualReport});
+  if (type===annualReport) {
+    const font=await output.embedFont(StandardFonts.Helvetica);
+    for (const [index,page] of output.getPages().entries()) {
+      page.drawText(`Astrovaish · ${index+1} / ${output.getPageCount()}`,{x:52,y:27,size:8,font,color:rgb(.35,.39,.36)});
+    }
+  }
   output.setAuthor('Astrovaish');
   output.setCreator('Astrovaish');
   output.setProducer('Astrovaish');

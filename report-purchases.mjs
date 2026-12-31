@@ -16,6 +16,7 @@ export const reportPurchaseSchema = `
     UNIQUE (user_id, report, language, identity, key_id)
   );
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS report_profile jsonb;
+  ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS provider_source text;
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfilled_at timestamptz;
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfillment_after timestamptz;
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfillment_attempts integer NOT NULL DEFAULT 0;
@@ -147,6 +148,42 @@ export function createReportPurchaseStore(getPool) {
     return purchase.profile;
   }
 
+  async function source(id,start) {
+    const pool = getPool();
+    const active = pool ? (await pool.query(`SELECT provider_source AS source FROM astrovaish_report_purchases
+      WHERE id=$1 AND payment_id IS NOT NULL AND NOT refunded AND fulfilled_at IS NULL`,[id])).rows[0]
+      : purchases.get(id);
+    if (!active || !pool && (!active.paymentId || active.refunded || active.fulfilledAt)) {
+      throw new Error('The report purchase is unavailable.');
+    }
+    const saved = pool ? active.source : active.providerSource;
+    if (saved && saved!=='pending') return saved;
+    if (saved==='pending') throw new Error('The report provider request needs review before it can be retried.');
+    if (pool) {
+      const claim = await pool.query(`UPDATE astrovaish_report_purchases SET provider_source='pending'
+        WHERE id=$1 AND provider_source IS NULL AND payment_id IS NOT NULL AND NOT refunded AND fulfilled_at IS NULL`,[id]);
+      if (!claim.rowCount) throw new Error('The report provider request is already being prepared.');
+    } else active.providerSource='pending';
+    try {
+      const link = await start();
+      if (pool) {
+        const saved = await pool.query(`UPDATE astrovaish_report_purchases SET provider_source=$2
+          WHERE id=$1 AND provider_source='pending' AND NOT refunded RETURNING id`,[id,link]);
+        if (!saved.rowCount) throw new Error('The report purchase is unavailable.');
+      } else active.providerSource=link;
+      return link;
+    } catch (error) {
+      // A rejected request can safely be retried after its cause is fixed. A lost
+      // response needs review because the provider may already have charged it.
+      if (error.providerRejected) {
+        if (pool) await pool.query(`UPDATE astrovaish_report_purchases SET provider_source=NULL
+          WHERE id=$1 AND provider_source='pending'`,[id]);
+        else delete active.providerSource;
+      }
+      throw error;
+    }
+  }
+
   async function finishFulfillment(id,result,saveMemoryReport) {
     const pool = getPool();
     if (pool) {
@@ -190,5 +227,5 @@ export function createReportPurchaseStore(getPool) {
     for (const [id,purchase] of purchases) if (purchase.userId===userId) purchases.delete(id);
   }
 
-  return {reserve,owned,forOrder,claimOrder,finishOrder,recordCapture,recordRefund,loadPdf,savePdf,claimFulfillment,finishFulfillment,readyToFulfill,forget};
+  return {reserve,owned,forOrder,claimOrder,finishOrder,recordCapture,recordRefund,loadPdf,savePdf,claimFulfillment,source,finishFulfillment,readyToFulfill,forget};
 }
