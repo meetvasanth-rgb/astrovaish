@@ -7,9 +7,9 @@ import { startDivineDoshas, startDivineLife, startDivineMarriage, startDivineWea
 import { createDivineLifeReport, readPages, verifyReportBranding } from './divine-life-report.mjs';
 
 import { appendWealthLayout, moonBirthLabels, prepareWealthLayout } from './wealth-report-layout.mjs';
-import { annualReport, annualCopy } from './annual-horoscope.mjs';
+import { annualHoroscopeCharts, annualReport, annualCopy } from './annual-horoscope.mjs';
 import { divisionalCharts, loadVedicBirthCharts, makeVedicChartPages } from './vedic-chart-addon.mjs';
-import { vedicAnnualReading } from './vedic-annual-reading.mjs';
+import { vedicAnnualPhases, vedicAnnualReading } from './vedic-annual-reading.mjs';
 import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha-remedies.mjs';
 import { downloadDivineMatchingPdf, matchingPeople, readMatchingPdf, startDivineMatchingPdf } from './divine-matching.mjs';
 import { localPoruthamValue, poruthamCopy, poruthamDescription, poruthamResult } from './porutham-report-copy.mjs';
@@ -566,13 +566,21 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
       header(title);
       if (art) {
         const image = doc.openImage(file('report/vedic-life/'+art+'.jpg'));
-        const scale = Math.min(w/image.width,320/image.height);
-        const y = doc.y + 18;
+        const scale = Math.min(w/image.width,160/image.height);
+        const y = doc.y + 14;
         doc.image(image,(doc.page.width-image.width*scale)/2,y,{width:image.width*scale});
         doc.y = y + image.height*scale;
         if (artCredits[art]) body(artCredits[art],doc.y+8,8);
       }
-      for (const paragraph of paragraphs) body(paragraph,doc.y+16,14);
+      for (const paragraph of paragraphs) {
+        const size = 13;
+        const lineGap = 5;
+        if (doc.y+12+textHeight(paragraph,size,{lineGap})>doc.page.maxY()) {
+          doc.addPage();
+          header(title);
+        }
+        body(paragraph,doc.y+12,size,'#384a4e',{lineGap});
+      }
     }
     const {title,intro,periods} = annual.timing;
     const first = periods[0];
@@ -797,7 +805,16 @@ export async function createIllustratedReport(type, profile, language, {signal,e
     await insertCharts(output,[...charts,...supplemental],layout,language);
     return {pdf:Buffer.from(await output.save()),pages:output.getPageCount()};
   }
-  const annual = type===annualReport ? await vedicAnnualReading(charts[0],profile.birth,language,env,request) : null;
+  let annual;
+  if (type===annualReport) {
+    const [birthReading, phases] = await Promise.all([
+      vedicAnnualReading(charts[0],profile.birth,language,env,request),
+      annualHoroscopeCharts(profile,{signal,env,fetchImpl:request})
+    ]);
+    const yearly = vedicAnnualPhases(phases,language,profile.name,birthReading.topics);
+    charts.push(...yearly.charts);
+    annual = {...birthReading,topics:yearly.topics};
+  }
   let source;
   if(report.start){
     let job=await report.start({...profile,language},env,request);

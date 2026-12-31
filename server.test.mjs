@@ -257,6 +257,10 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED:'true',
     PROKERALA_CLIENT_ID:'annual-chart-test',
     PROKERALA_CLIENT_SECRET:'test-secret',
+    DIVINEAPI_API_KEY:'pdf-key-fixture',
+    DIVINEAPI_ACCESS_TOKEN:'pdf-token-fixture',
+    DIVINEAPI_VEDIC_API_KEY:'vedic-key-fixture',
+    DIVINEAPI_VEDIC_ACCESS_TOKEN:'vedic-token-fixture',
     REPORT_PRICE_HOROSCOPE_2027:'0'
   };
   for (const [key,value] of Object.entries(settings)) {
@@ -269,9 +273,17 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
   for (let count = 0; count < 4; count++) await consumeUsage(user.id,'Birth Reports',4);
 
   let annualRequests = 0;
+  const solarYears = [];
   const names = ['Ascendant','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'];
-  t.mock.method(globalThis,'fetch',async url => {
+  t.mock.method(globalThis,'fetch',async (url,options) => {
     const {pathname,searchParams} = new URL(url);
+    if (pathname==='/indian-api/v1/varshphal/planetary-positions') {
+      assert.equal(options.body.get('api_key'),settings.DIVINEAPI_VEDIC_API_KEY);
+      assert.equal(options.headers.Authorization,`Bearer ${settings.DIVINEAPI_VEDIC_ACCESS_TOKEN}`);
+      const year = options.body.get('varshphal_year');
+      solarYears.push(year);
+      return Response.json({success:1,data:{date:`${year}-06-15`,time:'10:15:12',planets:names.map((name,index)=>({name,sign_no:index+1,house:index+1}))}});
+    }
     if (pathname==='/token') return Response.json({access_token:'report-chart-test'});
     assert.equal(searchParams.get('ayanamsa'),'1');
     if (pathname==='/v2/astrology/planet-position') {
@@ -317,7 +329,7 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
       if (job.status !== 'running') break;
     }
     assert.equal(job.status,'ready',JSON.stringify(job));
-    assert.ok(job.pages > 1);
+    assert.ok(job.pages >= 6);
     const download = await call(jobPath+'/download',headers);
     assert.equal(download.status,200);
     assert.equal(download.headers['Content-Disposition'],'attachment; filename="report-tester-astrovaish-personalized-horoscope-2027.pdf"');
@@ -327,10 +339,16 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     const compact = value => value.normalize('NFC').replace(/\s/gu,'');
     assert.ok(pages[1].some(row=>compact(row.text).includes(compact(chartLabel))),JSON.stringify(pages[1]));
     assert.ok(pages.at(-1).some(row=>row.text.includes('2027')));
-    assert.ok(!pages.flat().some(row=>/western|divineapi/i.test(row.text)));
+    assert.ok(!pages.flat().some(row=>/western/i.test(row.text)));
+    assert.ok(pages.slice(2).some(page=>page.some(row=>/DivineAPI/.test(row.text))));
+    if (language==='en') {
+      assert.ok(pages[2].some(row=>row.text.includes('Before the 2027 solar return')));
+      assert.ok(pages[3].some(row=>row.text.includes('From the 2027 solar return')));
+    }
   }
   assert.equal(annualRequests,5);
 
+  assert.deepEqual(solarYears.sort(),Array(5).fill('2026').concat(Array(5).fill('2027')));
   const library = JSON.parse((await call('/api/birth-reports/library',account)).body);
   assert.equal(library.reports.length,1);
   assert.equal(library.reports[0].title,'Personalized Horoscope 2027');

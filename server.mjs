@@ -54,6 +54,7 @@ const sitePages = new Map([
 ]);
 const publicReportPreviews = new Set([
   '/report-previews/full-horoscope-en.pdf','/report-previews/full-horoscope-en.webp',
+  '/report-previews/horoscope-2027-en.pdf',
   '/report-previews/detailed-kundli-matching-en.pdf','/report-previews/detailed-kundli-matching-en.webp',
   ...['wealth-finance-en','marriage-family-en','doshas-remedies-en'].flatMap(file =>
     [`/report-previews/${file}.pdf`,`/report-previews/${file}.png`])

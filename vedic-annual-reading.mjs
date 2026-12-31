@@ -1,5 +1,5 @@
 import { regionalBasicChart } from './basic-report-regional-copy.mjs';
-import { annualYear } from './annual-horoscope.mjs';
+import { annualChartReading, annualOverview, annualYear } from './annual-horoscope.mjs';
 import { chartContext, dashaDate } from './ai-chat.mjs';
 import { planetNames } from './kundli-timeline.mjs';
 import { hindiPlanets } from './kundli-hindi.mjs';
@@ -7,7 +7,7 @@ import { prokeralaBirthParams, prokeralaGet } from './prokerala.mjs';
 
 const topics = [
   { house:10, art:'shiva-annual' },
-  { house:2, art:'wealth' },
+  { house:2, art:'wealth-perumal' },
   { house:7, art:'perumal-banner' },
   { house:6 }
 ];
@@ -23,6 +23,9 @@ const copy = {
     placement:(a,p,b,t)=>`നിങ്ങളുടെ ജനനജാതകത്തിലെ ${a}-ാം ഭാവത്തിന്റെ അധിപൻ ${p} ${b}-ാം ഭാവത്തിലാണ്. ഈ ജീവിതമേഖലയെ ${t} എന്ന വിഷയവുമായി പരമ്പരാഗത വായന ബന്ധിപ്പിക്കുന്നു.`,
     period:(h,t)=>`ഭുക്തിയുടെ അധിപൻ നിങ്ങളുടെ ജനനജാതകത്തിലെ ${h}-ാം ഭാവത്തിലാണ്. ഈ ഭാവത്തിന്റെ പരമ്പരാഗത വിഷയം ${t} ആണ്.`,
     timing:'2027-ലെ ദശയും ഭുക്തിയും',
+    annual:'സൂര്യന്റെ തിരിച്ചുവരവും വാർഷിക ജാതകങ്ങളും', title:'വാർഷിക ജാതകം (വർഷഫലം)',
+    source:'ജനനസ്ഥലത്തിന്റെ അടിസ്ഥാനത്തിൽ DivineAPI വാർഷിക ജാതകങ്ങൾ കണക്കാക്കുന്നു. സൂര്യന്റെ തിരിച്ചുവരവ് ആ സ്ഥലത്തെ പ്രാദേശിക സമയത്തിലാണ്.',
+    boundary:'2027-ലെ സൂര്യന്റെ തിരിച്ചുവരവ്', periodOne:'2027-ലെ തിരിച്ചുവരവിന് മുമ്പ്', periodTwo:'2027-ലെ തിരിച്ചുവരവ് മുതൽ',
     intro:'2027-ൽ വരുന്ന വിംശോത്തരി ദശയും ഭുക്തിയും താഴെ നൽകിയിരിക്കുന്നു. തീയതികൾ 2027-ന്റെ പരിധിയിലാണ്. ഓരോ ഭുക്ത്യാധിപന്റെയും ജനനഭാവം സൂചിപ്പിക്കുന്ന വിഷയവും ചേർത്തിട്ടുണ്ട്.'
   },
   te:{
@@ -36,6 +39,9 @@ const copy = {
     placement:(a,p,b,t)=>`మీ జన్మ జాతకంలో ${a}వ భావాధిపతి ${p} ${b}వ భావంలో ఉన్నారు. సంప్రదాయ విశ్లేషణ ఈ జీవిత రంగాన్ని ${t} అనే అంశంతో ముడిపెడుతుంది.`,
     period:(h,t)=>`అంతర్దశ అధిపతి మీ జన్మ జాతకంలో ${h}వ భావంలో ఉన్నారు. సంప్రదాయం ప్రకారం ఈ భావానికి సంబంధించిన అంశం ${t}.`,
     timing:'2027 దశ, అంతర్దశలు',
+    annual:'సూర్యుని పునరాగమనం, వార్షిక జాతకాలు', title:'వార్షిక జాతకం (వర్షఫలం)',
+    source:'జన్మస్థలం ఆధారంగా DivineAPI వార్షిక జాతకాలను లెక్కిస్తుంది. సూర్యుని పునరాగమనం ఆ ప్రదేశపు స్థానిక సమయంలో చూపించబడుతుంది.',
+    boundary:'2027 సూర్యుని పునరాగమనం', periodOne:'2027 పునరాగమనానికి ముందు', periodTwo:'2027 పునరాగమనం నుంచి',
     intro:'2027లో వచ్చే వింశోత్తరి దశ, అంతర్దశలను కింద చూడండి. తేదీలు 2027 పరిధిలో చూపించాం. ప్రతి అంతర్దశ అధిపతి జన్మ భావం సూచించే అంశాన్ని కూడా ఇచ్చాం.'
   },
   en: {
@@ -49,6 +55,9 @@ const copy = {
     placement:(a,p,b,t)=>`In your birth chart, ${p} rules house ${a} and sits in house ${b}. The traditional reading links this area of life with ${t}.`,
     period:(h,t)=>`The Bhukti lord is in house ${h} of your birth chart. The traditional focus is ${t}.`,
     timing:'2027 Dasha and Bhukti',
+    annual:'Solar return and annual charts', title:'Varshphal (annual chart)',
+    source:'DivineAPI calculates the annual charts using the birth location. The solar return is shown in that location’s local time.',
+    boundary:'2027 solar return', periodOne:'Before the 2027 solar return', periodTwo:'From the 2027 solar return',
     intro:'These are the Vimshottari periods that overlap 2027. Dates are shown within the calendar year. The birth-chart placement of each Bhukti lord gives its traditional focus.'
   },
   ta: {
@@ -62,6 +71,9 @@ const copy = {
     placement:(a,p,b,t)=>`உங்கள் பிறப்பு ஜாதகத்தில் ${a}-ஆம் பாவத்தின் அதிபதி ${p}, ${b}-ஆம் பாவத்தில் இருக்கிறார். மரபுப்படி இந்தப் பகுதியுடன் தொடர்புடையவை ${t}.`,
     period:(h,t)=>`புத்தி அதிபதி உங்கள் பிறப்பு ஜாதகத்தில் ${h}-ஆம் பாவத்தில் இருக்கிறார். மரபுப்படி கவனம் பெறுபவை ${t}.`,
     timing:'2027 தசையும் புத்தியும்',
+    annual:'சூரியத் திருப்பமும் வருட ஜாதகங்களும்', title:'வருட ஜாதகம் (வர்ஷபலன்)',
+    source:'பிறந்த இடத்தின் அடிப்படையில் DivineAPI வருட ஜாதகங்களைக் கணக்கிடுகிறது. சூரியத் திருப்பம் அந்த இடத்தின் உள்ளூர் நேரத்தில் காட்டப்படுகிறது.',
+    boundary:'2027 சூரியத் திருப்பம்', periodOne:'2027 சூரியத் திருப்பத்துக்கு முன்', periodTwo:'2027 சூரியத் திருப்பத்திலிருந்து',
     intro:'2027-இல் வரும் விம்சோத்தரி தசை மற்றும் புத்திக் காலங்கள் இங்கே தரப்பட்டுள்ளன. தேதிகள் இந்த ஆண்டுக்குள் காட்டப்பட்டுள்ளன. புத்தி அதிபதியின் பிறப்புப் பாவம் குறிக்கும் கருப்பொருளும் தரப்பட்டுள்ளது.'
   },
   hi: {
@@ -75,9 +87,37 @@ const copy = {
     placement:(a,p,b,t)=>`आपकी जन्म कुंडली में भाव ${a} के स्वामी ${p} भाव ${b} में हैं। पारंपरिक व्याख्या इस विषय को ${t} से जोड़ती है।`,
     period:(h,t)=>`अंतर्दशा के स्वामी आपकी जन्म कुंडली में भाव ${h} में हैं। इस भाव का पारंपरिक विषय है ${t}।`,
     timing:'2027 की दशा और अंतर्दशा',
+    annual:'सौर वापसी और वार्षिक कुंडलियाँ', title:'वर्षफल की कुंडली',
+    source:'DivineAPI जन्म स्थान के आधार पर वार्षिक कुंडलियों की गणना करता है। सौर वापसी का समय उसी स्थान के स्थानीय समय में दिया गया है।',
+    boundary:'2027 की सौर वापसी', periodOne:'2027 की सौर वापसी से पहले', periodTwo:'2027 की सौर वापसी से आगे',
     intro:'यहाँ 2027 में आने वाली विंशोत्तरी दशा और अंतर्दशा दी गई हैं। तारीखें कैलेंडर वर्ष के भीतर दिखाई गई हैं। साथ में अंतर्दशा स्वामी के जन्म भाव का पारंपरिक विषय दिया गया है।'
   }
 };
+
+export function vedicAnnualPhases(phases,language,name,birthTopics) {
+  const text = copy[language];
+  const format = new Intl.DateTimeFormat(`${language}-IN`,{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'UTC'});
+  const boundary = phases.at(-1).start;
+  const readings = phases.map(phase=>({
+    ...annualChartReading(phase,language),
+    label:phase.start===boundary ? text.periodTwo : text.periodOne
+  }));
+  return {
+    charts:readings.map(phase=>({name,rows:phase.rows,ascendant:phase.rows[0].sign,title:text.title,subtitle:phase.label})),
+    topics:[{
+      title:text.annual,paragraphs:[annualOverview(language),text.source,`${text.boundary} · ${format.format(new Date(boundary+'Z'))}`]
+    },...readings[0].sections.map(({heading},index)=>({
+      title:heading,art:topics[index]?.art,paragraphs:[
+        ...(birthTopics[index]?.paragraphs.slice(0,1) ?? []),
+        ...readings.flatMap(phase=>{
+          const reading=phase.sections[index];
+          return [`${phase.label}. ${reading.text}`,reading.evidence];
+        }),
+        readings[0].sections[index].action
+      ]
+    }))]
+  };
+}
 
 export async function vedicAnnualReading(chart,birth,language,env,request) {
   const text = copy[language];

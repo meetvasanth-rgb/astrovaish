@@ -87,7 +87,7 @@ export async function makeVedicChartPages(charts,layout,language,{branded=false,
     doc.font(latin?reportBodyFonts.en:font).fontSize(size).fillColor(color);
     writeReportText(doc,text,x,y,{width,align,lineGap:3});
   };
-  function pageHeading(title,name,titleSize=24) {
+  function pageHeading(title,name,titleSize=24,subtitle) {
     doc.addPage();
     if (branded) drawReportBadge(doc,50);
     else write('ASTROVAISH',50,55,{color:colors.gold,latin:true});
@@ -95,6 +95,7 @@ export async function makeVedicChartPages(charts,layout,language,{branded=false,
     write(title,50,94,{size:titleSize});
     write(label[layout==='south'?1:2],50,138);
     write(name,50,162,{latin:/^[\x20-\x7E]+$/.test(name)});
+    if (subtitle) write(subtitle,50,180,{size:10,color:colors.gold});
   }
   function chartGrid(chart,title,ox,oy,u,{compact=false}={}) {
     const line=(x1,y1,x2,y2)=>doc.moveTo(ox+x1*u,oy+y1*u).lineTo(ox+x2*u,oy+y2*u).stroke();
@@ -146,8 +147,8 @@ export async function makeVedicChartPages(charts,layout,language,{branded=false,
     }
   }
   for (const chart of charts) {
-    const title = divisionTitle(chart.division);
-    pageHeading(title,chart.name);
+    const title = chart.title ?? divisionTitle(chart.division);
+    pageHeading(title,chart.name,chart.title ? 21 : 24,chart.subtitle);
     const u=105;
     chartGrid(chart,title,(doc.page.width-4*u)/2,205,u);
     const moon=chart.rows.find(row=>row.name==='Moon');

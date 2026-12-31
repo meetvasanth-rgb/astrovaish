@@ -4,21 +4,22 @@ export const annualReport = 'horoscope-2027';
 export const annualYear = 2027;
 export const annualUnavailable = 'The report is temporarily unavailable.';
 export function annualHoroscopeEnabled(env=process.env) {
-  return env.ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED === 'true' && prokeralaConfigured(env);
+  return env.ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED === 'true' && prokeralaConfigured(env) &&
+    Boolean(env.DIVINEAPI_VEDIC_API_KEY?.trim() && env.DIVINEAPI_VEDIC_ACCESS_TOKEN?.trim());
 }
 
 // Title, house, planet, sign, phase, annual ascendant, Moon, and the three reading topics.
 export const annualCopy = {
   en: ['Personalized Horoscope 2027','House','Planet','Sign','Annual chart','Annual Ascendant','Annual Moon',
-    'Career and work','Money and savings','Relationships and home'],
+    'Career and work','Money and savings','Relationships and home','Health and routines','Emotions and reflection'],
   ta: ['2027 தனிப்பட்ட ஜாதகப் பலன்','வீடு','கிரகம்','ராசி','வருட ஜாதகம்','வருட லக்னம்','வருட சந்திரன்',
-    'தொழிலும் பணியும்','வருமானமும் சேமிப்பும்','உறவுகளும் குடும்பமும்'],
+    'தொழிலும் பணியும்','வருமானமும் சேமிப்பும்','உறவுகளும் குடும்பமும்','உடல்நலமும் அன்றாட வழக்கங்களும்','மனநிலையும் சுயசிந்தனையும்'],
   hi: ['2027 व्यक्तिगत वार्षिक राशिफल','भाव','ग्रह','राशि','वार्षिक कुंडली','वार्षिक लग्न','वार्षिक चंद्रमा',
-    'करियर और काम','धन और बचत','रिश्ते और परिवार'],
+    'करियर और काम','धन और बचत','रिश्ते और परिवार','स्वास्थ्य और दिनचर्या','भावनाएँ और आत्मचिंतन'],
   ml: ['2027 വ്യക്തിഗത ജാതകഫലം','ഭാവം','ഗ്രഹം','രാശി','വാർഷിക ജാതകം','വാർഷിക ലഗ്നം','വാർഷിക ചന്ദ്രൻ',
-    'തൊഴിലും ജോലിയും','ധനവും സമ്പാദ്യവും','ബന്ധങ്ങളും കുടുംബവും'],
+    'തൊഴിലും ജോലിയും','ധനവും സമ്പാദ്യവും','ബന്ധങ്ങളും കുടുംബവും','ആരോഗ്യവും ദിനചര്യയും','മനോഭാവവും ആത്മപരിശോധനയും'],
   te: ['2027 వ్యక్తిగత జాతక ఫలాలు','భావం','గ్రహం','రాశి','వార్షిక జాతకం','వార్షిక లగ్నం','వార్షిక చంద్రుడు',
-    'వృత్తి మరియు పని','ధనం మరియు పొదుపు','సంబంధాలు మరియు కుటుంబం'],
+    'వృత్తి మరియు పని','ధనం మరియు పొదుపు','సంబంధాలు మరియు కుటుంబం','ఆరోగ్యం, రోజువారీ అలవాట్లు','భావోద్వేగాలు, ఆత్మపరిశీలన'],
   kn: ['2027 ವೈಯಕ್ತಿಕ ಜಾತಕ ಫಲ','ಭಾವ','ಗ್ರಹ','ರಾಶಿ','ವಾರ್ಷಿಕ ಜಾತಕ','ವಾರ್ಷಿಕ ಲಗ್ನ','ವಾರ್ಷಿಕ ಚಂದ್ರ',
     'ವೃತ್ತಿ ಮತ್ತು ಕೆಲಸ','ಹಣ ಮತ್ತು ಉಳಿತಾಯ','ಸಂಬಂಧಗಳು ಮತ್ತು ಕುಟುಂಬ']
 };
@@ -26,6 +27,19 @@ export const annualCopy = {
 const planets = ['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'];
 const signs = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const signLords = ['Mars','Venus','Mercury','Moon','Sun','Mercury','Venus','Mars','Jupiter','Saturn','Saturn','Jupiter'];
+const annualTopicHouses = [10,2,7,6,4];
+const additionalGuidance = {
+  ml:['ജോലിഭാരം ഉറക്കത്തെയും വിശ്രമത്തെയും ബാധിക്കുന്ന സമയങ്ങൾ ശ്രദ്ധിക്കുക. പതിവുകൾക്കും വിശ്രമത്തിനും സമയം മാറ്റിവയ്ക്കുക.',
+    'എന്താണ് മനസ്സിന് സ്ഥിരത നൽകുന്നതെന്ന് ചിന്തിക്കുക. ആവർത്തിക്കുന്ന ആശങ്കകൾ വിശ്വസിക്കുന്ന ഒരാളുമായി പങ്കുവയ്ക്കുക.'],
+  te:['పని ఒత్తిడి నిద్రను, విశ్రాంతిని ఎప్పుడు ప్రభావితం చేస్తోందో గమనించండి. క్రమమైన అలవాట్లకు, విశ్రాంతికి సమయం కేటాయించండి.',
+    'ఏది మీ మనసుకు స్థిరత్వం ఇస్తుందో ఆలోచించండి. పదేపదే వచ్చే ఆందోళనలను నమ్మకమైన వారితో పంచుకోండి.'],
+  en:['Notice when workload starts to interfere with sleep and recovery. Protect time for rest and regular routines.',
+    'Make space to reflect on what gives you a sense of stability. Discuss recurring worries with someone you trust.'],
+  ta:['வேலைப்பளு தூக்கத்தையும் ஓய்வையும் பாதிக்கத் தொடங்கும் நேரத்தைக் கவனியுங்கள். ஓய்வுக்கும் அன்றாட வழக்கங்களுக்கும் நேரம் ஒதுக்குங்கள்.',
+    'எது உங்களுக்கு மனநிலைத்தன்மை தருகிறது என்று சிந்திக்க நேரம் ஒதுக்குங்கள். தொடர்ந்து கவலை தரும் விஷயங்களை நம்பிக்கையான ஒருவருடன் பகிருங்கள்.'],
+  hi:['ध्यान दें कि काम का बोझ नींद और आराम को कब प्रभावित करने लगता है। नियमित दिनचर्या और आराम के लिए समय रखें।',
+    'सोचें कि किन चीज़ों से आपको स्थिरता महसूस होती है। बार-बार आने वाली चिंताओं पर किसी भरोसेमंद व्यक्ति से बात करें।']
+};
 const names = {
   en:[planets,signs],
   ta:['சூரியன் சந்திரன் செவ்வாய் புதன் குரு சுக்கிரன் சனி ராகு கேது','மேஷம் ரிஷபம் மிதுனம் கடகம் சிம்மம் கன்னி துலாம் விருச்சிகம் தனுசு மகரம் கும்பம் மீனம்'],
@@ -93,30 +107,34 @@ export function annualChartReading(chart,language) {
     !Number.isInteger(Number(row.house)) || row.house<1 || row.house>12)) {
     throw new Error('The report service returned an incomplete annual chart. Please try again.');
   }
-  const sections=[10,2,7].map((house,index)=>{
+  const sections=annualTopicHouses.slice(0,copy.length-7).map((house,index)=>{
     const lord=signLords[(Number(annualAscendant.sign_no)+house-2)%12];
     const row=positions[planets.indexOf(lord)];
     return {
       heading:copy[7+index],
       evidence:`${copy[1]} ${house}  /  ${planetNames[planets.indexOf(lord)]}  /  ${copy[1]} ${row.house}`,
       text:reading[language](copy[7+index],houseThemes[language][Number(row.house)-1]),
-      action:guidance[language][index+1]
+      action:guidance[language][index+1] ?? additionalGuidance[language]?.[index-3]
     };
   });
-  return {ascendant:sign(annualAscendant),moon:sign(moon),sections};
+  return {
+    ascendant:sign(annualAscendant),moon:sign(moon),sections,
+    rows:[annualAscendant,...positions].map(row=>({name:row.name,sign:signs[Number(row.sign_no)-1]}))
+  };
 }
 
 export async function annualHoroscopeCharts({name,gender,birth}, {signal,env=process.env,fetchImpl=fetch}={}) {
   if(birth.year>=annualYear) throw new Error('The report requires birth details from before 2027.');
+  if (!env.DIVINEAPI_VEDIC_API_KEY?.trim() || !env.DIVINEAPI_VEDIC_ACCESS_TOKEN?.trim()) throw new Error(annualUnavailable);
   const url='https://astroapi-3.divineapi.com/indian-api/v1/varshphal/planetary-positions';
   const charts=await Promise.all([annualYear-1,annualYear].map(async year=>{
-    const {day,month,year:birthYear,hour,min,place,lat,lon,tzone}=birth;
-    const input={api_key:env.DIVINEAPI_API_KEY?.trim(),full_name:name,gender,day,month,year:birthYear,
-      hour,min,sec:0,place,lat,lon,tzone,varshphal_year:year,lan:'en'};
+    const {day,month,year:birthYear,hour,min,sec=0,place,lat,lon,tzone}=birth;
+    const input={api_key:env.DIVINEAPI_VEDIC_API_KEY?.trim(),full_name:name,gender,day,month,year:birthYear,
+      hour,min,sec,place,lat,lon,tzone,varshphal_year:year,lan:'en'};
     const body=new FormData();
     for(const [key,value] of Object.entries(input)) body.set(key,String(value));
     const response=await fetchImpl(url,{method:'POST',redirect:'error',body,
-      headers:{Authorization:`Bearer ${env.DIVINEAPI_ACCESS_TOKEN?.trim()}`},
+      headers:{Authorization:`Bearer ${env.DIVINEAPI_VEDIC_ACCESS_TOKEN?.trim()}`},
       signal:AbortSignal.any([signal,AbortSignal.timeout(20_000)].filter(Boolean))});
     if(!response.ok) throw new Error(annualUnavailable);
     const {success,data}=await response.json();
