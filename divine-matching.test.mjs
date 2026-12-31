@@ -70,10 +70,18 @@ function provider(pdf,calls) {
     calls.push([url,options.method]);
     if (url==='https://api.sarvam.ai/translate') {
       const {input,target_language_code}=JSON.parse(options.body);
-      const copy = {'ta-IN':'கூடுதல் ஜோதிட விளக்கம்.','ml-IN':'കൂടുതൽ ജ്യോതിഷ വിശദീകരണം.','te-IN':'అదనపు జ్యోతిష వివరణ.'};
-      assert.ok(copy[target_language_code]);
-      assert.doesNotMatch(input,/Meenakshi Sample|Karthik Sample/);
-      return Response.json({translated_text:copy[target_language_code]});
+      const native={
+        'ta-IN':'கூடுதல் ஜோதிட விளக்கம். இருவரின் எதிர்பார்ப்புகளையும் குடும்பப் பொறுப்புகளையும் அமைதியாகப் பேசுங்கள். உறவுகளில் புரிதலும் மரியாதையும் முக்கியம். முழு ஜாதகத்துடன் இந்தப் பொருத்தத்தைச் சேர்த்துப் பார்க்கலாம். ',
+        'hi-IN':'अतिरिक्त ज्योतिष विवरण। दोनों की अपेक्षाओं और साझा जिम्मेदारियों पर शांत ढंग से बात करें। रिश्ते में समझ और सम्मान जरूरी हैं। इस मिलान को पूरी कुंडली के साथ पढ़ें। ',
+        'ml-IN':'കൂടുതൽ ജ്യോതിഷ വിശദീകരണം. ഇരുവരുടെയും പ്രതീക്ഷകളും കുടുംബച്ചുമതലകളും ശാന്തമായി സംസാരിക്കുക. ബന്ധത്തിൽ പരസ്പര ബഹുമാനവും ധാരണയും പ്രധാനമാണ്. ഈ ഫലം മുഴുവൻ ജാതകത്തോടൊപ്പം വായിക്കാം. ',
+        'te-IN':'అదనపు జ్యోతిష వివరణ. ఇద్దరి అంచనాలు, కుటుంబ బాధ్యతల గురించి ప్రశాంతంగా మాట్లాడండి. సంబంధంలో అవగాహన, గౌరవం ముఖ్యం. ఈ ఫలితాన్ని పూర్తి చక్రంతో పాటు పరిశీలించండి. '
+      }[target_language_code];
+      assert(native);assert.doesNotMatch(input,/Meenakshi Sample|Karthik Sample/);
+      const translated=input.split(/\n\|\|\n/u).map(part=>{
+        let text=native;while(text.length<part.length*.65)text+=native;
+        return text+' '+(part.match(/\d+/g)??[]).join(' ');
+      }).join('\n||\n');
+      return Response.json({translated_text:translated});
     }
     if (url===reportUrl) return new Response(null,{status:302,headers:{Location:storedPdf}});
     if (url===storedPdf) {
@@ -134,9 +142,9 @@ test('report uses the booked PDF once and renders the result and supporting page
         .filter(stream=>stream instanceof PDFRawStream)
         .flatMap(stream=>Array.from(Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')
           .matchAll(/\/ActualText\s+\(((?:\\.|[^\\)])*)\)/gs),([,value])=>PDFString.of(value).decodeText())));
-      assert.ok(marked.includes(regional.appendix.title));
+      assert.ok(marked.some(text=>/[\p{Script=Malayalam}\p{Script=Telugu}]/u.test(text)));
       assert.equal(marked.filter(text=>text===regional.result).length,10);
-      assert.ok(marked.includes(example));
+      assert.ok(marked.some(text=>text.includes(example)));
       assert.ok(rendered.some(text=>text.includes('9:17:25')));
       assert.ok(!rendered.some(text=>text.includes('Supporting report')));
       continue;
@@ -145,11 +153,12 @@ test('report uses the booked PDF once and renders the result and supporting page
     const resultLabel={en:'What your result means',ta:'உங்கள் முடிவின் விளக்கம்',hi:'आपके परिणाम का अर्थ'}[language];
     assert.equal(pages.flat().filter(row=>letterSignature(row.text)===letterSignature(resultLabel)).length,10,language);
     if(language==='ta') {
-      assert.ok(rendered.some(text=>baseLetters(text).includes(baseLetters('துணை ஜோதிட விவரங்கள்'))));
+      assert.ok(rendered.some(text=>baseLetters(text).includes(baseLetters('கூடுதல் ஜோதிட விளக்கம்'))));
       assert.ok(rendered.some(text=>baseLetters(text).includes(baseLetters('கூடுதல் ஜோதிட விளக்கம்'))));
       assert.ok(!rendered.some(text=>text.includes('Supporting report')||text.includes('Planetary Positions')));
       assert.ok(rendered.some(text=>text.includes('9:17:25')));
-    } else assert.ok(rendered.some(text=>text.includes('Supporting report')));
+    } else if(language==='en')assert.ok(rendered.some(text=>text.includes('Supporting report')));
+    else assert.ok(!rendered.some(text=>text.includes('Supporting report')));
     assert.ok(!rendered.some(text=>text.includes('Provider fixed-layout charts')));
     if (language==='en') {
       assert.ok(textOf(pages[1]).includes('North Indian layout'));

@@ -4,11 +4,13 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startDivineDoshas, startDivineLife, startDivineMarriage, startDivineWealth, refreshDivineWealth, downloadDivineWealth } from './wealth-report.mjs';
-import { createDivineLifeReport, readPages, verifyReportBranding } from './divine-life-report.mjs';
+import { readPages, verifyReportBranding } from './divine-life-report.mjs';
 
-import { appendWealthLayout, moonBirthLabels, prepareWealthLayout } from './wealth-report-layout.mjs';
+import { moonBirthLabels } from './wealth-report-layout.mjs';
 import { annualReport, annualCopy } from './annual-horoscope.mjs';
 import { createAnnualEditorialReport } from './annual-editorial-report.mjs';
+import {createConsistentVedicReport} from './consistent-vedic-report.mjs';
+import {reportEditions} from './report-editions.mjs';
 import { divisionalCharts, loadVedicBirthCharts, makeVedicChartPages } from './vedic-chart-addon.mjs';
 import { renderAnnualDashaTiming } from './annual-dasha-temples.mjs';
 import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha-remedies.mjs';
@@ -158,7 +160,7 @@ function renderMatchingPages(doc,language,matching,{w,header,body,textHeight,add
   detailText(copy.perspective,doc.y+8,11);
   detailText(copy.appendixNote ?? {en:'The supplementary calculation pages that follow are in English.',
     ta:'அடுத்த பகுதியில் மூல அறிக்கையின் கணக்குகளும் விளக்கங்களும் தமிழில் தரப்பட்டுள்ளன.',
-    hi:'आगे दिए गए पूरक गणना पृष्ठ अंग्रेज़ी में हैं।'}[language],doc.y+10,11);
+    hi:'आगे दिए गए पूरक गणना पृष्ठ और व्याख्याएँ हिंदी में हैं।'}[language],doc.y+10,11);
 }
 
 async function illustratedPages(type, profile, language, {matching,moon,annual,doshas,basic}={}) {
@@ -735,13 +737,15 @@ export async function createIllustratedReportSample(type,language,layout) {
   return output;
 }
 
-export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource,matchingSource,annualSource,canonicalReading,basicMatch,upgradePrice}={}) {
+export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource,matchingSource,annualSource,canonicalReading,vedicSource,basicMatch,upgradePrice}={}) {
   const request = (url,options={}) => fetchImpl(url,{
     ...options,signal:AbortSignal.any([signal,options.signal??AbortSignal.timeout(20_000)].filter(Boolean))
   });
+  request.translationSchedule=fetchImpl.translationSchedule;
   const layout = profile.chartLayout ?? 'south';
   if (type===doshaReportType) return createDoshaReport(profile,layout,language,{signal,env,request,onSource});
   if (type===annualReport) return createAnnualEditorialReport(profile,language,{signal,env,request,onSource,annualSource,canonicalReading});
+  if (['vedic-life','wealth','marriage'].includes(type)) return createConsistentVedicReport(type,profile,language,{signal,env,request,onSource,sourceStore:vedicSource,canonicalReading});
   if (type==='basic-matching') {
     const people = matchingPeople(profile);
     const [groom,bride] = people;
@@ -762,7 +766,7 @@ export async function createIllustratedReport(type, profile, language, {signal,e
     const url = await (matchingSource ? matchingSource(start) : start());
     await onSource?.(url);
     return createMatchingReport(await downloadDivineMatchingPdf(url,request,signal),profile,layout,language,
-      {signal,key:env.SARVAM_API_KEY,fetchImpl:request});
+      {signal,key:env.SARVAM_API_KEY,fetchImpl:request,env});
   }
   const charts = await loadVedicBirthCharts(profile,env,request);
   if (type==='basic-horoscope') {
@@ -789,78 +793,10 @@ export async function createIllustratedReport(type, profile, language, {signal,e
     await insertCharts(output,charts,layout,language,{position:3,branded:true,divisionalPreview:true});
     return {pdf:Buffer.from(await output.save()),pages:output.getPageCount(),findings};
   }
-  const report = birthReportTypes[type];
-  if (type==='vedic-life' && language==='ta') {
-    const result = await createDivineLifeReport(profile,{signal,env,fetchImpl:request,onSource,chart:charts[0].rows});
-    const output = await PDFDocument.load(result.pdf);
-    const rows = await readPages(result.pdf,signal);
-    const replaced = output.getPageIndices().filter(index=>index>0 && chartPage(rows[index]));
-    for (const index of replaced.reverse()) output.removePage(index);
-    const supplemental = replaced.length ? divisionalCharts(charts[0],[9,10,2]) : [];
-    await insertCharts(output,[...charts,...supplemental],layout,language);
-    return {pdf:Buffer.from(await output.save()),pages:output.getPageCount()};
-  }
-  let annual;
-  let source;
-  if(report.start){
-    let job=await report.start({...profile,language},env,request);
-    for(let attempt=0; !job.pdfUrl && !job.failed && attempt<55; attempt++){
-      await delay(4000,undefined,{signal});
-      job=await refreshDivineWealth(job,request);
-    }
-    if(!job.pdfUrl)throw new Error('The report service could not finish this report.');
-    await onSource?.(job.pdfUrl);
-    source=await downloadDivineWealth(job,request);
-  }
-  const moon = charts[0].rows.find(row=>row.name==='Moon');
-  const regional = Boolean(regionalBasicChart[language]);
-  const wealth = type==='wealth' && !regional ? await prepareWealthLayout(source,profile,{signal,moon}) : null;
-  const wealthMoon = type==='wealth' ? (wealth?.moon ?? moonBirthLabels(moon))[language] : undefined;
-  const output = await PDFDocument.load(await illustratedPages(type,profile,language,{moon:wealthMoon,annual}));
-  if(source){
-    const original=await PDFDocument.load(source);
-    const rows=wealth?.rows ?? await readPages(source,signal);
-    const regionalLife = type==='vedic-life' && regional;
-    const replaced=new Set(original.getPageIndices().filter(index=>chartPage(rows[index]) ||
-      (regional && nativeReportChartPage(rows[index],index))));
-    if (regional) {
-      const script = language==='ml' ? /\p{Script=Malayalam}/gu : /\p{Script=Telugu}/gu;
-      const prosePages = rows.slice(2).filter((page,index)=>!replaced.has(index+2) &&
-        (page.map(row=>row.text).join(' ').match(script)?.length ?? 0)>=160);
-      if (!replaced.size || prosePages.length<3) {
-        throw new Error('The provider did not return a complete report in the selected language.');
-      }
-      // The Marriage report uses Saptamsa alongside Navamsa. Retain both in the selected layout.
-      const divisions = type==='marriage' ? [9,7] : [9,10,2];
-      charts.push(...divisionalCharts(charts[0],divisions));
-    }
-    if (wealth){
-      await appendWealthLayout(output,original,wealth,language,replaced);
-    } else {
-      const keep=original.getPageIndices().slice(regionalLife ? 2 : 1).filter(index=>!replaced.has(index));
-      if(!keep.length) throw new Error('The report service returned an incomplete PDF.');
-      const pages=await output.copyPages(original,keep);
-      pages.forEach(page=>output.addPage(page));
-    }
-    if(replaced.size && !regional) charts.push(...divisionalCharts(charts[0], [9,10,2]));
-  }
-  const regionalLife = type==='vedic-life' && Boolean(regionalBasicChart[language]);
-  await insertCharts(output,charts,layout,language,{position:regionalLife?2:1,branded:regional || type===annualReport});
-  if (type===annualReport) {
-    const font=await output.embedFont(StandardFonts.Helvetica);
-    for (const [index,page] of output.getPages().entries()) {
-      page.drawText(`Astrovaish · ${index+1} / ${output.getPageCount()}`,{x:52,y:27,size:8,font,color:rgb(.35,.39,.36)});
-    }
-  }
-  output.setAuthor('Astrovaish');
-  output.setCreator('Astrovaish');
-  output.setProducer('Astrovaish');
-  const pdf=Buffer.from(await output.save());
-  if(source || type===annualReport) await verifyReportBranding(pdf,signal);
-  return {pdf,pages:output.getPageCount()};
+  throw new Error('Choose a supported Birth Report.');
 }
 
-async function createMatchingReport(source,profile,layout,language,{signal,key,fetchImpl}) {
+async function createMatchingReport(source,profile,layout,language,{signal,key,fetchImpl,env}) {
   const rows = await readPages(source,signal,{includePositions:true});
   const matching = readMatchingPdf(rows,profile);
   const output = await PDFDocument.load(await illustratedPages('matching',profile,language,{matching}));
@@ -871,16 +807,8 @@ async function createMatchingReport(source,profile,layout,language,{signal,key,f
   // taking the place of its default cover and fixed chart layout.
   const original = await PDFDocument.load(source);
   const keep = original.getPageIndices().slice(2).filter(index=>!chartPage(rows[index]));
-  const localized = language==='ta' || Boolean(regionalBasicChart[language]);
-  const supporting = localized
-    ? await matchingSupportingPages(keep.map(index=>rows[index]),matching.people,{signal,key,fetchImpl,language}) : original;
-  const pagesToCopy = localized ? supporting.getPageIndices() : keep;
-  for (const page of await output.copyPages(supporting,pagesToCopy)) {
-    output.addPage(page);
-    // The provider numbers its pages in the bottom margin. Replace just that
-    // label once the supporting pages have been placed in the new report.
-    if (!localized) page.drawRectangle({x:page.getWidth()-99,y:0,width:99,height:17,color:rgb(1,1,1)});
-  }
+  const supporting = await matchingSupportingPages(keep.map(index=>rows[index]),matching.people,{signal,key,fetchImpl,language,env});
+  for (const page of await output.copyPages(supporting,supporting.getPageIndices())) output.addPage(page);
   output.setCreator('Astrovaish');
   output.setProducer('Astrovaish');
   const font = await output.embedFont(StandardFonts.Helvetica);
@@ -890,7 +818,7 @@ async function createMatchingReport(source,profile,layout,language,{signal,key,f
     page.drawText(text,{font,size:9,color:rgb(.34,.39,.38),
       x:page.getWidth()-32-font.widthOfTextAtSize(text,9),y:28});
   });
-  return {pdf:Buffer.from(await output.save()),pages:pages.length};
+  return {pdf:Buffer.from(await output.save()),pages:pages.length,formatVersion:reportEditions.matching};
 }
 
 async function createDoshaReport(profile,layout,language,{signal,env,request,onSource}) {
@@ -927,6 +855,7 @@ async function createDoshaReport(profile,layout,language,{signal,env,request,onS
   output.setProducer('Astrovaish');
   return {
     pdf:Buffer.from(await output.save()),pages:output.getPageCount(),
+    formatVersion:reportEditions['doshas-remedies'],
     doshaStatuses:Object.fromEntries(doshas.findings.map(({key,status})=>[key,status]))
   };
 }

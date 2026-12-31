@@ -26,19 +26,20 @@ function pdfUrl(value) {
 }
 
 async function requestReport(url, options, fetchImpl) {
+  const rejected=message=>Object.assign(new Error(message),{providerRejected:true});
   const response = await fetchImpl(url,{...options,redirect:'error',signal:AbortSignal.timeout(15_000)});
   if (response.status === 401 || response.status === 403) {
-    throw new Error('Wealth Report credentials need access to the live PDF Reports API.');
+    throw rejected('Wealth Report credentials need access to the live PDF Reports API.');
   }
-  if (response.status === 402) throw new Error('The Wealth Report provider has insufficient report credits.');
-  if (response.status === 429) throw new Error('The Wealth Report service is busy. Please try again shortly.');
+  if (response.status === 402) throw rejected('The Wealth Report provider has insufficient report credits.');
+  if (response.status === 429) throw rejected('The Wealth Report service is busy. Please try again shortly.');
   if (response.status === 422) {
     const result = await response.json().catch(() => null);
     const details = Array.isArray(result?.details) ? result.details : [];
     if (details.some(detail => typeof detail === 'string' && /(?:mobile|phone)/i.test(detail))) {
-      throw new Error('DivineAPI requires a company phone number to generate this PDF.');
+      throw rejected('DivineAPI requires a company phone number to generate this PDF.');
     }
-    throw new Error('DivineAPI rejected the Wealth Report details.');
+    throw rejected('DivineAPI rejected the Wealth Report details.');
   }
   if (!response.ok) throw new Error('The Wealth Report service could not complete this request.');
   return response.json();
@@ -87,7 +88,7 @@ async function startDivineReport({ birth, name, gender, language },reportType,re
   if (result.status !== 'processing') throw new Error('The Wealth Report service could not start the report.');
   return {
     statusUrl:reportUrl(result.statusUrl,/^\/api\/v1\/reports\/[a-z0-9-]+\/status$/i),
-    ...(reportType==='comprehensive-dosha-remedies-report' && result.pdfUrl ?
+    ...(result.pdfUrl ?
       {pendingPdfUrl:pdfUrl(result.pdfUrl)} : {})
   };
 }
@@ -104,7 +105,7 @@ export async function refreshDivineWealth(job, fetchImpl = fetch) {
 export async function downloadDivineWealth(job, fetchImpl = fetch) {
   const response = await fetchImpl(job.pdfUrl,{redirect:'error',signal:AbortSignal.timeout(20_000)});
   if (!response.ok || !response.body || !/^application\/pdf\b/i.test(response.headers.get('Content-Type') || '')) {
-    throw new Error('The Wealth Report PDF is temporarily unavailable.');
+    throw Object.assign(new Error('The Wealth Report PDF is temporarily unavailable.'),{status:response.status});
   }
   const chunks = [];
   let bytes = 0;

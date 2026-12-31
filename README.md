@@ -30,6 +30,14 @@ In the Astrovaish Railway service, set `RAZORPAY_LIVE_KEY_ID` and `RAZORPAY_LIVE
 
 Checkout reads its prices from Admin Pricing. A captured website payment creates the purchased PDF and saves it in the customer’s My reports library. Basic Horoscope and Basic Horoscope Matching bypass checkout.
 
+## Consistent paid Vedic reports and complete samples
+
+Full Horoscope, Wealth & Finance, and Marriage & Family use one complete English Vedic source and one saved, edited reading. Tamil, Hindi, Malayalam and Telugu translate that same reading instead of requesting a different provider edition. Computed Lahiri positions, Indian divisional charts, Jaimini references and dated Vimshottari periods replace conflicting source tables or stale “current year” prose. Period status uses the generation date; the 31 December 2027 regression is a test fixture, not a production clock override. Matching reflows and translates the same supporting calculations in all five languages, keeping traditional wellbeing and family-planning explanations without medical or fertility predictions.
+
+`public/report-previews/manifest.json` lists forty complete, labelled fictional samples, their actual page counts and preview images. Sample links follow the selected language and use the existing native PDF download bridge. The paid report edition marker permits an explicit repeat request to replace an older purchased edition while keeping its original payment and source. Reading/source reuse is restricted to the same customer, report, birth details and payment mode; refunds cannot reopen fulfillment. Native report screens use the shared website implementation, so these report changes do not require a native app build.
+
+Source PDF generation can spend provider credits. Reuse a persisted source URL after acceptance; a lost response remains blocked for review instead of blindly generating and charging again. Prices and payment enablement are independent of report editions.
+
 ## Website consultation credits
 
 The website wallet uses the configured Live Razorpay account and its existing signed webhook for capture and refund events. Enable website text-chat billing with `ASTROVAISH_WALLET_ENABLED=true`. Website call billing has a separate `ASTROVAISH_WALLET_CALLS_ENABLED` switch. The installed apps continue to use their free chat and call flows while native purchases are deferred.

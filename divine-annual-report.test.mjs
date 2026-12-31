@@ -45,7 +45,7 @@ test('paid generation recovers its source PDF and never blindly repeats a charge
   const start=async()=>{calls++;return 'https://reports.divinestore.net/generate/123-56';};
   assert.equal(await store.source('annual-order',start),await store.source('annual-order',start));
   assert.equal(calls,1);
-  await store.reserve({id:'uncertain-order',userId:'buyer',report:'horoscope-2027',language:'ta',identity:'another-sample',keyId:'rzp_live_fixture',profile});
+  await store.reserve({id:'uncertain-order',userId:'buyer',report:'horoscope-2027',language:'ta',identity:'another-sample',keyId:'rzp_live_fixture',profile:{...profile,name:'Different source reader'}});
   await store.recordCapture('uncertain-order','pay_uncertain');
   await assert.rejects(store.source('uncertain-order',async()=>{throw new TypeError('connection closed');}),/connection closed/);
   await assert.rejects(store.source('uncertain-order',start),/needs review/);

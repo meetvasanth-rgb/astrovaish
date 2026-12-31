@@ -292,16 +292,17 @@ async function translate(text, key, fetchImpl, signal, schedule, {language='ta',
   if(!/\p{Letter}/u.test(text))return text;
   const tamil = language==='ta';
   const input = tamil ? prepareTamilProse(text) : (text.match(medicalCancer)?.length ? text : text.replace(/\bCancer\b/g,'Karka zodiac sign'));
+  const requestBody=JSON.stringify({input,source_language_code:'en-IN',target_language_code:language+'-IN',
+    model:native?'mayura:v1':'sarvam-translate:v1',mode:'formal',...(native?{output_script:'fully-native',numerals_format:'international'}:{})});
   let lastStatus;
   for(let attempt=0;attempt<3;attempt++){
-    await schedule();
+    await schedule({url:'https://api.sarvam.ai/translate',body:requestBody});
     let response;
     try{
       response=await fetchImpl('https://api.sarvam.ai/translate',{
         method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)]),
         headers:{'Content-Type':'application/json','api-subscription-key':key},
-        body:JSON.stringify({input,source_language_code:'en-IN',target_language_code:language+'-IN',
-          model:native?'mayura:v1':'sarvam-translate:v1',mode:'formal',...(native?{output_script:'fully-native',numerals_format:'international'}:{})})
+        body:requestBody
       });
     }catch(error){
       signal.throwIfAborted();
@@ -321,7 +322,7 @@ async function translate(text, key, fetchImpl, signal, schedule, {language='ta',
       const missingDates=originalDates.filter(value=>!resultDates.has(value));
       return missingDates.length?`${result}\nமூல அறிக்கையின் தேதிகள்: ${missingDates.join(', ')}`:result;
     }
-    if(![429,503].includes(lastStatus))break;
+    if(![408,429,500,502,503,504].includes(lastStatus))break;
     await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
   }
   const label = tamil ? 'Tamil translation' : 'Report translation';
@@ -359,10 +360,10 @@ async function scheduleTranslation(signal) {
   signal.throwIfAborted();
 }
 
-export function translateKundliProse(text,{key,signal,fetchImpl=fetch,language='ta',native=false}) {
+export function translateKundliProse(text,{key,signal,fetchImpl=fetch,language='ta',native=false,schedule}) {
   if (!key?.trim()) throw new Error('Report translation is temporarily unavailable.');
   const activeSignal = signal ?? AbortSignal.timeout(90_000);
-  return translate(text,key,fetchImpl,activeSignal,()=>scheduleTranslation(activeSignal),{language,native});
+  return translate(text,key,fetchImpl,activeSignal,schedule?details=>schedule(activeSignal,details):()=>scheduleTranslation(activeSignal),{language,native});
 }
 
 export async function translateKundliPdf(bytes, profile, {key,signal,fetchImpl=fetch,schedule=scheduleTranslation,chapterOnly=false}) {

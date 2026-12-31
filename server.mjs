@@ -1,3 +1,4 @@
+import {reportEditions} from './report-editions.mjs';
 import { bhavaHoroscopeConfigured } from './bhava-horoscope.mjs';
 import { astrologerVoiceAvailable, astrologerVoiceKey, meeraVoiceLanguages, speakAstrologerReply, transcribeMeeraAudio } from './meera-voice.mjs';
 import http from 'node:http';
@@ -46,18 +47,17 @@ const endpointNames = [
   'current_vdasha', 'major_vdasha', 'shadbala', 'bhavabala', 'sarvashtak',
   'kp_planets', 'kp_house_cusps', 'major_yogini_dasha', 'simple_manglik', 'kalsarpa_details'
 ];
-const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.svg':'image/svg+xml' };
+const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.svg':'image/svg+xml', '.json':'application/json; charset=utf-8' };
 const siteArtwork = new Set(['/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-checkout-logo.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
 const sitePages = new Map([
   ...['/', '/index.html', '/onboarding', '/reports', '/chat', '/predictions', '/profile', '/settings'].map(route => [route, 'index.html']),
   ...['privacy', 'support', 'delete-account', 'about', 'terms', 'refund-policy', 'disclaimer'].map(page => [`/${page}`, `${page}.html`])
 ]);
 const publicReportPreviews = new Set([
-  '/report-previews/full-horoscope-en.pdf','/report-previews/full-horoscope-en.webp',
-  '/report-previews/horoscope-2027-en.pdf',
-  '/report-previews/detailed-kundli-matching-en.pdf','/report-previews/detailed-kundli-matching-en.webp',
-  ...['wealth-finance-en','marriage-family-en','doshas-remedies-en'].flatMap(file =>
-    [`/report-previews/${file}.pdf`,`/report-previews/${file}.png`])
+  '/report-previews/manifest.json',
+  '/report-previews/full-horoscope-en.webp','/report-previews/detailed-kundli-matching-en.webp',
+  ...['basic-horoscope','basic-horoscope-matching','full-horoscope','horoscope-2027','detailed-kundli-matching','wealth-finance','marriage-family','doshas-remedies'].flatMap(slug=>
+    ['en','ta','hi','ml','te'].flatMap(language=>['pdf','png'].map(extension=>`/report-previews/${slug}-${language}.${extension}`)))
 ]);
 for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
   '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp', '/site-kundli-matching.webp']) {
@@ -631,9 +631,9 @@ function catalogOffer(report, saved) {
     return {available:false,label:'Temporarily unavailable'};
   }
   if (free) return {amount:0,currency:'INR',label:'Free',languages:offeredLanguages};
-  const translated = report===annualReport || report==='matching';
+  const translated = ['horoscope-2027','matching','vedic-life','wealth','marriage'].includes(report);
   const supported = translated && !process.env.SARVAM_API_KEY?.trim()
-    ? offeredLanguages.filter(language=>report===annualReport ? language==='en' : !matchingTranslationsNeeded(language)) : offeredLanguages;
+    ? offeredLanguages.filter(language=>language==='en') : offeredLanguages;
   const languages = supported ? {languages:supported} : {};
   const {regularPaise,offerPaise} = itemPrice(report,saved);
   const amount = (offerPaise ?? regularPaise) / 100;
@@ -651,7 +651,7 @@ function validatedChartLayout(value) {
 }
 
 function matchingTranslationsNeeded(language) {
-  return ['ta','ml','te'].includes(language);
+  return language!=='en';
 }
 
 function reportCalculationsAvailable(report) {
@@ -661,7 +661,7 @@ function reportCalculationsAvailable(report) {
   if (report==='basic-horoscope') return prokeralaConfigured() && bhavaHoroscopeConfigured();
   if (report==='basic-matching') return prokeralaConfigured() && Boolean(process.env.ASTROLOGY_ACCESS_TOKEN ||
     (process.env.ASTROLOGY_USER_ID && process.env.ASTROLOGY_API_KEY));
-  return prokeralaConfigured() && (report===annualReport || divineWealthConfigured());
+  return prokeralaConfigured() && divineWealthConfigured() && Boolean(process.env.CLAUDE_API_KEY?.trim()||process.env.ANTHROPIC_API_KEY?.trim());
 }
 
 function illustratedProfile(input, type) {
@@ -701,7 +701,8 @@ async function beginIllustratedReport(owner, report, language, profile, {onSourc
     generate:async signal=>{
       const matchingSource = report==='matching' ? start=>cachedReportSource(owner,report,profile,start) : undefined;
       const annualSource = report===annualReport ? start=>cachedReportSource(owner,report,profile,start) : undefined;
-      const result = await createIllustratedReport(report,profile,language,{signal,onSource,matchingSource,annualSource,basicMatch,upgradePrice});
+      const vedicSource=['vedic-life','wealth','marriage'].includes(report)?start=>cachedReportSource(owner,report,profile,start):undefined;
+      const result = await createIllustratedReport(report,profile,language,{signal,onSource,matchingSource,annualSource,vedicSource,basicMatch,upgradePrice});
       signal.throwIfAborted();
       if (result.doshaStatuses && onSource) {
         const saved = await loadBirthProfile(owner).catch(()=>null);
@@ -753,17 +754,17 @@ function preparePurchasedReport(purchase) {
     const profile = await reportPurchases.claimFulfillment(purchase.id);
     if (!profile) return;
     try {
-      const extended = purchase.language==='ta' || (purchase.report===annualReport && purchase.language!=='en') ||
-        (purchase.report==='matching' && matchingTranslationsNeeded(purchase.language));
+      const extended = purchase.language!=='en';
       const signal = AbortSignal.timeout((extended ? 25 : 12)*60_000);
       const matchingSource = purchase.report==='matching'
-        ? start=>cachedReportSource(purchase.userId,purchase.report,profile,start) : undefined;
+        ? start=>reportPurchases.source(purchase.id,start) : undefined;
       const annualSource = purchase.report===annualReport ? start=>reportPurchases.source(purchase.id,start) : undefined;
       const onSource = url=>rememberProcessorReference(purchase.userId,'divineapi-pdf',url);
-      const canonicalReading=purchase.report===annualReport?{
-        load:()=>reportPurchases.loadAnnualCanonical(purchase.id),save:value=>reportPurchases.saveAnnualCanonical(purchase.id,value)
+      const canonicalReading=reportEditions[purchase.report]?{
+        load:()=>reportPurchases.loadCanonical(purchase.id),save:value=>reportPurchases.saveCanonical(purchase.id,value)
       }:undefined;
-      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,annualSource,onSource,canonicalReading});
+      const vedicSource=['vedic-life','wealth','marriage'].includes(purchase.report)?start=>reportPurchases.source(purchase.id,start):undefined;
+      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,annualSource,vedicSource,onSource,canonicalReading});
       signal.throwIfAborted();
       await reportPurchases.finishFulfillment(purchase.id,{...result,subjectName:profile.name},saveProfileReport);
     } catch (error) {
@@ -898,7 +899,7 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     if (Object.hasOwn(birthReportTypes,report)) {
       if (!supportsBirthReportLanguage(report,language)) return send(res,400,{error:'Choose a report and a supported language.'});
       if (report===annualReport && !annualHoroscopeEnabled()) return send(res,503,{error:annualUnavailable});
-      if ((report===annualReport && language!=='en' || report==='matching' && matchingTranslationsNeeded(language)) && !process.env.SARVAM_API_KEY?.trim()) {
+      if (['horoscope-2027','matching','vedic-life','wealth','marriage'].includes(report) && language!=='en' && !process.env.SARVAM_API_KEY?.trim()) {
         return send(res,503,{error:'Report translation is temporarily unavailable.'});
       }
       if (!reportCalculationsAvailable(report)) {
@@ -1861,7 +1862,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           return send(res,402,{error:checkoutUnavailable});
         }
         if(!reportCalculationsAvailable(report))return send(res,503,{error:'The report service is temporarily unavailable.'});
-        if ((report===annualReport && language!=='en' || report==='matching' && matchingTranslationsNeeded(language)) && !process.env.SARVAM_API_KEY?.trim()) {
+        if (['horoscope-2027','matching','vedic-life','wealth','marriage'].includes(report) && language!=='en' && !process.env.SARVAM_API_KEY?.trim()) {
           return send(res,503,{error:'Report translation is temporarily unavailable.'});
         }
         if (amount>0) {
@@ -2501,7 +2502,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       }
     }
     const isArtwork = ['/audio/meera-ringback.wav','/audio/meera-hold.wav','/audio/meera-hold.mp3','/audio/astrovaish-call-hold.mp3'].includes(pathname) || siteArtwork.has(pathname) || /^\/mantras\/[0-6]\.mp3$/.test(pathname);
-    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
     const filename = sitePages.get(pathname) ?? pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));

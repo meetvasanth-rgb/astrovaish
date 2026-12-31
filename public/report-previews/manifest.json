@@ -1,0 +1,316 @@
+{
+  "version": "consistent-full-samples-1",
+  "reports": {
+    "basic-horoscope": {
+      "en": {
+        "pdf": "/report-previews/basic-horoscope-en.pdf",
+        "image": "/report-previews/basic-horoscope-en.png",
+        "pages": 7,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/basic-horoscope-ta.pdf",
+        "image": "/report-previews/basic-horoscope-ta.png",
+        "pages": 7,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/basic-horoscope-hi.pdf",
+        "image": "/report-previews/basic-horoscope-hi.png",
+        "pages": 7,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/basic-horoscope-ml.pdf",
+        "image": "/report-previews/basic-horoscope-ml.png",
+        "pages": 7,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/basic-horoscope-te.pdf",
+        "image": "/report-previews/basic-horoscope-te.png",
+        "pages": 7,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "basic-matching": {
+      "en": {
+        "pdf": "/report-previews/basic-horoscope-matching-en.pdf",
+        "image": "/report-previews/basic-horoscope-matching-en.png",
+        "pages": 4,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/basic-horoscope-matching-ta.pdf",
+        "image": "/report-previews/basic-horoscope-matching-ta.png",
+        "pages": 4,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/basic-horoscope-matching-hi.pdf",
+        "image": "/report-previews/basic-horoscope-matching-hi.png",
+        "pages": 4,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/basic-horoscope-matching-ml.pdf",
+        "image": "/report-previews/basic-horoscope-matching-ml.png",
+        "pages": 4,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/basic-horoscope-matching-te.pdf",
+        "image": "/report-previews/basic-horoscope-matching-te.png",
+        "pages": 4,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "vedic-life": {
+      "en": {
+        "pdf": "/report-previews/full-horoscope-en.pdf",
+        "image": "/report-previews/full-horoscope-en.png",
+        "pages": 40,
+        "chapters": 14,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/full-horoscope-ta.pdf",
+        "image": "/report-previews/full-horoscope-ta.png",
+        "pages": 44,
+        "chapters": 14,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/full-horoscope-hi.pdf",
+        "image": "/report-previews/full-horoscope-hi.png",
+        "pages": 38,
+        "chapters": 14,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/full-horoscope-ml.pdf",
+        "image": "/report-previews/full-horoscope-ml.png",
+        "pages": 41,
+        "chapters": 14,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/full-horoscope-te.pdf",
+        "image": "/report-previews/full-horoscope-te.png",
+        "pages": 41,
+        "chapters": 14,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "wealth": {
+      "en": {
+        "pdf": "/report-previews/wealth-finance-en.pdf",
+        "image": "/report-previews/wealth-finance-en.png",
+        "pages": 43,
+        "chapters": 15,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/wealth-finance-ta.pdf",
+        "image": "/report-previews/wealth-finance-ta.png",
+        "pages": 50,
+        "chapters": 15,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/wealth-finance-hi.pdf",
+        "image": "/report-previews/wealth-finance-hi.png",
+        "pages": 43,
+        "chapters": 15,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/wealth-finance-ml.pdf",
+        "image": "/report-previews/wealth-finance-ml.png",
+        "pages": 44,
+        "chapters": 15,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/wealth-finance-te.pdf",
+        "image": "/report-previews/wealth-finance-te.png",
+        "pages": 44,
+        "chapters": 15,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "marriage": {
+      "en": {
+        "pdf": "/report-previews/marriage-family-en.pdf",
+        "image": "/report-previews/marriage-family-en.png",
+        "pages": 40,
+        "chapters": 14,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/marriage-family-ta.pdf",
+        "image": "/report-previews/marriage-family-ta.png",
+        "pages": 42,
+        "chapters": 14,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/marriage-family-hi.pdf",
+        "image": "/report-previews/marriage-family-hi.png",
+        "pages": 40,
+        "chapters": 14,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/marriage-family-ml.pdf",
+        "image": "/report-previews/marriage-family-ml.png",
+        "pages": 40,
+        "chapters": 14,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/marriage-family-te.pdf",
+        "image": "/report-previews/marriage-family-te.png",
+        "pages": 40,
+        "chapters": 14,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "matching": {
+      "en": {
+        "pdf": "/report-previews/detailed-kundli-matching-en.pdf",
+        "image": "/report-previews/detailed-kundli-matching-en.png",
+        "pages": 35,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/detailed-kundli-matching-ta.pdf",
+        "image": "/report-previews/detailed-kundli-matching-ta.png",
+        "pages": 41,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/detailed-kundli-matching-hi.pdf",
+        "image": "/report-previews/detailed-kundli-matching-hi.png",
+        "pages": 34,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/detailed-kundli-matching-ml.pdf",
+        "image": "/report-previews/detailed-kundli-matching-ml.png",
+        "pages": 25,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/detailed-kundli-matching-te.pdf",
+        "image": "/report-previews/detailed-kundli-matching-te.png",
+        "pages": 26,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "doshas-remedies": {
+      "en": {
+        "pdf": "/report-previews/doshas-remedies-en.pdf",
+        "image": "/report-previews/doshas-remedies-en.png",
+        "pages": 5,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/doshas-remedies-ta.pdf",
+        "image": "/report-previews/doshas-remedies-ta.png",
+        "pages": 5,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/doshas-remedies-hi.pdf",
+        "image": "/report-previews/doshas-remedies-hi.png",
+        "pages": 4,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/doshas-remedies-ml.pdf",
+        "image": "/report-previews/doshas-remedies-ml.png",
+        "pages": 4,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/doshas-remedies-te.pdf",
+        "image": "/report-previews/doshas-remedies-te.png",
+        "pages": 4,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    },
+    "horoscope-2027": {
+      "en": {
+        "pdf": "/report-previews/horoscope-2027-en.pdf",
+        "image": "/report-previews/horoscope-2027-en.png",
+        "pages": 52,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "ta": {
+        "pdf": "/report-previews/horoscope-2027-ta.pdf",
+        "image": "/report-previews/horoscope-2027-ta.png",
+        "pages": 58,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "hi": {
+        "pdf": "/report-previews/horoscope-2027-hi.pdf",
+        "image": "/report-previews/horoscope-2027-hi.png",
+        "pages": 52,
+        "chartLayout": "north",
+        "fictional": true
+      },
+      "ml": {
+        "pdf": "/report-previews/horoscope-2027-ml.pdf",
+        "image": "/report-previews/horoscope-2027-ml.png",
+        "pages": 52,
+        "chartLayout": "south",
+        "fictional": true
+      },
+      "te": {
+        "pdf": "/report-previews/horoscope-2027-te.pdf",
+        "image": "/report-previews/horoscope-2027-te.png",
+        "pages": 52,
+        "chartLayout": "north",
+        "fictional": true
+      }
+    }
+  }
+}

@@ -329,17 +329,17 @@ export async function saveKundli(userId,language,{identity,id,pdf,pages,subjectN
   memoryKundlis.set(userId,reports);
 }
 
-export async function saveProfileReport(userId, {id,type,language,subjectName,pages=null,pdf,findings=null,replaceAnnual=false}) {
+export async function saveProfileReport(userId, {id,type,language,subjectName,pages=null,pdf,findings=null,replaceAnnual=false,replaceEdition=false}) {
   if (pool) {
     await pool.query(`INSERT INTO astrovaish_profile_reports(user_id,id,type,language,subject_name,pages,pdf,findings)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,id) DO UPDATE
       SET pdf=EXCLUDED.pdf,pages=EXCLUDED.pages,subject_name=EXCLUDED.subject_name
-      WHERE $9 AND EXCLUDED.type='horoscope-2027' AND astrovaish_profile_reports.type='horoscope-2027'`,
-    [userId,id,type,language,subjectName,pages,pdf,findings,replaceAnnual]);
+      WHERE $9 AND EXCLUDED.type IN ('horoscope-2027','vedic-life','wealth','marriage','matching','doshas-remedies') AND astrovaish_profile_reports.type=EXCLUDED.type`,
+    [userId,id,type,language,subjectName,pages,pdf,findings,replaceAnnual||replaceEdition]);
     return;
   }
   const reports = memoryProfileReports.get(userId) ?? new Map();
-  if (!reports.has(id)||replaceAnnual&&type==='horoscope-2027'&&reports.get(id).type==='horoscope-2027') reports.set(id,{id,type,language,subjectName,pages,pdf,findings,createdAt:reports.get(id)?.createdAt??new Date()});
+  if (!reports.has(id)||(replaceAnnual||replaceEdition)&&['horoscope-2027','vedic-life','wealth','marriage','matching','doshas-remedies'].includes(type)&&reports.get(id).type===type) reports.set(id,{id,type,language,subjectName,pages,pdf,findings,createdAt:reports.get(id)?.createdAt??new Date()});
   memoryProfileReports.set(userId,reports);
 }
 

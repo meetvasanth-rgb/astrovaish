@@ -184,6 +184,8 @@ test('Kundli admin requires its own credential on the page, generation and downl
 test('admin saves optional report offers and independent rates per minute without enabling billing', async t => {
   const password = 'pricing-admin-test';
   const previousPassword = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
+  const previousSarvam=process.env.SARVAM_API_KEY;process.env.SARVAM_API_KEY='fixture-native';
+  t.after(()=>{if(previousSarvam===undefined)delete process.env.SARVAM_API_KEY;else process.env.SARVAM_API_KEY=previousSarvam;});
   process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD = password;
   t.after(() => {
     if (previousPassword === undefined) delete process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;

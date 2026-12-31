@@ -1,4 +1,6 @@
-import {annualFormatVersion} from './annual-report-version.mjs';
+import {reportEditions} from './report-editions.mjs';
+import {createHash} from 'node:crypto';
+const readingIdentity=profile=>profile?createHash('sha256').update(JSON.stringify([profile.name,profile.gender,profile.birth,profile.partner??null])).digest('hex'):null;
 
 export const reportPurchaseSchema = `
   CREATE TABLE IF NOT EXISTS astrovaish_report_purchases (
@@ -24,10 +26,11 @@ export const reportPurchaseSchema = `
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS fulfillment_attempts integer NOT NULL DEFAULT 0;
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS report_format text;
   ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS canonical_reading jsonb;
+  ALTER TABLE astrovaish_report_purchases ADD COLUMN IF NOT EXISTS content_identity text;
 `;
 
 const purchaseFields = `id, user_id AS "userId", report, language, identity, chart_layout AS "chartLayout",
-  amount, key_id AS "keyId", order_id AS "orderId", payment_id AS "paymentId", refunded, fulfilled_at AS "fulfilledAt", report_format AS "formatVersion"`;
+  amount, key_id AS "keyId", order_id AS "orderId", payment_id AS "paymentId", refunded, fulfilled_at AS "fulfilledAt", report_format AS "formatVersion",content_identity AS "contentIdentity"`;
 
 export function createReportPurchaseStore(getPool) {
   const purchases = new Map();
@@ -35,34 +38,35 @@ export function createReportPurchaseStore(getPool) {
   async function reserve(data) {
     const pool = getPool();
     const {id,userId,report,language,identity,chartLayout,amount,keyId,profile=null} = data;
+    const contentIdentity=readingIdentity(profile);
     if (pool) {
       const {rows} = await pool.query(`INSERT INTO astrovaish_report_purchases
-        (id, user_id, report, language, identity, chart_layout, amount, key_id, report_profile)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-        ON CONFLICT (user_id,report,language,identity,key_id) DO UPDATE SET identity=EXCLUDED.identity
-        RETURNING ${purchaseFields}`, [id,userId,report,language,identity,chartLayout,amount,keyId,profile]);
-      return upgradeAnnual(rows[0],profile);
+        (id, user_id, report, language, identity, chart_layout, amount, key_id, report_profile,content_identity)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        ON CONFLICT (user_id,report,language,identity,key_id) DO UPDATE SET identity=EXCLUDED.identity,content_identity=COALESCE(astrovaish_report_purchases.content_identity,EXCLUDED.content_identity)
+        RETURNING ${purchaseFields}`, [id,userId,report,language,identity,chartLayout,amount,keyId,profile,contentIdentity]);
+      return upgradeReport(rows[0],profile);
     }
     const existing = [...purchases.values()].find(purchase => purchase.userId===userId && purchase.report===report &&
       purchase.language===language && purchase.identity===identity && purchase.keyId===keyId);
-    if (existing) return upgradeAnnual(existing,profile);
-    const purchase = {...data,orderId:null,paymentId:null,refunded:false};
+    if (existing){existing.contentIdentity??=contentIdentity;return upgradeReport(existing,profile);}
+    const purchase = {...data,contentIdentity,orderId:null,paymentId:null,refunded:false};
     purchases.set(id,purchase);
     return {...purchase};
   }
 
   // An explicit repeat request with the same paid identity upgrades an older
-  // annual edition. Keep its payment, source and old PDF until replacement succeeds.
-  async function upgradeAnnual(purchase,profile){
-    if(!profile||purchase.report!=='horoscope-2027'||!purchase.paymentId||purchase.refunded||!purchase.fulfilledAt||purchase.formatVersion===annualFormatVersion)return {...purchase};
+  // report edition. Keep its payment, source and old PDF until replacement succeeds.
+  async function upgradeReport(purchase,profile){
+    if(!profile||!reportEditions[purchase.report]||!purchase.paymentId||purchase.refunded||!purchase.fulfilledAt||purchase.formatVersion===reportEditions[purchase.report])return {...purchase};
     const pool=getPool();
     if(pool){
       const result=await pool.query(`UPDATE astrovaish_report_purchases SET fulfilled_at=NULL,
         report_profile=$3, fulfillment_after=NULL, fulfillment_attempts=0
-        WHERE id=$1 AND user_id=$2 AND report='horoscope-2027' AND payment_id IS NOT NULL AND NOT refunded
+        WHERE id=$1 AND user_id=$2 AND report=$5 AND payment_id IS NOT NULL AND NOT refunded
           AND fulfilled_at IS NOT NULL AND report_format IS DISTINCT FROM $4
           AND (provider_source IS NULL OR provider_source<>'pending') RETURNING ${purchaseFields}`,
-        [purchase.id,purchase.userId,profile,annualFormatVersion]);
+        [purchase.id,purchase.userId,profile,reportEditions[purchase.report],purchase.report]);
       return result.rows[0]??await owned(purchase.id,purchase.userId);
     }
     if(purchase.providerSource==='pending')return {...purchase};
@@ -174,7 +178,7 @@ export function createReportPurchaseStore(getPool) {
 
   async function source(id,start) {
     const pool = getPool();
-    const active = pool ? (await pool.query(`SELECT provider_source AS source,user_id AS "userId",identity,report FROM astrovaish_report_purchases
+    const active = pool ? (await pool.query(`SELECT provider_source AS source,user_id AS "userId",identity,content_identity AS "contentIdentity",key_id AS "keyId",report FROM astrovaish_report_purchases
       WHERE id=$1 AND payment_id IS NOT NULL AND NOT refunded AND fulfilled_at IS NULL`,[id])).rows[0]
       : purchases.get(id);
     if (!active || !pool && (!active.paymentId || active.refunded || active.fulfilledAt)) {
@@ -183,11 +187,11 @@ export function createReportPurchaseStore(getPool) {
     const saved = pool ? active.source : active.providerSource;
     if (saved && saved!=='pending') return saved;
     if (saved==='pending') throw new Error('The report provider request needs review before it can be retried.');
-    if(active.report==='horoscope-2027'){
+    if(reportEditions[active.report]){
       const shared=pool?(await pool.query(`SELECT provider_source AS source FROM astrovaish_report_purchases
-        WHERE user_id=$1 AND identity=$2 AND report='horoscope-2027' AND payment_id IS NOT NULL AND NOT refunded
-          AND provider_source ~ '^https://reports[.]divinestore[.]net/generate/[0-9-]+$' ORDER BY id LIMIT 1`,[active.userId,active.identity])).rows[0]?.source:
-        [...purchases.values()].find(p=>p.userId===active.userId&&p.identity===active.identity&&p.report===active.report&&p.paymentId&&!p.refunded&&p.providerSource&&p.providerSource!=='pending')?.providerSource;
+        WHERE user_id=$1 AND (identity=$2 OR content_identity=$3) AND report=$4 AND key_id=$5 AND payment_id IS NOT NULL AND NOT refunded
+          AND (provider_source LIKE 'https://reports.divinestore.net/generate/%' OR provider_source LIKE 'https://pdf.divineapi.com/reports/pdfs/%') ORDER BY id LIMIT 1`,[active.userId,active.identity,active.contentIdentity,active.report,active.keyId])).rows[0]?.source:
+        [...purchases.values()].find(p=>p.userId===active.userId&&(p.identity===active.identity||active.contentIdentity&&p.contentIdentity===active.contentIdentity)&&p.keyId===active.keyId&&p.report===active.report&&p.paymentId&&!p.refunded&&p.providerSource&&p.providerSource!=='pending')?.providerSource;
       if(shared){
         if(pool){const changed=await pool.query(`UPDATE astrovaish_report_purchases SET provider_source=$2 WHERE id=$1 AND provider_source IS NULL AND payment_id IS NOT NULL AND NOT refunded`,[id,shared]);if(!changed.rowCount)return source(id,start);}
         else active.providerSource=shared;
@@ -234,7 +238,7 @@ export function createReportPurchaseStore(getPool) {
         INSERT INTO astrovaish_profile_reports(user_id,id,type,language,subject_name,pages,pdf)
         SELECT user_id,id,report,language,$2,$3,$4 FROM purchase ON CONFLICT(user_id,id) DO UPDATE
         SET pdf=EXCLUDED.pdf,pages=EXCLUDED.pages,subject_name=EXCLUDED.subject_name
-        WHERE EXCLUDED.type='horoscope-2027' AND astrovaish_profile_reports.type='horoscope-2027'`,
+        WHERE EXCLUDED.type IN ('horoscope-2027','vedic-life','wealth','marriage','matching','doshas-remedies') AND astrovaish_profile_reports.type=EXCLUDED.type`,
       [id,result.subjectName,result.pages,result.pdf,result.formatVersion??null]);
       return;
     }
@@ -244,36 +248,33 @@ export function createReportPurchaseStore(getPool) {
       purchase.fulfillmentAfter = Date.now()+60_000;
       return;
     }
-    await saveMemoryReport(purchase.userId,{...result,id,type:purchase.report,language:purchase.language,replaceAnnual:purchase.report==='horoscope-2027'});
+    await saveMemoryReport(purchase.userId,{...result,id,type:purchase.report,language:purchase.language,replaceAnnual:purchase.report==='horoscope-2027',replaceEdition:Boolean(reportEditions[purchase.report])});
     purchase.fulfilledAt = new Date();
     purchase.formatVersion=result.formatVersion??null;
     delete purchase.profile;
     delete purchase.fulfillmentAfter;
   }
 
-  async function loadAnnualCanonical(id){
+  async function loadCanonical(id){
     const pool=getPool();
-    if(pool)return (await pool.query(`WITH active AS (
-        SELECT user_id,identity FROM astrovaish_report_purchases WHERE id=$1 AND report='horoscope-2027'
-          AND payment_id IS NOT NULL AND NOT refunded
-      ) SELECT p.canonical_reading AS reading FROM astrovaish_report_purchases p JOIN active a
-        ON p.user_id=a.user_id AND p.identity=a.identity
-      WHERE p.report='horoscope-2027' AND p.payment_id IS NOT NULL AND NOT p.refunded
-        AND p.canonical_reading->>'formatVersion'=$2 ORDER BY p.id LIMIT 1`,[id,annualFormatVersion])).rows[0]?.reading;
-    const active=purchases.get(id);
-    if(!active?.paymentId||active.refunded||active.report!=='horoscope-2027')return;
-    return [...purchases.values()].find(p=>p.userId===active.userId&&p.identity===active.identity&&p.report===active.report&&p.paymentId&&!p.refunded&&p.canonicalReading?.formatVersion===annualFormatVersion)?.canonicalReading;
+    const active=pool?(await pool.query(`SELECT ${purchaseFields} FROM astrovaish_report_purchases WHERE id=$1`,[id])).rows[0]:purchases.get(id);
+    if(!active?.paymentId||active.refunded||!reportEditions[active.report])return;
+    if(pool)return (await pool.query(`SELECT canonical_reading AS reading FROM astrovaish_report_purchases
+      WHERE user_id=$1 AND report=$2 AND (identity=$3 OR content_identity=$4) AND key_id=$5
+        AND payment_id IS NOT NULL AND NOT refunded AND canonical_reading->>'formatVersion'=$6
+      ORDER BY id LIMIT 1`,[active.userId,active.report,active.identity,active.contentIdentity,active.keyId,reportEditions[active.report]])).rows[0]?.reading;
+    return [...purchases.values()].find(p=>p.userId===active.userId&&p.report===active.report&&p.keyId===active.keyId&&
+      (p.identity===active.identity||active.contentIdentity&&p.contentIdentity===active.contentIdentity)&&p.paymentId&&!p.refunded&&p.canonicalReading?.formatVersion===reportEditions[active.report])?.canonicalReading;
   }
-
-  async function saveAnnualCanonical(id,reading){
-    if(reading?.formatVersion!==annualFormatVersion)throw new Error('The annual report edition could not be verified.');
+  async function saveCanonical(id,reading){
     const pool=getPool();
     if(pool)return (await pool.query(`UPDATE astrovaish_report_purchases SET canonical_reading=$2
-      WHERE id=$1 AND report='horoscope-2027' AND payment_id IS NOT NULL AND NOT refunded
-      RETURNING canonical_reading AS reading`,[id,reading])).rows[0]?.reading;
+      WHERE id=$1 AND report=$3 AND payment_id IS NOT NULL AND NOT refunded
+      RETURNING canonical_reading AS reading`,[id,reading,Object.keys(reportEditions).find(key=>reportEditions[key]===reading?.formatVersion)??'invalid'])).rows[0]?.reading;
     const purchase=purchases.get(id);
-    if(purchase?.paymentId&&!purchase.refunded&&purchase.report==='horoscope-2027')return purchase.canonicalReading=structuredClone(reading);
+    if(purchase?.paymentId&&!purchase.refunded&&reading?.formatVersion===reportEditions[purchase.report])return purchase.canonicalReading=structuredClone(reading);
   }
+  const loadAnnualCanonical=loadCanonical,saveAnnualCanonical=saveCanonical;
 
   async function readyToFulfill() {
     const pool = getPool();
@@ -289,5 +290,5 @@ export function createReportPurchaseStore(getPool) {
     for (const [id,purchase] of purchases) if (purchase.userId===userId) purchases.delete(id);
   }
 
-  return {reserve,owned,forOrder,claimOrder,finishOrder,recordCapture,recordRefund,loadPdf,savePdf,claimFulfillment,source,finishFulfillment,readyToFulfill,loadAnnualCanonical,saveAnnualCanonical,forget};
+  return {reserve,owned,forOrder,claimOrder,finishOrder,recordCapture,recordRefund,loadPdf,savePdf,claimFulfillment,source,finishFulfillment,readyToFulfill,loadCanonical,saveCanonical,loadAnnualCanonical,saveAnnualCanonical,forget};
 }

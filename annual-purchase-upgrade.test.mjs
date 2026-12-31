@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createReportPurchaseStore} from './report-purchases.mjs';
 import {annualFormatVersion} from './annual-report-version.mjs';
+import {reportEditions} from './report-editions.mjs';
 const profile={name:'Paid Reader',birth:{year:1991,month:6,day:11,hour:9,min:44}};
 const details={id:'old-annual',userId:'buyer',report:'horoscope-2027',language:'hi',identity:'same-birth-details',chartLayout:'north',amount:7500,keyId:'rzp_live_same',profile};
 
@@ -25,7 +26,7 @@ test('refunds and unrelated reports cannot be re-opened as annual upgrades',asyn
  const store=createReportPurchaseStore(()=>null),save=async()=>{};
  await store.reserve(details);await store.recordCapture(details.id,'pay_old');await store.finishFulfillment(details.id,{pdf:Buffer.from('old'),pages:28},save);
  await store.recordRefund(details.id,'pay_old');assert.equal((await store.reserve(details)).refunded,true);assert.equal(await store.claimFulfillment(details.id),undefined);
- const other={...details,id:'matching',report:'matching'};await store.reserve(other);await store.recordCapture(other.id,'pay_match');await store.finishFulfillment(other.id,{pdf:Buffer.from('matching'),pages:20},save);
+ const other={...details,id:'basic-matching',report:'basic-matching'};await store.reserve(other);await store.recordCapture(other.id,'pay_match');await store.finishFulfillment(other.id,{pdf:Buffer.from('matching'),pages:20},save);
  assert((await store.reserve(other)).fulfilledAt);
 });
 
@@ -41,4 +42,35 @@ test('language editions share the owned canonical reading and source, but never 
  const other={...details,id:'other',userId:'another-buyer'};await store.reserve(other);await store.recordCapture(other.id,'pay_other');
  assert.equal(await store.loadAnnualCanonical(other.id),undefined);
  await store.recordRefund(details.id,'pay_first');assert.equal(await store.loadAnnualCanonical(details.id),undefined);
+});
+
+test('all paid report editions retain the original payment when an older report is replaced',async()=>{
+ for(const[report,formatVersion]of Object.entries(reportEditions)){
+  const store=createReportPurchaseStore(()=>null),purchase={...details,report,id:report};
+  await store.reserve(purchase);await store.recordCapture(purchase.id,'existing-'+report);
+  const saved=[];const save=async(user,result)=>saved.push(result);
+  await store.finishFulfillment(purchase.id,{pdf:Buffer.from('old'),pages:3},save);
+  const upgrade=await store.reserve({...purchase,id:'replacement-'+report,amount:99900});
+  assert.equal(upgrade.id,purchase.id);assert.equal(upgrade.amount,details.amount);assert.equal(upgrade.paymentId,'existing-'+report);assert(!upgrade.fulfilledAt);
+  assert.deepEqual(await store.claimFulfillment(upgrade.id),profile);
+  await store.finishFulfillment(upgrade.id,{pdf:Buffer.from('complete'),pages:40,formatVersion},save);
+  assert.equal(saved.at(-1).replaceEdition,true);
+  assert((await store.reserve(purchase)).fulfilledAt);
+ }
+});
+
+test('source and interpretation sharing follows birth details across chart layouts, with account and payment-mode isolation',async()=>{
+ const store=createReportPurchaseStore(()=>null),first={...details,id:'north-reader',report:'vedic-life'};
+ await store.reserve(first);await store.recordCapture(first.id,'first-payment');
+ const reading={formatVersion:reportEditions['vedic-life'],contextId:'facts',data:{chapters:14}};
+ await store.saveCanonical(first.id,reading);
+ const url=await store.source(first.id,async()=>'https://reports.divinestore.net/generate/100-owned');
+ const second={...first,id:'south-reader',language:'ta',chartLayout:'south',identity:'different-layout-identity',profile:{...profile,chartLayout:'south'}};
+ await store.reserve(second);await store.recordCapture(second.id,'second-payment');
+ assert.deepEqual(await store.loadCanonical(second.id),reading);
+ assert.equal(await store.source(second.id,async()=>{throw new Error('Must reuse the owned source');}),url);
+ for(const change of [{id:'other-account',userId:'someone-else'},{id:'test-mode',keyId:'rzp_test_other'},{id:'other-birth',profile:{...profile,birth:{...profile.birth,day:12}},identity:'different-birth'}]){
+  const isolated={...second,...change};await store.reserve(isolated);await store.recordCapture(isolated.id,'payment-'+isolated.id);
+  assert.equal(await store.loadCanonical(isolated.id),undefined);
+ }
 });

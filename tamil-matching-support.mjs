@@ -5,6 +5,8 @@ import { planetNames, signNames } from './kundli-timeline.mjs';
 import { localPoruthamValue } from './porutham-report-copy.mjs';
 import { regionalMatchingCopy } from './regional-matching-copy.mjs';
 import { translateKundliProse } from './kundli-translation.mjs';
+import {localizeReportTexts} from './vedic-report-editor.mjs';
+import {annualTerm} from './annual-editorial-copy.mjs';
 
 const headings = {
   'Basic Astrological Details':'அடிப்படை ஜோதிட விவரங்கள்',
@@ -92,7 +94,7 @@ const normalized = text=>text.trim().replace(/\s+/g,' ');
 
 function makeBlocks(pages, people, language) {
   const regional = regionalMatchingCopy[language];
-  const text = regional?.appendix ?? {
+  const text = language==='en'?{dasha:'Vimshottari Dasha schedule',dashaNote:'Each Mahadasha heading shows its start and end dates. The table below shows the Bhukti end boundaries.',dashaRange:(start,end)=>`${start} to ${end}`,detail:'Detail',planetColumns:['Planet','Motion','Sign','Degrees','Sign lord','Birth star','Star lord','House'],pairing:'Factor',description:'Description',result:'Result',received:'Received',total:'Total',pair:'Groom / Bride',personality:'Personality interpretation',about:'About the report',bio:'Personal Vedic astrology reports from Astrovaish.'}:regional?.appendix ?? {
     dasha:'விம்சோத்தரி தசா அட்டவணை',
     dashaNote:'ஒவ்வொரு மகாதசையின் தொடக்கமும் முடிவும் தலைப்பில் உள்ளன. கீழே அந்தர்தசைகளின் முடிவுத் தேதிகள் தரப்பட்டுள்ளன.',
     dashaRange:(start,end)=>`${start} முதல் ${end} வரை`,detail:'விவரம்',
@@ -101,9 +103,10 @@ function makeBlocks(pages, people, language) {
     personality:'குணநலன் விளக்கம்',about:'அறிக்கையைப் பற்றி',
     bio:'Astrovaish வழங்கும் தனிப்பட்ட வேத ஜோதிட அறிக்கை.'
   };
-  const names = regional ? [regional.groom,regional.bride] : firstName;
+  const names = language==='en'?['Groom','Bride']:regional ? [regional.groom,regional.bride] : firstName;
   const regionalWords = new Map(Object.entries(regional?.terms ?? {}).map(([value,local])=>[value.toLowerCase(),local]));
   const term = source => {
+    if(language==='en')return source.trim();
     if (!regional) return tamilTerm(source);
     const value = source.trim();
     const local = regionalWords.get(value.toLowerCase()) ?? localPoruthamValue(value,language);
@@ -183,11 +186,12 @@ function makeBlocks(pages, people, language) {
     }
   }
   function doseResults(body,title) {
+    const safe=title==='Nadi Dosha'?'Nadi matching traditionally concerns the couple’s wellbeing and family continuity. The birth-star categories and the stated result are part of an astrological compatibility method, not a test of biological fertility. Keep the result in the context of both complete charts. Talk about wellbeing, expectations about children and family planning together; seek qualified care for personal health or concerns about conceiving. A matching score cannot establish a medical condition or someone’s ability to conceive.':title==='Manglik Analysis'?'Mangal matching traditionally considers how the placement of Mars may relate to drive, conflict and the way responsibilities are shared. The stated finding should be reviewed with the complete charts and any cancellation conditions. It does not predict illness or decide whether a marriage will succeed. Discuss communication, boundaries and the support each person expects.':'Bhakut matching considers the relationship between the two birth Moon signs. The pair’s stated result is one traditional compatibility consideration. Read it with the other factors and the couple’s circumstances, rather than treating it as a prediction of hardship. Shared values, family plans and how disagreements are handled remain useful conversations.';
     const flags = body.find(row=>/^yes\s+(?:yes|no)$|^no\s+(?:yes|no)$/i.test(normalized(row.text)));
     if (title==='Manglik Analysis' && flags) {
-      paragraphs(singleColumnRows(body.filter(row=>row.y>flags.y&&row.items.length===1)));
+      blocks.push({source:safe,edited:true});
       table(names,[dataCells(flags).map(term)]);
-      paragraphs(singleColumnRows(body.filter(row=>row.y<flags.y)));
+
       return;
     }
     const status = body.find(row=>/dosha is (?:not )?present$/i.test(row.text.trim()));
@@ -195,14 +199,15 @@ function makeBlocks(pages, people, language) {
       const values=body[body.indexOf(status)-1];
       const labels=body[body.indexOf(status)-2];
       if(dataCells(values).length===2&&dataCells(labels).length===2) {
-        paragraphs(singleColumnRows(body.slice(0,body.indexOf(labels))));
+        blocks.push({source:safe,edited:true});
         table(names,[dataCells(values).map(term)]);
         subhead(term(status.text));
-        paragraphs(singleColumnRows(body.slice(body.indexOf(status)+1)));
+
         return;
       }
     }
-    paragraphs(singleColumnRows(body));
+    blocks.push({source:safe,edited:true});
+    if(status)subhead(term(status.text));
   }
   let dashaRows=[], dashaPerson=0, planetPerson=0, personalityPerson=0;
   for (const page of pages.map(contentRows)) {
@@ -241,7 +246,7 @@ function makeBlocks(pages, people, language) {
       }
       if(rows.some(cells=>cells.length!==8)) throw new Error(decodeError);
       table(text.planetColumns,
-        rows.map(cells=>cells.map(term)),[.13,.105,.12,.10,.125,.155,.20,.065]);
+        rows.filter(cells=>!['Uranus','Neptune','Pluto'].includes(cells[0])).map(cells=>cells.map(term)),[.13,.105,.12,.10,.125,.155,.20,.065]);
     } else if (['Ashtakoot','Dashakoot'].includes(title) && body.some(row=>/^Attributes\b/i.test(row.text))) {
       heading(term(title));
       const isEight=title==='Ashtakoot';
@@ -257,10 +262,9 @@ function makeBlocks(pages, people, language) {
       const [labels,...values]=rows;
       if(labels?.length!==14||values.length!==13||values.some(row=>row.length!==14))throw new Error(decodeError);
       // Two tables give the long Tamil planet labels adequate width.
-      for(const [start,end] of [[1,8],[8,14]]) {
-        table([text.pair,...labels.slice(start,end).map(term)],
-          values.map(row=>[term(row[0]),...row.slice(start,end)]));
-      }
+      const indices=labels.map((label,i)=>i).filter(i=>i>0&&!['Uranus','Neptune','Pluto'].includes(labels[i]));
+      const keep=values.filter(row=>!['Uranus','Neptune','Pluto'].includes(row[0]));
+      for(let first=0;first<indices.length;first+=6){const selected=indices.slice(first,first+6);table([text.pair,...selected.map(i=>term(labels[i]))],keep.map(row=>[term(row[0]),...selected.map(i=>row[i])]));}
     } else if (['Ashtakoot Analysis','Match Making Report'].includes(title)) {
       heading(term(title));
       columns(body);
@@ -394,10 +398,15 @@ async function fillRegionalTranslations(blocks,options,regional) {
 export async function matchingSupportingPages(pages,people,options) {
   const language = options.language ?? 'ta';
   const regional = regionalMatchingCopy[language];
-  const blocks=makeBlocks(pages,people,language);
+  const blocks=makeBlocks(pages,people,'en');
   if(!blocks.length)throw new Error(decodeError);
-  if(regional) await fillRegionalTranslations(blocks,options,regional);
-  else await fillTranslations(blocks,options);
+  const unsafe=/\b(?:Uranus|Neptune|Pluto|Chiron|Lilith|infertil\w*|fertil\w*|progeny|childbirth|disease|illness|surg\w*|death|longevity|lifespan|health complications?|short life|destined|definitely)\b/iu;
+  const clean=value=>value.split(/(?<=[.!?])\s+(?=[A-Z])/u).filter(sentence=>!unsafe.test(sentence)).join(' ').trim();
+  for(const block of blocks){if(block.edited)continue;if(block.source&&!block.section)block.source=clean(block.source);if(block.text)block.text=clean(block.text);}
+  const fields=[];for(const block of blocks){for(const key of ['heading','subhead','text','source'])if(block[key])fields.push([block,key,block[key]]);if(block.table){for(const row of[block.table.header,...block.table.rows])for(let i=0;i<row.length;i++)fields.push([row,i,row[i]]);}}
+  if(language!=='en'){const unknown=[];for(const field of fields){const value=field[2];if(!/\p{Letter}/u.test(value)||contact.test(value)||/^\+\d/u.test(value))continue;let known=annualTerm(value,language);if(known===value)known=localPoruthamValue(value,language);if(known===value){const combined=value.replace(/\b(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|Ascendant|Aries|Taurus|Gemini|Cancer|Leo|Virgo|Libra|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces)\b/g,term=>annualTerm(term,language)).replace(/\bto\b/g,'–');if(!/[A-Za-z]/.test(combined))known=combined;}if(known!==value)field[0][field[1]]=known;else unknown.push(field);}
+   const translated=await localizeReportTexts(unknown.map(f=>f[2]),language,{env:{...(options.env??process.env),SARVAM_API_KEY:options.key},request:options.fetchImpl,signal:options.signal});unknown.forEach((f,i)=>f[0][f[1]]=translated[i]);}
+  for(const block of blocks)if(block.source)block[block.section?'heading':'text']=block.source;
   const doc=new PDFKit({size:'A4',margin:48,autoFirstPage:false});
   const chunks=[];
   const result=new Promise((resolve,reject)=>{
@@ -407,7 +416,7 @@ export async function matchingSupportingPages(pages,people,options) {
   });
   registerReportBodyFonts(doc);
   const margin=48, width=499, end=785;
-  const script = language==='ml' ? /\p{Script=Malayalam}/u : language==='te' ? /\p{Script=Telugu}/u : tamilText;
+  const script = language==='ml' ? /\p{Script=Malayalam}/u : language==='te' ? /\p{Script=Telugu}/u : language==='hi'?/\p{Script=Devanagari}/u:tamilText;
   const leading = (size,gap)=>language==='te' ? gap-size*.4 : gap;
   const face=(text,size,color='#283c40')=>doc.font(script.test(text)?reportBodyFonts[language]:reportBodyFonts.en).fontSize(size).fillColor(color);
   function page() {
@@ -445,8 +454,8 @@ export async function matchingSupportingPages(pages,people,options) {
     doc.y+=12;
   }
   page();
-  write(regional?.appendix.title ?? 'துணை ஜோதிட விவரங்கள்',23,'#694516');
-  write(regional?.appendix.footnote ?? footnote);
+  const intro=await localizeReportTexts(['Supporting Vedic calculations','These are traditional astrological interpretations, not guarantees about health, fertility or the outcome of a marriage.'],language,{env:{...process.env,SARVAM_API_KEY:options.key},request:options.fetchImpl,signal:options.signal});
+  write(intro[0],23,'#694516');write(intro[1]);
   let currentHeading;
   for (const [index,block] of blocks.entries()) {
     options.signal?.throwIfAborted();

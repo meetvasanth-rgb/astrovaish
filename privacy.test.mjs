@@ -57,7 +57,7 @@ test('signed-out visitors can find the privacy note, public policies and report 
     assert.equal(head.status,200);
     assert.equal(head.headers['Content-Length'],preview.headers['Content-Length']);
     assert.equal(head.data,'');
-    const extension = ['full-horoscope','detailed-kundli-matching'].includes(slug) ? 'webp' : 'png';
+    const extension = 'png';
     const imageUrl = `/report-previews/${slug}-en.${extension}`;
     assert.ok(reports.data.includes(`src="${imageUrl}"`));
     const image = await requestFrom(app,'GET',imageUrl);
