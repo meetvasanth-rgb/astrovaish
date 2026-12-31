@@ -6,7 +6,7 @@ import { NAKSHATRAS } from './prokerala.mjs';
 export const poruthamCopy = {
   ...regionalMatchingCopy,
   en:{
-    method:'Tamil Porutham · DivineAPI Dashakoot',
+    method:'Tamil Porutham · Vedic Dashakoot',
     summary:'Your matching summary',
     detail:'The ten Poruthams',
     closing:'Conversations for both partners',
@@ -27,7 +27,7 @@ export const poruthamCopy = {
     coverArtwork:'Shiva and Parvati',summaryArtwork:'Lakshmi and Vishnu',artwork:'Ganesha'
   },
   ta:{
-    method:'தமிழ்ப் பொருத்தம் · DivineAPI தசகூடக் கணக்கீடு',
+    method:'தமிழ்ப் பொருத்தம் · வேத தசகூடக் கணக்கீடு',
     summary:'பொருத்தச் சுருக்கம்',
     detail:'பத்துப் பொருத்தங்களின் விளக்கம்',
     closing:'இருவரும் பேச வேண்டியவை',
@@ -48,7 +48,7 @@ export const poruthamCopy = {
     coverArtwork:'சிவனும் பார்வதியும்',summaryArtwork:'லட்சுமியும் விஷ்ணுவும்',artwork:'விநாயகர்'
   },
   hi:{
-    method:'तमिल पोरुतम · DivineAPI दशकूट गणना',
+    method:'तमिल पोरुतम · वैदिक दशकूट गणना',
     summary:'मिलान का सार',
     detail:'दस पोरुतम की व्याख्या',
     closing:'दोनों के लिए बातचीत के विषय',

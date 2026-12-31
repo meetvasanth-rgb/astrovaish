@@ -156,9 +156,9 @@ function renderMatchingPages(doc,language,matching,{w,header,body,textHeight,add
   if (matching.rajju || matching.manglik.includes(true)) detailText(copy.doshaNote,doc.y+6,11);
   detailText(copy.family,doc.y+11,12);
   detailText(copy.perspective,doc.y+8,11);
-  detailText(copy.appendixNote ?? {en:'The supplementary DivineAPI pages that follow are in English.',
+  detailText(copy.appendixNote ?? {en:'The supplementary calculation pages that follow are in English.',
     ta:'அடுத்த பகுதியில் மூல அறிக்கையின் கணக்குகளும் விளக்கங்களும் தமிழில் தரப்பட்டுள்ளன.',
-    hi:'आगे दिए गए DivineAPI के पूरक पृष्ठ अंग्रेज़ी में हैं।'}[language],doc.y+10,11);
+    hi:'आगे दिए गए पूरक गणना पृष्ठ अंग्रेज़ी में हैं।'}[language],doc.y+10,11);
 }
 
 async function illustratedPages(type, profile, language, {matching,moon,annual,doshas,basic}={}) {
@@ -445,7 +445,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
     } else header(report.titles[lang]);
     const art = report.art;
     const image = doc.openImage(file('report/vedic-life/'+art+'.jpg'));
-    const scale = matching ? Math.min(w/image.width,(language==='en' ? 292 : regional ? 198 : 226)/image.height) : type === annualReport
+    const scale = matching ? Math.min(w/image.width,(language==='en' ? 250 : regional ? 198 : 226)/image.height) : type === annualReport
       ? Math.min(w/image.width,380/image.height)
       : Math.min(290/image.width,274/image.height);
     const height = image.height*scale;
@@ -640,7 +640,8 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
     }
     for (const finding of findings) {
       const hasTemples = finding.temples.length>0;
-      const width = hasTemples ? w-photoColumn-18 : w;
+      const hasPhoto = hasTemples && Boolean(finding.templePhoto);
+      const width = hasPhoto ? w-photoColumn-18 : w;
       const status = doshaLabels.status[finding.status];
       const templeHeightTotal = finding.temples.reduce((total,temple)=>total+templeHeight(temple),0);
       const remedyHeight = finding.remedies.reduce((total,remedy)=>total+6+height(remedy,12,width),0);
@@ -648,7 +649,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
       const introHeight = hasTemples ? 24 + height(doshaLabels.remedies,13,width) + remedyHeight
         + height(doshaLabels.temples,15,width) + height(doshaLabels.visitNote,11,width) : 0;
       const reviewHeight = finding.status==='review' ? 6+height(doshaLabels.review,12) : 0;
-      const introduction = hasTemples ? Math.max(164,headingHeight+introHeight) : headingHeight+reviewHeight;
+      const introduction = hasTemples ? (hasPhoto?Math.max(164,headingHeight+introHeight):headingHeight+introHeight) : headingHeight+reviewHeight;
       const findingHeight = introduction + templeHeightTotal;
       const roomNeeded = findingHeight <= detailPageHeight ? findingHeight : introduction+templeHeight(finding.temples[0]);
       if (doc.y+roomNeeded > doc.page.maxY()) {
@@ -672,7 +673,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
         };
         body(doshaLabels.temples,doc.y+8,15,'#93632d',{width});
         body(doshaLabels.visitNote,doc.y+6,11,'#384a4e',{width});
-        drawTemplePhoto(finding.templePhoto,y+3);
+        if(hasPhoto)drawTemplePhoto(finding.templePhoto,y+3);
         for (const temple of finding.temples) {
           if (doc.y + templeHeight(temple) > doc.page.maxY()) {
             continueTemples();
@@ -734,13 +735,13 @@ export async function createIllustratedReportSample(type,language,layout) {
   return output;
 }
 
-export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource,matchingSource,annualSource,basicMatch,upgradePrice}={}) {
+export async function createIllustratedReport(type, profile, language, {signal,env=process.env,fetchImpl=fetch,onSource,matchingSource,annualSource,canonicalReading,basicMatch,upgradePrice}={}) {
   const request = (url,options={}) => fetchImpl(url,{
     ...options,signal:AbortSignal.any([signal,options.signal??AbortSignal.timeout(20_000)].filter(Boolean))
   });
   const layout = profile.chartLayout ?? 'south';
   if (type===doshaReportType) return createDoshaReport(profile,layout,language,{signal,env,request,onSource});
-  if (type===annualReport) return createAnnualEditorialReport(profile,language,{signal,env,request,onSource,annualSource});
+  if (type===annualReport) return createAnnualEditorialReport(profile,language,{signal,env,request,onSource,annualSource,canonicalReading});
   if (type==='basic-matching') {
     const people = matchingPeople(profile);
     const [groom,bride] = people;
@@ -917,7 +918,7 @@ async function createDoshaReport(profile,layout,language,{signal,env,request,onS
   }
   const pages = await readPages(source,signal);
   const chart = doshaBirthChart(pages,profile);
-  const doshas = doshaReadingFromPages(pages,language);
+  const doshas = doshaReadingFromPages(pages,language,{chartLayout:layout});
   doshas.generatedOn = new Intl.DateTimeFormat(language,{dateStyle:'long',timeZone:'Asia/Kolkata'}).format();
   const moon = moonBirthLabels(chart.rows.find(row=>row.name==='Moon'))[language];
   const output = await PDFDocument.load(await illustratedPages(doshaReportType,profile,language,{moon,doshas}));

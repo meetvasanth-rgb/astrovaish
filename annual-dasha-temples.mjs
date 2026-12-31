@@ -2,6 +2,7 @@ import {annualYear} from './annual-horoscope.mjs';
 import {planetNames} from './kundli-timeline.mjs';
 import {hindiPlanets} from './kundli-hindi.mjs';
 import {regionalBasicChart} from './basic-report-regional-copy.mjs';
+import {annualNorthTemple,annualTempleRegionNote} from './annual-north-temples.mjs';
 
 // Navagraha associations and locations are documented by the district tourism council.
 // These are optional devotional destinations, not findings of a dosha.
@@ -51,13 +52,23 @@ export function buildAnnualDashaTiming(data,profile,language) {
   const localPlanet=name=>regionalBasicChart[language]?.terms[name] ?? {ta:planetNames,hi:hindiPlanets}[language]?.[name] ?? name;
   const dates=new Intl.DateTimeFormat(language+'-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
   const [title,intro,templesLabel]=copy[language];
-  return {title,intro,templesLabel,periods:periods.map(period=>({
+  const layout=profile.chartLayout??'south';
+  if(!['north','south'].includes(layout))throw new Error('The report requires an Indian chart layout.');
+  const periodTemples=period=>{
+    const selected=new Map();
+    for(const planet of new Set([period.major,period.minor])){
+      const item=layout==='north'?annualNorthTemple(planet,language):{id:planet,title:temples[planet][index],url:source};
+      const previous=selected.get(item.id);
+      if(previous)previous.planet+=' / '+localPlanet(planet);
+      else selected.set(item.id,{planet:localPlanet(planet),title:item.title,url:item.url});
+    }
+    return [...selected.values()];
+  };
+  return {title,intro:intro+' '+annualTempleRegionNote[layout][index],templesLabel,periods:periods.map(period=>({
     title:localPlanet(period.major)+' / '+localPlanet(period.minor),
     // The shared boundary starts the next period, so display the prior day as the last day.
     date:dates.format(period.from)+' – '+dates.format(period.until-86_400_000),
-    temples:[...new Set([period.major,period.minor])].map(planet=>({
-      planet:localPlanet(planet),title:temples[planet][index],url:source
-    }))
+    temples:periodTemples(period)
   }))};
 }
 

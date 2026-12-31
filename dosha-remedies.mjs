@@ -1,6 +1,6 @@
 import { signNames } from './kundli-timeline.mjs';
 import { nakshatraFromLongitude } from './prokerala.mjs';
-import { doshaTemplePhotos, doshaTemples } from './dosha-temples.mjs';
+import { doshaTemplePhotos, doshaTemplePhotoRegions, doshaTemples } from './dosha-temples.mjs';
 
 export const doshaReportType = 'doshas-remedies';
 
@@ -246,19 +246,22 @@ export function doshaBirthChart(pages,profile) {
 
 export const needsDoshaRemedy = status => status==='present' || status==='active';
 
-export function doshaFinding(key,status,language,sourceRemedy='') {
+export function doshaFinding(key,status,language,sourceRemedy='',{chartLayout}={}) {
   const [name,description] = copy[language].topics[key];
   const indicated = needsDoshaRemedy(status);
   const recognized = practices[key].filter(({match})=>match.test(sourceRemedy.replace(/\s+/g,' ').trim()));
+  const regions={north:/Uttar Pradesh|Uttarakhand|Haryana|Delhi|Rajasthan|Himachal Pradesh|Punjab|Jammu/,south:/Tamil Nadu|Kerala|Karnataka|Andhra Pradesh|Telangana|Puducherry/};
+  if(chartLayout&&!regions[chartLayout])throw new Error('The report requires an Indian chart layout.');
+  const destinations=chartLayout?doshaTemples[key].filter(t=>regions[chartLayout].test(t.en[0])):doshaTemples[key];
   return {
     key,name,description,status,
     remedies:indicated ? (recognized.length ? recognized : practices[key].slice(0,1)).map(({text})=>text[language]) : [],
-    temples:indicated ? doshaTemples[key].map(({url,coordinates,[language]:[title,practice]})=>({title,practice,url,coordinates})) : [],
-    templePhoto:indicated ? doshaTemplePhotos[key] : null
+    temples:indicated ? destinations.map(({url,coordinates,[language]:[title,practice]})=>({title,practice,url,coordinates})) : [],
+    templePhoto:indicated&&(!chartLayout||doshaTemplePhotoRegions[key]===chartLayout) ? doshaTemplePhotos[key] : null
   };
 }
 
-export function doshaReadingFromPages(pages,language) {
+export function doshaReadingFromPages(pages,language,{chartLayout}={}) {
   const {topics,...labels} = copy[language];
   const dashboard = pages.findIndex(rows=>/^Master Dosha Dashboard$/i.test(rows[0]?.text.trim() ?? ''));
   if (dashboard < 0) throw new Error('The report could not read the dosha summary. Please try again.');
@@ -287,7 +290,7 @@ export function doshaReadingFromPages(pages,language) {
     if (needsDoshaRemedy(status) && /no\s*remedy\s*(?:needed|required)|not\s*required/i.test(finding.sourceRemedy)) {
       status = 'review';
     }
-    return doshaFinding(key,status,language,finding.sourceRemedy);
+    return doshaFinding(key,status,language,finding.sourceRemedy,{chartLayout});
   });
   return {labels,findings};
 }

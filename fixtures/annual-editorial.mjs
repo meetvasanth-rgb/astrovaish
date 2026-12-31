@@ -32,8 +32,11 @@ const text={
 };
 export function annualEditorialFixture(input,language='en'){
  const [a,b,wellbeing,emotions]=text[language];
- if(input.task)return {summary:{work:a,money:b,family:a,wellbeing,emotions},highlights:[{id:input.periods[0].id,note:wellbeing}]};
- return {periods:input.periods.map(p=>({id:p.id,work:[a,b],money:[b,a],family:[a,b],wellbeing,emotions,evidence:{work:['Saturn','Mercury'],money:['Mars','Jupiter'],family:['Moon','Venus']}}))};
+ if(input.task)return {summary:{work:a,money:b,family:a,wellbeing,emotions},highlights:input.highlights?input.highlights.map(h=>({id:h.id,note:wellbeing})):[{id:input.periods[0].id,note:wellbeing}]};
+ const expanded=language==='en'?[a+' Weigh the practical benefit before agreeing to a new responsibility.',b+' Leave enough time to review the result with the people involved.']:[a,b];
+ return {periods:input.periods.map(p=>{const month=new Intl.DateTimeFormat(language+'-IN',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,p.id,1)));return {id:p.id,work:expanded.map(s=>month+': '+s),money:[...expanded].reverse().map(s=>month+': '+s),family:[a,b].map(s=>month+': '+s),wellbeing,emotions,evidence:p.evidence??(p.monthlyFacts?{
+  work:['Saturn',p.monthlyFacts.find(f=>f.planet==='Sun').id],money:['Jupiter',p.monthlyFacts.find(f=>f.planet==='Mercury').id],family:['Venus',p.monthlyFacts.find(f=>f.planet==='Venus').id]
+ }:{work:['Saturn','Mercury'],money:['Mars','Jupiter'],family:['Moon','Venus']})};})};
 }
 export function annualEditorialMock(options){
  const body=JSON.parse(options.body),input=JSON.parse(body.messages[0].content);

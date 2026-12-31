@@ -1,5 +1,12 @@
 import PDFKit from 'pdfkit';
 
+export function annualFixtureSnapshots(){
+  const names=['Sun','Mercury','Venus','Mars','Jupiter','Saturn','Rahu','Ketu'];
+  const signs=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+  return Array.from({length:12},(_,month)=>({month,at:`2027-${String(month+1).padStart(2,'0')}-15T12:00:00+05:30`,
+    rows:names.map((name,i)=>({name,sign:signs[(month+i)%12],fullDegree:((month+i)%12)*30+4,isRetro:false}))}));
+}
+
 export function annualFixtureDasha({birth}) {
   return {date:`${birth.year}-${birth.month}-${birth.day}`,time:`${birth.hour}:${birth.min}:00`,maha_dasha:{
     Jupiter:{antar_dasha:{

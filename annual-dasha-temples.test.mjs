@@ -41,3 +41,17 @@ test('the annual Dasha schedule uses Vedic credentials, the actual profile and n
   assert.equal(timing.periods.length,2);
   await assert.rejects(annualDashaTiming(profile,'en',env,async()=>Response.json({success:0,message:'not authorized'})),/could not be verified/);
 });
+
+test('temple regions follow chart layout independently of the selected language',()=>{
+ const source=annualFixtureDasha(profile);
+ for(const language of ['en','ta','hi','ml','te']){
+  const north=buildAnnualDashaTiming(source,{...profile,chartLayout:'north'},language);
+  const south=buildAnnualDashaTiming(source,{...profile,chartLayout:'south'},language);
+  assert(north.periods.flatMap(p=>p.temples).every(t=>!t.url.startsWith('https://thanjavurtourism.org/')));
+  assert(south.periods.flatMap(p=>p.temples).every(t=>t.url.startsWith('https://thanjavurtourism.org/')));
+ }
+ const nodeSource={...source,maha_dasha:{Rahu:{antar_dasha:{Ketu:{start_time:'2026-01-01',end_time:'2028-01-01'}}}}};
+ const north=buildAnnualDashaTiming(nodeSource,{...profile,chartLayout:'north'},'en');
+ assert.equal(north.periods[0].temples.length,1);assert.equal(north.periods[0].temples[0].planet,'Rahu / Ketu');
+ assert.match(north.periods[0].temples[0].title,/Dwarka, New Delhi/);
+});

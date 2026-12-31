@@ -1,5 +1,6 @@
 // Names and rites follow the linked temple, tourism, or local authority records.
 // Each translation gives the location and the relevant observance in that tradition.
+export const doshaTemplePhotoRegions={pitru:'south',mangal:'south',kaalSarpa:'south',sadeSati:'west'};
 export const doshaTemplePhotos = {
   pitru:{
     file:'rameswaram.jpg',

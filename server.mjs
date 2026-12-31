@@ -760,7 +760,10 @@ function preparePurchasedReport(purchase) {
         ? start=>cachedReportSource(purchase.userId,purchase.report,profile,start) : undefined;
       const annualSource = purchase.report===annualReport ? start=>reportPurchases.source(purchase.id,start) : undefined;
       const onSource = url=>rememberProcessorReference(purchase.userId,'divineapi-pdf',url);
-      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,annualSource,onSource});
+      const canonicalReading=purchase.report===annualReport?{
+        load:()=>reportPurchases.loadAnnualCanonical(purchase.id),save:value=>reportPurchases.saveAnnualCanonical(purchase.id,value)
+      }:undefined;
+      const result = await createIllustratedReport(purchase.report,profile,purchase.language,{signal,matchingSource,annualSource,onSource,canonicalReading});
       signal.throwIfAborted();
       await reportPurchases.finishFulfillment(purchase.id,{...result,subjectName:profile.name},saveProfileReport);
     } catch (error) {

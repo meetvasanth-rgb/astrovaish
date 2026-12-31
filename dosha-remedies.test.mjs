@@ -79,7 +79,8 @@ test('Doshas & Remedies keeps one verified finding and its remedy together and s
   assert.match(pages[2],/Pitru Dosha Indicated.*Mangal Dosha \(Manglik\) Needs further review.*Kaal Sarpa Dosha Not indicated/);
   const detail = pages.slice(3).join(' ');
   assert.match(detail,/Pitru Dosha.*Traditional remedies.*Tarpanam.*Rudrabhishekam/);
-  assert.match(detail,/Rameswaram.*Thirunelli.*Gaya/);
+  assert.match(detail,/Brahma Kapal.*Haridwar.*Kurukshetra/);
+  assert.doesNotMatch(detail,/Rameswaram|Thirunelli|Gaya/);
   assert.doesNotMatch(detail,/Hanuman|Vaitheeswaran|Om Namah Shivaya|Srikalahasti|Thirunallar|DivineAPI/);
   await assert.rejects(createIllustratedReport('doshas-remedies',profile,'en',{
     env,fetchImpl:await fixture(undefined)
@@ -115,7 +116,7 @@ test('a reading with no indicated doshas omits the remedy sections', async () =>
   assert.doesNotMatch(pages.slice(3).join(' '),/Traditional remedies|Temples and pilgrimage sites|Tarpanam|Hanuman|Om Namah Shivaya/);
 });
 
-test('each indicated dosha and active Sade Sati list every related place directly in the PDF', async () => {
+test('each indicated dosha and active Sade Sati list the related northern places for a North Indian chart', async () => {
   const result = await createIllustratedReport('doshas-remedies',profile,'en',{
     env,fetchImpl:await fixture('Present','Present','Present',undefined,'Active')
   });
@@ -127,14 +128,12 @@ test('each indicated dosha and active Sade Sati list every related place directl
     const uri = action?.lookupMaybe(PDFName.of('URI'),PDFString);
     return uri ? [uri.decodeText()] : [];
   })));
-  for (const {en:[title],url} of Object.values(doshaTemples).flat()) {
+  for (const {en:[title],url} of Object.values(doshaTemples).flat().filter(t=>/Uttar Pradesh|Uttarakhand|Haryana|Rajasthan/.test(t.en[0]))) {
     assert.ok(detail.includes(title),title);
     assert.ok(urls.has(url),url);
   }
-  for (const {photographer,source,licenseUrl} of Object.values(doshaTemplePhotos)) {
-    assert.ok(detail.includes(photographer),photographer);
-    assert.ok(urls.has(source),source);
-    assert.ok(urls.has(licenseUrl),licenseUrl);
+  for (const {source} of Object.values(doshaTemplePhotos)) {
+    assert.ok(!urls.has(source),'Unrelated southern/western photographs must not be labelled as northern temples');
   }
   assert.doesNotMatch(detail,/View all regions/i);
 });
@@ -186,7 +185,7 @@ test('Birth Reports and Admin can generate and download Doshas & Remedies', asyn
     assert.equal(pages.length,status.pages);
     const expected = language==='ta' ? 'பரிகாரம்' : 'उपाय';
     assert.ok(pages.slice(3).flat().some(row=>row.text.replace(/\s/g,'').includes(expected)));
-    const temple = language==='ta' ? 'வயநாடு' : 'वायनाड';
+    const temple = language==='ta' ? 'பத்ரிநாத்' : 'बद्रीनाथ';
     assert.ok(pages.slice(3).flat().some(row=>row.text.replace(/\s/g,'').includes(temple)),temple);
   }
   const screening = await loadDoshaScreening(reader.id,profile.birth);

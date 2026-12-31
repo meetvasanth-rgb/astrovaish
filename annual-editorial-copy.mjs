@@ -4,6 +4,10 @@ import {regionalBasicChart} from './basic-report-regional-copy.mjs';
 
 const languages=['en','ta','hi','ml','te'];
 const labels={
+  monthlyReference:['Mid-month reference','மாத நடுப்பகுதிக் கணக்கு','मध्य-मास गणना का संदर्भ','മാസമധ്യ ഗണനയുടെ സമയം','నెల మధ్య గణన సమయం'],
+  monthlyChapters:['Twelve monthly chapters','பன்னிரண்டு மாத அத்தியாயங்கள்','बारह मासिक अध्याय','പന്ത്രണ്ട് മാസങ്ങളിലെ അധ്യായങ്ങൾ','పన్నెండు నెలల అధ్యాయాలు'],
+  transit:['Monthly transit','மாதக் கோச்சாரம்','मासिक गोचर','മാസത്തിലെ ഗോചാരം','నెలవారీ గోచారం'],
+  fromMoon:['From natal Moon','பிறப்புச் சந்திரனிலிருந்து','जन्म चंद्रमा से','ജനന ചന്ദ്രനിൽനിന്ന്','జన్మ చంద్రుని నుంచి'],
   summary:['2027 - your year at a glance','2027 - ஆண்டின் மொத்தச் சுருக்கம்','2027 - आपके वर्ष का सार','2027 - നിങ്ങളുടെ വർഷത്തിന്റെ ചുരുക്കം','2027 - మీ సంవత్సర సారాంశం'],
   contents:['Contents','உள்ளடக்கம்','विषय सूची','ഉള്ളടക്കം','విషయ సూచిక'],
   method:['Calculation method and how to read this report','கணக்குமுறையும் வாசிக்கும் விதமும்','गणना पद्धति और पढ़ने का तरीका','ഗണനാരീതിയും വായിക്കേണ്ട വിധവും','గణన పద్ధతి, నివేదికను చదివే విధానం'],
@@ -81,13 +85,21 @@ const prose={
     'నవాంశ (D9), దశాంశ (D10), హోర (D2) జన్మ గ్రహ అంశల నుంచి గణిస్తారు. సంప్రదాయంగా ఇవి వరుసగా సంబంధాలు, జీవిత పునాది, వృత్తి, వనరులపై అదనపు దృక్పథాలను అందిస్తాయి.'
   ]
 };
+const monthlyMethod=[
+  'Every language contains the same twelve monthly chapters and complete interpretation. The broader annual forecast is combined with your natal chart and verified sidereal positions on the fifteenth at local noon. Those positions describe that reference instant, not the whole month or an event date. Birthplace and the supplied time-zone offset are used. A shared Bhukti boundary belongs to the new period.',
+  'எல்லா மொழிகளிலும் ஒரே பன்னிரண்டு மாத அத்தியாயங்களும் முழுமையான விளக்கமும் வழங்கப்படுகின்றன. ஆண்டு வாசிப்புடன் பிறப்பு ஜாதகமும் ஒவ்வொரு மாதம் பதினைந்தாம் தேதி உள்ளூர் நண்பகலில் கணக்கிடப்பட்ட நிராயணக் கிரக நிலைகளும் இணைக்கப்படுகின்றன. அவை அந்த நேரத்தின் நிலைகளே; மாதம் முழுவதற்குமான நிலையோ நிகழ்வின் தேதியோ அல்ல. பிறந்த இடமும் வழங்கப்பட்ட நேர விலகலும் பயன்படுத்தப்படுகின்றன. புத்தி மாறும் நாள் புதிய புத்திக்குச் சேர்க்கப்பட்டுள்ளது.',
+  'हर भाषा में वही बारह मासिक अध्याय और पूरी व्याख्या दी जाती है। वार्षिक पूर्वानुमान के साथ जन्म कुंडली और हर महीने की पंद्रह तारीख को स्थानीय दोपहर की गणना की गई निरयन ग्रह स्थितियाँ जोड़ी जाती हैं। ये उस संदर्भ समय की स्थितियाँ हैं, पूरे महीने की स्थिति या घटना की तारीख नहीं। जन्मस्थान और दिया गया समय अंतर उपयोग होता है। अंतर्दशा बदलने की तारीख नई अवधि में आती है।',
+  'എല്ലാ ഭാഷകളിലും ഒരേ പന്ത്രണ്ട് മാസങ്ങളിലെ അധ്യായങ്ങളും പൂർണ വ്യാഖ്യാനവും ഉൾപ്പെടുന്നു. വാർഷിക വായനയ്ക്കൊപ്പം ജനനജാതകവും ഓരോ മാസവും പതിനഞ്ചാം തീയതി പ്രാദേശിക ഉച്ചയ്ക്ക് ഗണിച്ച നിരയന ഗ്രഹനിലയും ഉപയോഗിക്കുന്നു. ഇവ ആ സമയത്തെ നിലകളാണ്; മാസം മുഴുവന്റെയോ സംഭവതീയതിയുടെയോ സൂചനയല്ല. ജനനസ്ഥലവും നൽകിയ സമയവ്യത്യാസവും ഉപയോഗിക്കുന്നു. ഭുക്തി മാറുന്ന ദിവസം പുതിയ കാലയളവിൽ ഉൾപ്പെടുന്നു.',
+  'ప్రతి భాషలో ఒకే పన్నెండు నెలల అధ్యాయాలు, పూర్తి విశ్లేషణ ఉంటాయి. వార్షిక అంచనాతో పాటు జన్మ చక్రం, ప్రతి నెల పదిహేనో తేదీ స్థానిక మధ్యాహ్నానికి గణించిన నిరయన గ్రహస్థితులను ఉపయోగిస్తాం. ఇవి ఆ సమయపు స్థానాలే; నెలంతటికీ లేదా సంఘటన తేదీకి సూచన కావు. జన్మస్థలం, ఇచ్చిన సమయ వ్యత్యాసం ఉపయోగిస్తాం. అంతర్దశ మారే రోజు కొత్త కాలానికి చెందుతుంది.'
+];
 export function annualEditorialCopy(language){
   const i=languages.indexOf(language);if(i<0)throw new Error('The report language is unavailable.');
-  return Object.fromEntries(Object.entries({...labels,...prose}).map(([key,values])=>[key,values[i]]));
+  return Object.fromEntries(Object.entries({...labels,...prose,methodPeriods:monthlyMethod}).map(([key,values])=>[key,values[i]]));
 }
 export function annualTerm(value,language){
   return regionalBasicChart[language]?.terms[value]??{ta:{...planetNames,...signNames},hi:{...hindiPlanets,...hindiSigns}}[language]?.[value]??value;
 }
-export function annualFactText(fact,language,copy=annualEditorialCopy(language)){
-  return `${annualTerm(fact.planet,language)} · ${annualTerm(fact.sign,language)} · ${copy.house} ${fact.house}${fact.rules.length?' · '+copy.rules+' '+fact.rules.join(', '):''}`;
+export function annualFactText(fact,language,copy=annualEditorialCopy(language),{compact=false}={}){
+  if(!fact)throw new Error('The report chart reference could not be verified.');
+  return `${fact.kind==='monthly'?copy.transit+' · ':''}${annualTerm(fact.planet,language)} · ${annualTerm(fact.sign,language)} · ${copy.house} ${fact.house}${!compact&&fact.rules.length?' · '+copy.rules+' '+fact.rules.join(', '):''}${!compact&&fact.kind==='monthly'?' · '+copy.fromMoon+' '+fact.moonHouse:''}`;
 }

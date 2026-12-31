@@ -151,7 +151,10 @@ test('report uses the booked PDF once and renders the result and supporting page
       assert.ok(rendered.some(text=>text.includes('9:17:25')));
     } else assert.ok(rendered.some(text=>text.includes('Supporting report')));
     assert.ok(!rendered.some(text=>text.includes('Provider fixed-layout charts')));
-    if (language==='en') assert.ok(textOf(pages[1]).includes('North Indian layout'));
+    if (language==='en') {
+      assert.ok(textOf(pages[1]).includes('North Indian layout'));
+      assert.equal((textOf(pages[0]).match(/Moon sign/g)??[]).length,2,'both people’s birth identities stay on the cover');
+    }
   }
   assert.equal(calls.filter(([url])=>url.endsWith('/match-making')).length,5);
 });

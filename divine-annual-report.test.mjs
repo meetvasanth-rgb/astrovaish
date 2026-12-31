@@ -45,7 +45,7 @@ test('paid generation recovers its source PDF and never blindly repeats a charge
   const start=async()=>{calls++;return 'https://reports.divinestore.net/generate/123-56';};
   assert.equal(await store.source('annual-order',start),await store.source('annual-order',start));
   assert.equal(calls,1);
-  await store.reserve({id:'uncertain-order',userId:'buyer',report:'horoscope-2027',language:'ta',identity:'sample',keyId:'rzp_live_fixture',profile});
+  await store.reserve({id:'uncertain-order',userId:'buyer',report:'horoscope-2027',language:'ta',identity:'another-sample',keyId:'rzp_live_fixture',profile});
   await store.recordCapture('uncertain-order','pay_uncertain');
   await assert.rejects(store.source('uncertain-order',async()=>{throw new TypeError('connection closed');}),/connection closed/);
   await assert.rejects(store.source('uncertain-order',start),/needs review/);
@@ -169,9 +169,9 @@ test('captured website payments produce a full Vedic PDF accessible from both ap
     assert(pages.flat().some(row=>row.text.includes('Your progress depends')));
     assert(!pages.flat().some(row=>/Sade Sati|Kalsarpa Dosha|Manglik Analysis/.test(row.text)));
     const timing=pages.at(-1).map(row=>row.text).join(' ');
-    assert(timing.includes('Thingalur'));
-    assert(timing.includes('Alangudi'));
-    assert(timing.includes('Vaitheeswaran'));
+    assert(timing.includes('Navagraha'));
+    assert(timing.includes('Brihaspateeshwar'));
+    assert(!timing.includes('Alangudi'));
     assert(!timing.includes('traditional focus'));
   }
   assert.equal(pdfCalls,1);
