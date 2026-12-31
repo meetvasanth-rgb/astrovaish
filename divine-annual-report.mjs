@@ -2,6 +2,7 @@ import { annualYear } from './annual-horoscope.mjs';
 import { readPages } from './divine-life-report.mjs';
 import { downloadDivineMatchingPdf } from './divine-matching.mjs';
 import { translateKundliProse } from './kundli-translation.mjs';
+import { usableReportTranslation } from './report-language.mjs';
 
 const endpoint = 'https://pdf.divineapi.com/indian-api/v2/vedic-yearly-prediction-5-year';
 const incomplete = 'The report service did not return the complete Vedic 2027 forecast.';
@@ -196,14 +197,22 @@ export async function divineAnnualReading(profile,language,{signal,env,request,o
     if (translations.has(text)) return translations.get(text);
     const result=[];
     const native=['ml','te'].includes(language);
+    const translate=(part,useNative)=>translateKundliProse(part,{key:env.SARVAM_API_KEY,signal,fetchImpl:request,language,native:useNative});
+    const valid=(part,translated)=>usableReportTranslation(part,translated) &&
+      (translated.match(scripts[language])?.length ?? 0)>=Math.min(8,part.length/4);
     for (const part of translationParts(text,native ? 900 : 1800)) {
-      const translated=await translateKundliProse(part,{key:env.SARVAM_API_KEY,signal,fetchImpl:request,language,native});
-      if ((translated.match(scripts[language])?.length ?? 0)<Math.min(8,part.length/4) || translated.length<part.length*.25) {
-        throw new Error('The report translation did not return the complete selected-language chapter.');
+      const translated=await translate(part,native);
+      if (valid(part,translated)) result.push(translated);
+      else {
+        for (const fragment of translationParts(part,600)) {
+          const repaired=await translate(fragment,!native);
+          if (!valid(fragment,repaired)) throw new Error('The report translation could not complete this chapter. Please try again.');
+          result.push(repaired);
+        }
       }
-      result.push(translated);
     }
     const value=result.join('\n\n');
+    if (!usableReportTranslation(text,value)) throw new Error('The report translation could not complete this chapter. Please try again.');
     translations.set(text,value);
     return value;
   }

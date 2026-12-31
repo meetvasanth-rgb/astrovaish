@@ -3,6 +3,7 @@ import { PNG } from 'pngjs';
 import { createRequire } from 'node:module';
 import { dirname,join } from 'node:path';
 import {planetNames,signNames} from './kundli-timeline.mjs';
+import {respectfulTamil} from './report-language.mjs';
 
 const require = createRequire(import.meta.url);
 const broken = /[\u0000-\u0008\u0900-\u0b7f\u0c00-\u0dff\u25cc\u2bd1\ufffd]/gu;
@@ -91,7 +92,7 @@ function splitText(text) {
 }
 
 function safeTamil(text) {
-  return text.normalize('NFC').replaceAll('சமাপ্তி','முடிவு').replace(broken,'')
+  return respectfulTamil(text).replaceAll('சமাপ্তி','முடிவு').replace(broken,'')
     .replace(/\p{Script=Latin}/gu,letter=>letter.normalize('NFD').replace(/\p{M}/gu,''))
     .replace(/(^|[\s(])([\u0bbe-\u0bcd])/gu,'$1')
     .replace(/[ \t]+/g,' ').trim();

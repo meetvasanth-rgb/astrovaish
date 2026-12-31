@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createReportPurchaseStore} from './report-purchases.mjs';
 import {readPages} from './divine-life-report.mjs';
-import {readDivineAnnualPdf,startDivineAnnualPdf} from './divine-annual-report.mjs';
+import {divineAnnualReading,readDivineAnnualPdf,startDivineAnnualPdf} from './divine-annual-report.mjs';
 import {annualFixtureForecast,annualFixturePdf} from './fixtures/vedic-annual.mjs';
 
 const profile={name:'Annual Sample',gender:'male',birth:{day:11,month:6,year:1991,hour:9,min:44,place:'Chennai',lat:13.08,lon:80.27,tzone:5.5}};
@@ -51,6 +51,32 @@ test('paid generation recovers its source PDF and never blindly repeats a charge
   assert.equal(calls,1);
   await store.recordRefund('annual-order','pay_annual');
   await assert.rejects(store.source('annual-order',start),/unavailable/);
+});
+
+test('a repeated Tamil translation is repaired once and never delivered if repair also fails',async()=>{
+  const source=await annualFixturePdf(profile);
+  const url='https://reports.divinestore.net/generate/123-56';
+  const repeated='குருவின் மகர ராசி மற்றும் செவ்வாய் கிரகத்தின் மகர ராசி ஆகியவற்றுடன் '.repeat(30);
+  const valid='நீ உன் இலக்கை அடைவாய். உனக்கு உன்னுடைய திறமை உதவுகிறது. வேலை மற்றும் குடும்பப் பொறுப்புகளை நிதானமாகப் பகிர்ந்து கொள்ளலாம். தெளிவான உரையாடல் புரிதலை வளர்க்க உதவும். அன்றாட வழக்கங்களையும் ஓய்வையும் சமநிலையில் வைத்திருங்கள்.';
+  let repairs=0;
+  let rejectRepair=false;
+  const request=async(target,options)=>{
+    if(target===url)return new Response(source,{headers:{'content-type':'application/pdf'}});
+    assert.equal(target,'https://api.sarvam.ai/translate');
+    const body=JSON.parse(options.body);
+    if(body.model==='mayura:v1')repairs++;
+    const bad=body.input.length>400 && (body.model==='sarvam-translate:v1' || rejectRepair);
+    return Response.json({translated_text:bad?repeated:valid});
+  };
+  const args={env:{SARVAM_API_KEY:'fixture'},request,signal:AbortSignal.timeout(120_000),annualSource:async()=>url};
+  const reading=await divineAnnualReading(profile,'ta',args);
+  assert(repairs>0);
+  const text=JSON.stringify(reading);
+  assert(!text.includes(repeated));
+  assert(!text.includes('உனக்கு'));
+  assert(text.includes('உங்களுக்கு'));
+  rejectRepair=true;
+  await assert.rejects(divineAnnualReading(profile,'ta',args),/translation could not complete/);
 });
 
 test('captured website payments produce a full Vedic PDF accessible from both app libraries',async t=>{

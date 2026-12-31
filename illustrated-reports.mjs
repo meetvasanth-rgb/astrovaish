@@ -885,7 +885,7 @@ export async function createIllustratedReport(type, profile, language, {signal,e
   output.setCreator('Astrovaish');
   output.setProducer('Astrovaish');
   const pdf=Buffer.from(await output.save());
-  if(source) await verifyReportBranding(pdf,signal);
+  if(source || type===annualReport) await verifyReportBranding(pdf,signal);
   return {pdf,pages:output.getPageCount()};
 }
 
