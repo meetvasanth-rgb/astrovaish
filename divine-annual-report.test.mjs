@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createReportPurchaseStore} from './report-purchases.mjs';
 import {readPages} from './divine-life-report.mjs';
 import {divineAnnualReading,readDivineAnnualPdf,startDivineAnnualPdf} from './divine-annual-report.mjs';
-import {annualFixtureForecast,annualFixturePdf} from './fixtures/vedic-annual.mjs';
+import {annualFixtureDasha,annualFixtureForecast,annualFixturePdf} from './fixtures/vedic-annual.mjs';
 
 const profile={name:'Annual Sample',gender:'male',birth:{day:11,month:6,year:1991,hour:9,min:44,place:'Chennai',lat:13.08,lon:80.27,tzone:5.5}};
 
@@ -122,7 +122,7 @@ test('captured website payments produce a full Vedic PDF accessible from both ap
     if(target.pathname==='/generate/123-56')return new Response(source,{headers:{'content-type':'application/pdf'}});
     if(target.pathname==='/token')return Response.json({access_token:'fixture-chart'});
     if(target.pathname==='/v2/astrology/planet-position')return Response.json({data:{planet_position:names.map((name,index)=>({name,rasi:{id:index},longitude:30*index+4,degree:4}))}});
-    if(target.pathname==='/v2/astrology/dasha-periods')return Response.json({data:{dasha_periods:[{name:'Jupiter',antardasha:[{name:'Mars',start:'2026-01-01',end:'2028-01-01'}]}]}});
+    if(target.pathname==='/indian-api/v1/vimshottari-dasha')return Response.json({success:1,data:annualFixtureDasha(profile)});
     assert.equal(target.pathname,'/indian-api/v1/varshphal/planetary-positions');
     const year=options.body.get('varshphal_year');
     return Response.json({success:1,data:{date:`${year}-06-11`,time:'09:44:00',planets:names.map((name,index)=>({name,sign_no:index+1,house:index+1}))}});
@@ -163,6 +163,11 @@ test('captured website payments produce a full Vedic PDF accessible from both ap
     assert(pages.length>=18);
     assert(pages[1].some(row=>row.text.includes('North Indian layout')));
     assert(pages.flat().some(row=>row.text.includes('complete source paragraph')));
+    const timing=pages.at(-1).map(row=>row.text).join(' ');
+    assert(timing.includes('Thingalur'));
+    assert(timing.includes('Alangudi'));
+    assert(timing.includes('Vaitheeswaran'));
+    assert(!timing.includes('traditional focus'));
   }
   assert.equal(pdfCalls,1);
 });

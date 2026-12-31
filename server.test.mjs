@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { readPages } from './divine-life-report.mjs';
-import { annualFixturePdf } from './fixtures/vedic-annual.mjs';
+import { annualFixtureDasha,annualFixturePdf } from './fixtures/vedic-annual.mjs';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, saveProfileReport, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
@@ -301,6 +301,10 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
       solarYears.push(year);
       return Response.json({success:1,data:{date:`${year}-06-15`,time:'10:15:12',planets:names.map((name,index)=>({name,sign_no:index+1,house:index+1}))}});
     }
+    if (pathname==='/indian-api/v1/vimshottari-dasha') {
+      annualRequests++;
+      return Response.json({success:1,data:annualFixtureDasha({birth})});
+    }
     if (pathname==='/token') return Response.json({access_token:'report-chart-test'});
     assert.equal(searchParams.get('ayanamsa'),'1');
     if (pathname==='/v2/astrology/planet-position') {
@@ -308,12 +312,7 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
         name,rasi:{id:index},longitude:30*index+4,degree:4
       }))}});
     }
-    assert.equal(pathname,'/v2/astrology/dasha-periods');
-    annualRequests++;
-    return Response.json({data:{dasha_periods:[{name:'Jupiter',antardasha:[
-      {name:'Moon',start:'2025-09-30',end:'2027-01-30'},
-      {name:'Mars',start:'2027-01-30',end:'2028-01-06'}
-    ]}]}});
+    assert.fail('Unexpected annual report provider request');
   });
 
   const server = createServer();

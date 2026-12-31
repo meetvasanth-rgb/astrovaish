@@ -1,9 +1,9 @@
 import { regionalBasicChart } from './basic-report-regional-copy.mjs';
 import { annualChartReading, annualOverview, annualYear } from './annual-horoscope.mjs';
-import { chartContext, dashaDate } from './ai-chat.mjs';
+import { chartContext } from './ai-chat.mjs';
 import { planetNames } from './kundli-timeline.mjs';
 import { hindiPlanets } from './kundli-hindi.mjs';
-import { prokeralaBirthParams, prokeralaGet } from './prokerala.mjs';
+import { annualDashaTiming } from './annual-dasha-temples.mjs';
 
 const topics = [
   { house:10, art:'shiva-annual' },
@@ -119,24 +119,10 @@ export function vedicAnnualPhases(phases,language,name,birthTopics) {
   };
 }
 
-export async function vedicAnnualReading(chart,birth,language,env,request) {
+export async function vedicAnnualReading(chart,profile,language,env,request) {
   const text = copy[language];
   const localPlanet = name=>regionalBasicChart[language]?.terms[name] ?? {ta:planetNames,hi:hindiPlanets}[language]?.[name] ?? name;
-  const {derived_vedic_chart:{houses},natal_planets:planets} = chartContext(chart.rows);
-  const result = await prokeralaGet('astrology/dasha-periods',prokeralaBirthParams(birth),env,request);
-  const start = Date.UTC(annualYear,0,1), end = Date.UTC(annualYear+1,0,1);
-  const periods = (result.data?.dasha_periods ?? []).flatMap(major=>(major.antardasha ?? []).flatMap(minor=>{
-    const from = dashaDate(minor.start), to = dashaDate(minor.end);
-    if (!(from < to && from < end && to > start)) return [];
-    const house = planets.find(planet=>planet.planet===minor.name)?.house;
-    if (!house || !Object.hasOwn(planetNames,major.name)) throw new Error('The 2027 Dasha placements could not be verified.');
-    return [{major:major.name,minor:minor.name,house,from:Math.max(from,start),to:Math.min(to,end)}];
-  })).sort((a,b)=>a.from-b.from);
-  if (periods[0]?.from!==start || periods.at(-1)?.to!==end ||
-      periods.some((period,index)=>index>0&&period.from!==periods[index-1].to)) {
-    throw new Error('The complete 2027 Dasha schedule could not be verified.');
-  }
-  const dates = new Intl.DateTimeFormat(`${language}-IN`,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+  const {derived_vedic_chart:{houses}} = chartContext(chart.rows);
   return {
     topics:topics.map(({house,art},index)=>{
       const {lord,lord_house:placement} = houses[house-1];
@@ -144,13 +130,6 @@ export async function vedicAnnualReading(chart,birth,language,env,request) {
         text.placement(house,localPlanet(lord),placement,text.themes[placement-1]),text.topics[index][1]
       ]};
     }),
-    timing:{
-      title:text.timing,intro:text.intro,
-      periods:periods.map(period=>({
-        title:`${localPlanet(period.major)} / ${localPlanet(period.minor)}`,
-        date:`${dates.format(period.from)} – ${dates.format(period.to===end ? end-86_400_000 : period.to)}`,
-        description:text.period(period.house,text.themes[period.house-1])
-      }))
-    }
+    timing:await annualDashaTiming(profile,language,env,request)
   };
 }

@@ -1,5 +1,14 @@
 import PDFKit from 'pdfkit';
 
+export function annualFixtureDasha({birth}) {
+  return {date:`${birth.year}-${birth.month}-${birth.day}`,time:`${birth.hour}:${birth.min}:00`,maha_dasha:{
+    Jupiter:{antar_dasha:{
+      Moon:{start_time:'2025-09-30',end_time:'2027-01-30'},
+      Mars:{start_time:'2027-01-30',end_time:'2028-01-05'}
+    }}
+  }};
+}
+
 export const annualFixtureForecast = 'A complete source paragraph describes this period and explains the planetary cycle for the fictional profile. It includes sufficient detail for the report to preserve the full reading across line breaks and page boundaries. The example continues with a second sentence about routines, responsibilities and decisions. Every word belongs to the source fixture and must remain available in the generated PDF. This final sentence helps detect a truncated forecast during extraction or rendering.';
 
 export async function annualFixturePdf(profile) {

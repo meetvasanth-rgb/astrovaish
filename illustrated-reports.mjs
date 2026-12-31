@@ -11,6 +11,7 @@ import { annualHoroscopeCharts, annualReport, annualCopy } from './annual-horosc
 import { divisionalCharts, loadVedicBirthCharts, makeVedicChartPages } from './vedic-chart-addon.mjs';
 import { vedicAnnualPhases, vedicAnnualReading } from './vedic-annual-reading.mjs';
 import { divineAnnualReading } from './divine-annual-report.mjs';
+import { renderAnnualDashaTiming } from './annual-dasha-temples.mjs';
 import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha-remedies.mjs';
 import { downloadDivineMatchingPdf, matchingPeople, readMatchingPdf, startDivineMatchingPdf } from './divine-matching.mjs';
 import { localPoruthamValue, poruthamCopy, poruthamDescription, poruthamResult } from './porutham-report-copy.mjs';
@@ -596,28 +597,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
         body(paragraph,doc.y+8,size,'#384a4e',{lineGap});
       }
     }
-    const {title,intro,periods} = annual.timing;
-    const first = periods[0];
-    const firstPeriodHeight = first ? textHeight(first.title,16)+textHeight(first.date,12)+textHeight(first.description,13) : 0;
-    const timingStart = textHeight(title,22,{bold:true})+textHeight(intro,13)+firstPeriodHeight+84;
-    if (regional && doc.y+timingStart<doc.page.maxY()) {
-      const y=doc.y+20;
-      doc.moveTo(52,y).lineTo(52+w,y).strokeColor('#d9cebb').stroke();
-      body(title,y+13,22,'#214d46',{bold:true});
-    } else {
-      doc.addPage();
-      header(title);
-    }
-    body(intro,doc.y+12,13);
-    for (const period of periods) {
-      if (doc.y > 620) {
-        doc.addPage();
-        header(title);
-      }
-      body(period.title,doc.y+20,16,'#93632d');
-      body(period.date,doc.y+5,12);
-      body(period.description,doc.y+9,13);
-    }
+    renderAnnualDashaTiming(doc,annual.timing,{header,body,textHeight,width:w});
   }
   if (doshas) {
     const {labels:doshaLabels,findings,generatedOn} = doshas;
@@ -822,7 +802,7 @@ export async function createIllustratedReport(type, profile, language, {signal,e
   let annual;
   if (type===annualReport) {
     const [birthReading, phases, providerReading] = await Promise.all([
-      vedicAnnualReading(charts[0],profile.birth,language,env,request),
+      vedicAnnualReading(charts[0],profile,language,env,request),
       annualHoroscopeCharts(profile,{signal,env,fetchImpl:request}),
       divineAnnualReading(profile,language,{signal,env,request,onSource,annualSource})
     ]);
