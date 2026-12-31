@@ -157,7 +157,8 @@ export async function renderAnnualEditorialReport({profile,language,source,chart
   });
   page('foundation',c.foundation,()=>{
     text(c.ascendant+' · '+annualTerm(chart.ascendant,language),{y:doc.y+12,size:15,color:gold});
-    for(const fact of editorial.facts)section(annualTerm(fact.planet,language),annualFactText(fact,language,c));
+    for(const fact of editorial.facts)row([annualTerm(fact.planet,language),
+      annualTerm(fact.sign,language)+' · '+c.house+' '+fact.house+(fact.rules.length?' · '+c.rules+' '+fact.rules.join(', '):'')],{widths:[125,366]});
   });
   for(const [i,period]of editorial.periods.entries()){
     const label=annualPeriodLabel(source.periods[i],language);
@@ -165,9 +166,11 @@ export async function renderAnnualEditorialReport({profile,language,source,chart
     page('work-'+i,label,()=>{section(c.work,period.work);section(c.facts,evidence('work'),{size:10.2});},{subtitle:c.work,art:'shiva-annual'});
     page('money-'+i,label,()=>{section(c.money,period.money);section(c.facts,evidence('money'),{size:10.2});},{subtitle:c.money,art:'wealth-perumal'});
     page('family-'+i,label,()=>{
-      section(c.family,period.family,{size:11});section(c.wellbeing,period.wellbeing,{size:10.8});section(c.emotions,period.emotions,{size:10.8});
-      section(c.facts,evidence('family'),{size:9.8});
-    },{subtitle:c.family,art:'shiva-parvati-matching',artHeight:90});
+      // Hind Guntur's taller line metrics need a smaller nominal point size.
+      const familySize=language==='te'?9.8:11,wellbeingSize=language==='te'?9.7:10.8;
+      section(c.family,period.family,{size:familySize});section(c.wellbeing,period.wellbeing,{size:wellbeingSize});section(c.emotions,period.emotions,{size:wellbeingSize});
+      section(c.facts,evidence('family').join(' | '),{size:9.2});
+    },{subtitle:c.family,art:'shiva-parvati-matching',artHeight:72});
   }
   page('timing',timing.title,()=>{
     text(timing.intro,{y:doc.y+12});

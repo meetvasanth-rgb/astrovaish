@@ -72,6 +72,14 @@ test('the revised PDF keeps summary second, linked contents third, all periods a
  assert(pages.at(-1).some(r=>r.text.includes('Vaitheeswaran')));
  assert(!pages.at(-1).some(r=>r.text.includes('Your progress')));
  assert(result.pdf.length<3_000_000,'Shared resources keep mobile downloads reasonably small');
+ // Telugu has taller line metrics. Even a long family chapter and three chart
+ // references must not strand one reference or the final natal planet on a page.
+ const local=annualEditorialFixture({periods:[{id:0},{id:1}]},'te').periods;
+ for(const p of local){p.family=p.family.map((s,i)=>(s+' '+p.work[i]).slice(0,500));p.evidence.family=['Moon','Venus','Jupiter'];}
+ const telugu=await renderAnnualEditorialReport({profile,language:'te',source,chart,phases,
+  timing:buildAnnualDashaTiming(annualFixtureDasha(profile),profile,'te'),
+  editorial:{facts,periods:local,...annualEditorialFixture({task:true,periods:[{id:0}]},'te')},panchang:source.supporting[0].rows});
+ for(const key of ['foundation','family-0','family-1'])assert.equal(telugu.sections[key].first,telugu.sections[key].last,key+' should fit without an orphan page');
 });
 
 test('annual checkout is unavailable when the revised report writer is not configured',()=>{
