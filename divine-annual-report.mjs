@@ -186,11 +186,21 @@ function translationParts(text,maximum) {
 }
 
 export async function divineAnnualReading(profile,language,{signal,env,request,onSource,annualSource}={}) {
+  const reading=await loadDivineAnnualReading(profile,{signal,env,request,onSource,annualSource});
+  return localizeAnnualReading(reading,language,{signal,env,request});
+}
+
+// Keep the paid source reservation around the chargeable request, before editing.
+// Editorial retries must reuse this same authenticated source PDF.
+export async function loadDivineAnnualReading(profile,{signal,env,request,onSource,annualSource}={}) {
   const start=()=>startDivineAnnualPdf(profile,env,request);
   const link=await (annualSource ? annualSource(start) : start());
   await onSource?.(link);
   const source=await downloadDivineMatchingPdf(link,request,signal);
-  const reading=readDivineAnnualPdf(await readPages(source,signal),profile);
+  return readDivineAnnualPdf(await readPages(source,signal),profile);
+}
+
+async function localizeAnnualReading(reading,language,{signal,env,request}) {
   const translations=new Map();
   async function localize(text) {
     if (language==='en' || !/[A-Za-z]/.test(text)) return text;

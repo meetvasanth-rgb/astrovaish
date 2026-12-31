@@ -7,10 +7,9 @@ import { startDivineDoshas, startDivineLife, startDivineMarriage, startDivineWea
 import { createDivineLifeReport, readPages, verifyReportBranding } from './divine-life-report.mjs';
 
 import { appendWealthLayout, moonBirthLabels, prepareWealthLayout } from './wealth-report-layout.mjs';
-import { annualHoroscopeCharts, annualReport, annualCopy } from './annual-horoscope.mjs';
+import { annualReport, annualCopy } from './annual-horoscope.mjs';
+import { createAnnualEditorialReport } from './annual-editorial-report.mjs';
 import { divisionalCharts, loadVedicBirthCharts, makeVedicChartPages } from './vedic-chart-addon.mjs';
-import { vedicAnnualPhases, vedicAnnualReading } from './vedic-annual-reading.mjs';
-import { divineAnnualReading } from './divine-annual-report.mjs';
 import { renderAnnualDashaTiming } from './annual-dasha-temples.mjs';
 import { doshaBirthChart, doshaReadingFromPages, doshaReportType } from './dosha-remedies.mjs';
 import { downloadDivineMatchingPdf, matchingPeople, readMatchingPdf, startDivineMatchingPdf } from './divine-matching.mjs';
@@ -741,6 +740,7 @@ export async function createIllustratedReport(type, profile, language, {signal,e
   });
   const layout = profile.chartLayout ?? 'south';
   if (type===doshaReportType) return createDoshaReport(profile,layout,language,{signal,env,request,onSource});
+  if (type===annualReport) return createAnnualEditorialReport(profile,language,{signal,env,request,onSource,annualSource});
   if (type==='basic-matching') {
     const people = matchingPeople(profile);
     const [groom,bride] = people;
@@ -800,16 +800,6 @@ export async function createIllustratedReport(type, profile, language, {signal,e
     return {pdf:Buffer.from(await output.save()),pages:output.getPageCount()};
   }
   let annual;
-  if (type===annualReport) {
-    const [birthReading, phases, providerReading] = await Promise.all([
-      vedicAnnualReading(charts[0],profile,language,env,request),
-      annualHoroscopeCharts(profile,{signal,env,fetchImpl:request}),
-      divineAnnualReading(profile,language,{signal,env,request,onSource,annualSource})
-    ]);
-    const yearly = vedicAnnualPhases(phases,language,profile.name,birthReading.topics);
-    charts.push(...divisionalCharts(charts[0],[9,10,2]),...yearly.charts);
-    annual = {timing:birthReading.timing,topics:[yearly.topics[0],...providerReading.topics]};
-  }
   let source;
   if(report.start){
     let job=await report.start({...profile,language},env,request);

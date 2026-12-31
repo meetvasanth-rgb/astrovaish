@@ -7,7 +7,8 @@ export const annualUnavailable = 'The report is temporarily unavailable.';
 export function annualHoroscopeEnabled(env=process.env) {
   return env.ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED === 'true' && prokeralaConfigured(env) &&
     divineWealthConfigured(env) && Boolean(env.DIVINEAPI_COMPANY_MOBILE?.trim()) &&
-    Boolean(env.DIVINEAPI_VEDIC_API_KEY?.trim() && env.DIVINEAPI_VEDIC_ACCESS_TOKEN?.trim());
+    Boolean(env.DIVINEAPI_VEDIC_API_KEY?.trim() && env.DIVINEAPI_VEDIC_ACCESS_TOKEN?.trim()) &&
+    Boolean(env.CLAUDE_API_KEY?.trim() || env.ANTHROPIC_API_KEY?.trim());
 }
 
 // Title, house, planet, sign, phase, annual ascendant, Moon, and the three reading topics.

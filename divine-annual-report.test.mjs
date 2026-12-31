@@ -4,6 +4,7 @@ import {createReportPurchaseStore} from './report-purchases.mjs';
 import {readPages} from './divine-life-report.mjs';
 import {divineAnnualReading,readDivineAnnualPdf,startDivineAnnualPdf} from './divine-annual-report.mjs';
 import {annualFixtureDasha,annualFixtureForecast,annualFixturePdf} from './fixtures/vedic-annual.mjs';
+import {annualEditorialMock} from './fixtures/annual-editorial.mjs';
 
 const profile={name:'Annual Sample',gender:'male',birth:{day:11,month:6,year:1991,hour:9,min:44,place:'Chennai',lat:13.08,lon:80.27,tzone:5.5}};
 
@@ -87,7 +88,7 @@ test('captured website payments produce a full Vedic PDF accessible from both ap
   const {createSession,registerUser,savePreferences}=await import('./auth.mjs');
   const settings={ASTROVAISH_ANNUAL_HOROSCOPE_ENABLED:'true',DIVINEAPI_API_KEY:'pdf-key',DIVINEAPI_ACCESS_TOKEN:'pdf-token',
     DIVINEAPI_COMPANY_MOBILE:'0000000000',DIVINEAPI_VEDIC_API_KEY:'vedic-key',DIVINEAPI_VEDIC_ACCESS_TOKEN:'vedic-token',
-    PROKERALA_CLIENT_ID:'annual-paid-chart',PROKERALA_CLIENT_SECRET:'chart-secret',REPORT_PRICE_HOROSCOPE_2027:'499'};
+    PROKERALA_CLIENT_ID:'annual-paid-chart',PROKERALA_CLIENT_SECRET:'chart-secret',REPORT_PRICE_HOROSCOPE_2027:'499',CLAUDE_API_KEY:'editorial-fixture'};
   const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,process.env[key]]));
   Object.assign(process.env,settings);
   t.after(()=>{for(const [key,value]of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}});
@@ -103,6 +104,7 @@ test('captured website payments produce a full Vedic PDF accessible from both ap
   let order;
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     const target=new URL(url);
+    if(target.hostname==='api.anthropic.com')return annualEditorialMock(options);
     if(target.hostname==='api.razorpay.com'){
       if(target.pathname==='/v1/orders'&&options.method==='POST'){
         order={...JSON.parse(options.body),id:'order_annualFixture'};
@@ -161,8 +163,11 @@ test('captured website payments produce a full Vedic PDF accessible from both ap
     assert.equal(pdf.status,200);
     const pages=await readPages(pdf.body);
     assert(pages.length>=18);
-    assert(pages[1].some(row=>row.text.includes('North Indian layout')));
-    assert(pages.flat().some(row=>row.text.includes('complete source paragraph')));
+    assert(pages[1].some(row=>row.text.includes('your year at a glance')));
+    assert(pages[2].some(row=>row.text.includes('Contents')));
+    assert(pages.flat().some(row=>row.text.includes('North Indian layout')));
+    assert(pages.flat().some(row=>row.text.includes('Your progress depends')));
+    assert(!pages.flat().some(row=>/Sade Sati|Kalsarpa Dosha|Manglik Analysis/.test(row.text)));
     const timing=pages.at(-1).map(row=>row.text).join(' ');
     assert(timing.includes('Thingalur'));
     assert(timing.includes('Alangudi'));

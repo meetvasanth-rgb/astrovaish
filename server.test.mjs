@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { readPages } from './divine-life-report.mjs';
 import { annualFixtureDasha,annualFixturePdf } from './fixtures/vedic-annual.mjs';
+import {annualEditorialMock} from './fixtures/annual-editorial.mjs';
 import { createPremiumReport, createServer, forecastProviderCall, geocodePlace, searchPlaces, validateBirth } from './server.mjs';
 import { consumeUsage, createSession, loadBirthProfile, registerUser, saveBirthProfile, saveProfileReport, userFromRequest, verifyUser } from './auth.mjs';
 import { analyseRahuKetu, buildRahuKetuPdf, decisionReadings } from './rahu-ketu-report.mjs';
@@ -264,7 +265,7 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     DIVINEAPI_VEDIC_ACCESS_TOKEN:'vedic-token-fixture',
     DIVINEAPI_COMPANY_MOBILE:'0000000000',
     SARVAM_API_KEY:'fixture-translate',
-    REPORT_PRICE_HOROSCOPE_2027:'0'
+    REPORT_PRICE_HOROSCOPE_2027:'0',CLAUDE_API_KEY:'annual-editorial-fixture'
   };
   for (const [key,value] of Object.entries(settings)) {
     const previous = process.env[key];
@@ -282,6 +283,7 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
   const names = ['Ascendant','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'];
   t.mock.method(globalThis,'fetch',async (url,options) => {
     const {pathname,searchParams} = new URL(url);
+    if(new URL(url).hostname==='api.anthropic.com')return annualEditorialMock(options);
     if (pathname==='/indian-api/v2/vedic-yearly-prediction-5-year') {
       pdfRequests++;
       assert.equal(options.body.get('api_key'),settings.DIVINEAPI_API_KEY);
@@ -353,13 +355,14 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
     const pages = await readPages(download.body);
     const chartLabel = {en:'North Indian layout',ta:'ன்னிந்திய வடிவம்',hi:'उत्तर भारतीय शैली',ml:'രീതി',te:'పద్ధతి'}[language];
     const compact = value => value.normalize('NFC').replace(/\s/gu,'');
-    assert.ok(pages[1].some(row=>compact(row.text).includes(compact(chartLabel))),JSON.stringify(pages[1]));
+    assert.ok(pages.flat().some(row=>compact(row.text).includes(compact(chartLabel))));
     assert.ok(pages.flat().some(row=>row.text.includes('2027')));
     assert.ok(!pages.flat().some(row=>/western/i.test(row.text)));
-    assert.ok(pages.flat().some(row=>row.text.includes('complete source paragraph')));
+    assert.ok(pages[2].some(row=>row.text.includes('Contents')||row.size>16));
+    assert.ok(!pages.flat().some(row=>/Sade Sati|Kalsarpa Dosha|Manglik Analysis/.test(row.text)));
     if (language==='en') {
-      assert.ok(pages[5].some(row=>row.text.includes('Before the 2027 solar return')));
-      assert.ok(pages[6].some(row=>row.text.includes('From the 2027 solar return')));
+      assert.ok(pages.flat().some(row=>row.text.includes('Your progress depends')));
+      assert.ok(pages[3].some(row=>row.text.includes('Lahiri')));
     }
   }
   assert.equal(annualRequests,5);
