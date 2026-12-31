@@ -151,7 +151,8 @@ async function accountFor(challenge, existingEmailOnly) {
   const isEmail = challenge.channel === 'email';
   if (pool) {
     const column = isEmail ? 'email' : 'phone';
-    const existing = await pool.query(`SELECT id,name,email,phone FROM astrovaish_users WHERE ${column}=$1`, [challenge.contact]);
+    const existing = await pool.query(`UPDATE astrovaish_users SET otp_verified_at=COALESCE(otp_verified_at,now())
+      WHERE ${column}=$1 RETURNING id,name,email,phone`, [challenge.contact]);
     if (existing.rowCount) return existing.rows[0];
     if (isEmail && existingEmailOnly) throw new Error('Sign up with a mobile number to continue.');
     const user = { id:randomUUID(), name:challenge.name, email:isEmail ? challenge.contact : null, phone:isEmail ? null : challenge.contact };

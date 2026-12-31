@@ -242,7 +242,7 @@
     element('display-language').value = timingLanguage;
     const labels = {
       'display-label':'display',
-      'timing-sign-in':'signInButton', 'timing-retry':'retry', 'timing-list-label':'list',
+      'timing-retry':'retry', 'timing-list-label':'list',
       'day-periods-title':'dayPeriods',
       'location-edit':'cityEdit', 'city-label':'city', 'city-search':'search', 'reset-city':'resetCity'
     };
@@ -288,9 +288,8 @@
     element('timing-tradition').hidden = !system;
     write('location',caption);
     write('timing-status',timingState ? copy(timingState) : '');
-    element('timing-sign-in').hidden = timingState !== 'signIn';
     element('timing-retry').hidden = timingState !== 'unavailable';
-    element('timing-body').hidden = !currentUser;
+    element('timing-body').hidden = false;
     element('reset-city').hidden = !selectedCity;
     element('timing-windows').hidden = !data;
     element('day-periods').hidden = !data || !gowri;
@@ -400,12 +399,8 @@
     timingRequest?.abort();
     timingRequest = null;
     timingData = null;
-    if (!currentUser) {
-      timingState = 'signIn';
-      renderTimings();
-      return;
-    }
-    const key = JSON.stringify([currentUser.id,selectedCity]);
+    const chartLayout = currentUser ? accountPreferences?.chartLayout : element('guest-layout').value;
+    const key = JSON.stringify([currentUser?.id,chartLayout,selectedCity]);
     const cached = timingCache.get(key);
     if (cached && cached.date === dayIn(cached.timeZone)) {
       timingData = cached;
@@ -421,7 +416,7 @@
     try {
       const data = await requestJson('/api/predictions/timings',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({location:selectedCity}),
+        body:JSON.stringify({location:selectedCity,chartLayout}),
         signal:controller.signal
       });
       if (controller.signal.aborted) return;
@@ -560,7 +555,7 @@
     setTimingLanguage();
     if (!page.hidden) refreshToday();
   });
-  element('timing-sign-in').addEventListener('click',() => accountButton.click());
+  element('guest-layout').addEventListener('change',loadTimings);
   element('timing-retry').addEventListener('click',loadTimings);
   element('reset-city').addEventListener('click',() => changeCity(null));
   element('location-form').addEventListener('submit',async event => {
@@ -579,7 +574,7 @@
     showCityStatus('searching');
     try {
       const { places:matches } = await requestJson('/api/places?query=' + encodeURIComponent(query));
-      if (!currentUser || page.hidden || input.value.trim() !== query) return;
+      if (page.hidden || input.value.trim() !== query) return;
       const options = matches.filter(city => city.timeZone);
       showCityStatus(options.length ? 'chooseCity' : 'noCity');
       places.replaceChildren(...options.map(city => {
@@ -594,6 +589,7 @@
   });
 
   document.addEventListener('predictions-account',() => {
+    element('guest-layout').closest('label').hidden = Boolean(currentUser);
     if (timingUser === currentUser?.id) {
       if (reading) return;
       if (!page.hidden && !request) loadReading();

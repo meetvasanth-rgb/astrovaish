@@ -35,6 +35,9 @@ export async function walletRequest({req,path,user,config,store,readJson,pricesF
   if (req.method==='GET' && path==='/api/wallet') {
     return response(200,{...await store.snapshot(user.id),packs:walletPacks,currency:'INR'});
   }
+  if (req.method==='GET' && path==='/api/wallet/chat-trial') {
+    return response(200,{trial:await store.chatTrial(user.id)});
+  }
   if (req.method==='GET' && path==='/api/wallet/chat-window') {
     const specialist = searchParams?.get('specialist');
     if (!isAstrologer(specialist)) return response(400,{error:'Choose an astrologer.'});

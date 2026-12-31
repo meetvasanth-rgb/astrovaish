@@ -572,6 +572,13 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .product-site .report-preview h2 { margin: 0 0 5px; font-size: 1.16rem; }
 .report-preview p, .birth-form-privacy { color: var(--soft); font-size: .9rem; }
 .report-preview p { max-width: 64ch; margin: 0; }
+.product-site .report-delivery-details { margin: 14px 0 24px; padding: 16px 20px; }
+.report-delivery-details p, .chat-billing-details p { margin: 0 0 8px; }
+.report-delivery-details li + li { margin-top: 6px; }
+.report-delivery-details summary, .chat-billing-details summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.chat-billing-details { padding: 12px 16px; background: #fff9ef; border-bottom: 1px solid var(--line); font-size: .875rem; }
+.chat-billing-details p, .chat-billing-details details { margin-top: 5px; }
+.chat-call-active .chat-billing-details { display: none; }
 .preview-download, .public-site-footer a {
   display: inline-flex;
   align-items: center;
@@ -617,7 +624,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   letter-spacing: normal;
   text-transform: none;
 }
-.public-site-footer nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.public-site-footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .product-site:has(#settings-page:not([hidden])) .public-site-footer,
 .app-onboarding .public-site-footer { display: none; }
 .product-site .report-order { margin-top: 12px; }

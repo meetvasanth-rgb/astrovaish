@@ -7,19 +7,19 @@
   <meta name="description" content="Generate a Vedic astrology report from your birth details or ask an AI astrologer about your chart.">
   <link rel="stylesheet" href="/styles.css?v=7">
   <link rel="stylesheet" href="/otp.css?v=15">
-  <link rel="stylesheet" href="/site.css?v=86">
+  <link rel="stylesheet" href="/site.css?v=87">
   <link rel="stylesheet" href="/predictions.css?v=13">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
   <script src="/app-shell.js?v=2" defer></script>
   <script src="/home-gallery.js?v=13" defer></script>
   <script src="/reply-report.js" defer></script>
-  <script src="/app-language.js?v=29" defer></script>
+  <script src="/app-language.js?v=30" defer></script>
   <script src="/report-view.js?v=6" defer></script>
-  <script src="/wallet.js?v=3" defer></script>
-  <script src="/app-otp.js?v=95" defer></script>
+  <script src="/wallet.js?v=4" defer></script>
+  <script src="/app-otp.js?v=96" defer></script>
   <script src="/meera-voice.js?v=41" defer></script>
-  <script src="/predictions.js?v=17" defer></script>
+  <script src="/predictions.js?v=18" defer></script>
 </head>
 <body class="product-site">
   <header class="site-header">
@@ -174,7 +174,7 @@
       <section id="predictions-page" aria-labelledby="predictions-title" hidden>
         <header class="page-heading-banner">
           <h1 id="predictions-title" tabindex="-1">Predictions</h1>
-          <p>Daily Vedic guidance and Panchang timings</p>
+        <p>See today’s local Panchang without signing in. Sign in for a reading based on your birth chart.</p>
         </header>
 
         <article class="prediction-card prediction-timing" aria-labelledby="prediction-timing-title" id="prediction-timing">
@@ -190,9 +190,12 @@
             </label>
           </div>
           <p id="prediction-timing-status" role="status"></p>
-          <button id="prediction-timing-sign-in" type="button" hidden>Sign in</button>
           <button id="prediction-timing-retry" type="button" hidden>Try again</button>
           <div id="prediction-timing-body" hidden>
+            <label class="prediction-timing-language">
+              <span>Panchang tradition</span>
+              <select id="prediction-guest-layout"><option value="south">South Indian</option><option value="north">North Indian</option></select>
+            </label>
             <div class="prediction-timing-windows" id="prediction-timing-windows">
               <section id="prediction-current-timing" class="prediction-timing-window" aria-labelledby="prediction-current-timing-label">
                 <span id="prediction-current-timing-label" class="prediction-timing-label"></span>
@@ -400,7 +403,7 @@
           <section class="report-preview panel" data-preview-report="vedic-life" aria-labelledby="full-horoscope-preview-title" hidden>
             <div>
               <h2 id="full-horoscope-preview-title">Preview Full Horoscope</h2>
-              <p>See the South Indian chart, contents page and a career chapter from a sample report. The full PDF also covers Dasha periods, Doshas, money, relationships and wellbeing.</p>
+              <p><span>See the South Indian chart, contents page and a career chapter from a sample report. The full PDF also covers Dasha periods, Doshas, money, relationships and wellbeing.</span> <span>A Tamil example ran to 33 pages. Length varies by chart and language.</span></p>
             </div>
             <a class="preview-download" href="/report-previews/full-horoscope-en.pdf" download>Download English sample PDF</a>
             <details class="preview-page">
@@ -411,7 +414,7 @@
           <section class="report-preview panel" data-preview-report="matching" aria-labelledby="matching-preview-title" hidden>
             <div>
               <h2 id="matching-preview-title">Preview Detailed Kundli Matching</h2>
-              <p>The free matching report shows the scores. The detailed PDF adds both birth charts and explains each of the 10 Poruthams. The sample includes the score table and a worked example.</p>
+              <p><span>The free matching report shows the scores. The detailed PDF adds both birth charts and explains each of the 10 Poruthams. The sample includes the score table and a worked example.</span> <span>An English example ran to 33 pages.</span></p>
             </div>
             <a class="preview-download" href="/report-previews/detailed-kundli-matching-en.pdf" download>Download English sample PDF</a>
             <details class="preview-page">
@@ -419,6 +422,36 @@
               <img src="/report-previews/detailed-kundli-matching-en.webp" width="983" height="1433" loading="lazy" alt="Dina and Gana Porutham results, scores and explanations from the sample Detailed Kundli Matching report">
             </details>
           </section>
+          <section class="report-preview panel" data-preview-report="wealth" aria-labelledby="wealth-preview-title" hidden>
+            <div><h2 id="wealth-preview-title">Wealth &amp; Finance</h2><p>Chapters cover your birth chart and planetary positions, income and assets, savings and expenses, and financial timing. An English example ran to 33 pages. The length varies by chart and language.</p></div>
+            <a class="preview-download" href="/report-previews/wealth-finance-en.pdf" download>Download English sample page</a>
+            <details class="preview-page"><summary>Read an example page in English</summary><img src="/report-previews/wealth-finance-en.png" width="745" height="1053" loading="lazy" alt="Example Wealth and Finance reading about income and savings"></details>
+          </section>
+          <section class="report-preview panel" data-preview-report="marriage" aria-labelledby="marriage-preview-title" hidden>
+            <div><h2 id="marriage-preview-title">Marriage &amp; Family</h2><p>Chapters cover your birth and relationship charts, relationship themes, marriage timing, and conversations about family responsibilities. The source report is usually about 29 pages. Astrovaish’s chart pages and the selected language can change the final length.</p></div>
+            <a class="preview-download" href="/report-previews/marriage-family-en.pdf" download>Download English sample page</a>
+            <details class="preview-page"><summary>Read an example page in English</summary><img src="/report-previews/marriage-family-en.png" width="745" height="1053" loading="lazy" alt="Example Marriage and Family reading about relationship patterns"></details>
+          </section>
+          <section class="report-preview panel" data-preview-report="doshas-remedies" aria-labelledby="dosha-preview-title" hidden>
+            <div><h2 id="dosha-preview-title">Doshas &amp; Remedies</h2><p>Chapters cover the birth chart, Pitru and Mangal Dosha, Kaal Sarpa, Sade Sati, and traditional parigaram and temple suggestions where relevant. A Tamil example ran to 8 pages. Findings and temple suggestions affect the length.</p></div>
+            <a class="preview-download" href="/report-previews/doshas-remedies-en.pdf" download>Download English sample page</a>
+            <details class="preview-page"><summary>Read an example page in English</summary><img src="/report-previews/doshas-remedies-en.png" width="745" height="1053" loading="lazy" alt="Example Pitru Dosha finding with traditional remedies and temple suggestions"></details>
+          </section>
+          <section class="report-preview panel" data-preview-report="horoscope-2027" aria-labelledby="annual-preview-title" hidden>
+            <div><h2 id="annual-preview-title">2027 Horoscope</h2><p>The current edition has a birth chart, a Dasha timeline and guidance for the year. The expanded edition and sample will include annual Varshphal charts, career, finances, relationships, wellbeing and emotional themes.</p></div>
+          </section>
+        </div>
+        <div id="report-delivery-details" class="panel report-delivery-details" hidden>
+          <p>Sign in with a one-time code to generate a report. When it’s ready, download the PDF or open it from My reports.</p>
+          <p id="report-supported-languages" hidden></p>
+          <details>
+            <summary>Compare free and paid reports</summary>
+            <ul>
+              <li><strong>Horoscope.</strong> Free Basic Horoscope introduces your chart and key themes. Full Horoscope adds detailed chapters on life areas, Dasha periods and traditional remedies.</li>
+              <li><strong>Matching.</strong> Free Basic Horoscope Matching shows the compatibility scores. Detailed Kundli Matching includes both charts and explains the couple’s result for each of the 10 Poruthams.</li>
+              <li><strong>Specialist reports.</strong> Wealth &amp; Finance, Marriage &amp; Family, Doshas &amp; Remedies and 2027 Horoscope focus on a specific topic. The current price appears on each report card.</li>
+            </ul>
+          </details>
         </div>
         <div class="welcome-row"><div><h2 id="welcome-name" tabindex="-1">Your Astrovaish profile</h2><p id="account-note">Sign in when you’re ready to continue.</p></div></div>
         <div class="workspace-grid">
@@ -675,6 +708,14 @@
                   <button id="meera-voice-cancel" class="text-button" type="button" hidden>Cancel</button>
                   <p id="meera-voice-status" class="form-message" role="status"></p>
                 </div>
+                <aside class="chat-billing-details" id="chat-billing-details" aria-label="Chat pricing" hidden>
+                  <strong>First text answer free</strong>
+                  <p>Each verified account gets one free text answer with any AI astrologer. No top-up is required to try it.</p>
+                  <details><summary data-chat-top-up>Minimum top-up</summary>
+                    <p>Confirm the displayed rate before starting paid chat. The first minute starts when your first paid question is accepted. Ask again during that minute at no extra cost. A new minute is charged only when you send another question after the last paid minute ends.</p>
+                    <p data-call-billing hidden>Calls are billed separately. The first minute starts when the call connects, and continued calls are billed one minute at a time.</p>
+                  </details>
+                </aside>
                 <div class="chat-transcript" role="region" aria-label="Conversation" tabindex="0">
                   <div id="ai-chat-log" class="ai-chat-log" role="log" aria-live="polite" aria-label="Conversation"></div>
                   <details id="chat-suggestions" class="chat-suggestions" hidden open>
@@ -975,8 +1016,12 @@
       </dialog>
     </main>
     <footer class="public-site-footer">
-      <nav aria-label="Privacy and support">
+      <nav aria-label="About, policies and support">
+        <a href="/about">About</a>
         <a href="/privacy">Privacy policy</a>
+        <a href="/terms">Terms of use</a>
+        <a href="/refund-policy">Refunds</a>
+        <a href="/disclaimer">Astrology disclaimer</a>
         <a href="/support">Support</a>
       </nav>
     </footer>

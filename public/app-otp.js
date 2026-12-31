@@ -231,10 +231,17 @@ function refreshAstrologerRates(fetchLatest) {
   }
   if (astrologerRates) render();
   if (!astrologerRatesRequest && (fetchLatest || !astrologerRates)) {
-    astrologerRatesRequest = requestJson('/api/astrologer-rates').then(({rates,billingActive,callsBilled,appFree})=>{
+    astrologerRatesRequest = requestJson('/api/astrologer-rates').then(({rates,billingActive,callsBilled,appFree,minimumTopUpPaise})=>{
       appChatIsFree = appFree===true;
       websiteWallet.setActive(billingActive,callsBilled);
       astrologerRates = rates;
+      const billingDetails = document.getElementById('chat-billing-details');
+      billingDetails.hidden = !billingActive;
+      if (Number.isInteger(minimumTopUpPaise)) {
+        const amount = new Intl.NumberFormat(appLanguage.current,{style:'currency',currency:'INR',maximumFractionDigits:0}).format(minimumTopUpPaise/100);
+        billingDetails.querySelector('[data-chat-top-up]').textContent = appLanguage.t('Minimum top-up {amount}',{amount});
+      }
+      billingDetails.querySelector('[data-call-billing]').hidden = !callsBilled;
       render();
     }).catch(()=>{}).finally(()=>{ astrologerRatesRequest = null; });
   }
@@ -1364,6 +1371,7 @@ function renderSitePage() {
   reportTabs.hidden = !isReports;
   const selectedReport = serviceTabs.find(tab => tab.dataset.panel === reportPanel)?.dataset.reportType;
   for (const preview of reportPreviews) preview.hidden = !isReports || preview.dataset.previewReport !== selectedReport;
+  document.getElementById('report-delivery-details').hidden = !isReports;
   basicReportIntro.hidden = !isReports || reportPanel!==defaultReportPanel;
   workspace.classList.toggle('birth-reports-workspace',isReports);
   reportOrder.hidden = !isReports || isChat;
@@ -1486,6 +1494,7 @@ for (const link of document.querySelectorAll('.site-brand, .site-links a, .site-
 window.addEventListener('popstate', renderSitePage);
 document.addEventListener('astrovaish-display-language', () => {
   renderSitePage();
+  if (location.pathname === '/chat') updateAiSuggestion();
   if (currentUser && !profilePage.hidden) renderProfileContact();
 });
 
@@ -1685,6 +1694,13 @@ const generalQuestionHooks = {
   ml:['എനിക്ക് അടുത്തതായി ചെയ്യാവുന്ന പ്രയോജനകരമായ കാര്യം എന്താണ്?', 'വരാനിരിക്കുന്ന ഏത് തീയതിയിൽ ഇത് വീണ്ടും പരിശോധിക്കണം?', 'തീരുമാനത്തിന് മുമ്പ് ഞാൻ എന്താണ് ശ്രദ്ധിക്കേണ്ടത്?'],
   te:['నేను తర్వాత తీసుకోవాల్సిన ఉపయోగకరమైన అడుగు ఏమిటి?', 'రాబోయే ఏ తేదీన దీన్ని మళ్లీ పరిశీలించాలి?', 'నిర్ణయం తీసుకునే ముందు నేను ఏమి గమనించాలి?']
 };
+const openingQuestions = {
+  en:['What are my strengths according to my birth chart?', 'What should I focus on in the next few months?'],
+  ta:['என் பிறப்பு ஜாதகத்தின்படி என் பலங்கள் என்ன?', 'அடுத்த சில மாதங்களில் நான் எதில் கவனம் செலுத்தலாம்?'],
+  hi:['मेरी जन्म कुंडली के अनुसार मेरी खूबियाँ क्या हैं?', 'अगले कुछ महीनों में मुझे किस बात पर ध्यान देना चाहिए?'],
+  ml:['എന്റെ ജനന ജാതകം അനുസരിച്ച് എന്റെ ശക്തികൾ എന്തൊക്കെയാണ്?', 'അടുത്ത കുറച്ച് മാസങ്ങളിൽ എന്തിലാണ് ശ്രദ്ധിക്കേണ്ടത്?'],
+  te:['నా జన్మ జాతకం ప్రకారం నా బలాలు ఏమిటి?', 'రాబోయే కొన్ని నెలల్లో దేనిపై దృష్టి పెట్టాలి?']
+};
 
 function updateAiSuggestion() {
   if (chatReportId()) {
@@ -1709,7 +1725,7 @@ function updateAiSuggestion() {
     : /\p{Script=Tamil}/u.test(aiLastAnsweredQuestion) ? 'ta'
       : /\p{Script=Devanagari}/u.test(aiLastAnsweredQuestion) ? 'hi'
         : /\p{Script=Malayalam}/u.test(aiLastAnsweredQuestion) ? 'ml'
-          : /\p{Script=Telugu}/u.test(aiLastAnsweredQuestion) ? 'te' : 'en';
+          : /\p{Script=Telugu}/u.test(aiLastAnsweredQuestion) ? 'te' : aiLastAnsweredQuestion ? 'en' : appLanguage.current;
   const topic = aiLastSuggestionTopic;
   const generated = aiFollowupResult?.key === aiFollowupKey(language) ? aiFollowupResult.questions : [];
   const regional = regionalStarterQuestions[language];
@@ -1727,6 +1743,7 @@ function updateAiSuggestion() {
     questions = contextual ?? (starter ? [starter] : [...(defaults[topic] ?? defaults.general)]);
     if (!contextual && topic !== 'starter') questions.push(chartFollowup[language] ?? chartFollowup.en);
   }
+  if (topic==='starter' && aiMode.value!=='general') questions = [...questions,...openingQuestions[language]];
   const rows = [...new Set(questions)].filter(question => question !== aiLastAnsweredQuestion).map(question => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1747,6 +1764,7 @@ function updateAiFollowupVisibility() {
   aiFollowups.hidden = aiSend.disabled || Boolean(aiQuestion.value.trim()) || !aiFollowups.childElementCount;
   chatSuggestions.hidden = aiFollowups.hidden;
   if (chatSuggestions.hidden && !wideChat.matches) chatSuggestions.open = false;
+  else if (!chatSuggestions.hidden && aiLastSuggestionTopic==='starter' && !currentUser) chatSuggestions.open = true;
 }
 
 aiQuestion.addEventListener('input', updateAiFollowupVisibility);
@@ -1928,7 +1946,9 @@ async function askAstrologer(details, question, language, voice, signal, deferRe
     if (!hadHistory && thread.loaded) renderAiHistory(thread.messages);
     aiChatLog.querySelector('[data-chat-welcome]')?.remove();
     const entry = { role:'user', content:question };
-    if (!voice && !await websiteWallet.authorizeChat(specialist)) return;
+    const useTrial = !voice && !reportId && await websiteWallet.canUseTrial();
+    if (!inConversation()) return;
+    if (!voice && !useTrial && !await websiteWallet.authorizeChat(specialist)) return;
     if (!inConversation()) return;
     const showUserAfterReply = voice || websiteWallet.isActive();
     if (!showUserAfterReply) {
@@ -1942,16 +1962,17 @@ async function askAstrologer(details, question, language, voice, signal, deferRe
     const payload = reportId ? {question,language,voice} : {
       birth:details.birth,gender:details.gender,question,specialist,language,voice,mode:aiMode.value
     };
-    if (!voice) stopCheckingWallet = websiteWallet.watchChatMeter();
+    if (!voice && !useTrial) stopCheckingWallet = websiteWallet.watchChatMeter();
     const result = await requestJson(endpoint, {
-      method:'POST', headers:{'Content-Type':'application/json',...websiteWallet.sessionHeaders(voice)},
+      method:'POST', headers:{'Content-Type':'application/json',...(useTrial
+        ? {'X-Astrovaish-Chat-Trial':'true'} : websiteWallet.sessionHeaders(voice))},
       signal,
       body:JSON.stringify(payload)
     });
     if (!inConversation()) return;
     if (typeof result?.reply !== 'string' || !result.reply.trim()) throw new Error(activeAstrologer().name + ' could not prepare a reply.');
     typing.remove();
-    if (!voice) websiteWallet.noteChatSuccess();
+    if (!voice && !useTrial) websiteWallet.noteChatSuccess();
     if (showUserAfterReply) {
       const followQuestion = chatAtLatest();
       thread.messages.push(entry);
@@ -2088,6 +2109,12 @@ function applyReportAvailability() {
   const selected = serviceTabs.find(card=>card.dataset.panel === reportPanel)?.dataset.reportType;
   const offer = currentPrices?.[selected];
   const languages = offer?.languages ?? ['en','ta','hi','ml','te'];
+  const supportedLanguages = document.getElementById('report-supported-languages');
+  const displayNames = new Intl.DisplayNames(appLanguage.current,{type:'language'});
+  supportedLanguages.textContent = offer?.languages?.length ? appLanguage.t('Available PDF languages: {languages}',{
+    languages:new Intl.ListFormat(appLanguage.current).format(offer.languages.map(language=>displayNames.of(language)))
+  }) : '';
+  supportedLanguages.hidden = !supportedLanguages.textContent;
   const preferredLanguage = accountPreferences?.language;
   const preferredWasDisabled = Array.from(catalogLanguage.options)
     .some(option => option.value === preferredLanguage && option.disabled);

@@ -39,6 +39,13 @@ export const walletSchema = `
   );
   CREATE INDEX IF NOT EXISTS astrovaish_wallet_history
     ON astrovaish_wallet_ledger(user_id,created_at DESC);
+  ALTER TABLE astrovaish_users ADD COLUMN IF NOT EXISTS otp_verified_at timestamptz;
+  CREATE TABLE IF NOT EXISTS astrovaish_chat_trials (
+    user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+    attempt text NOT NULL,
+    expires_at timestamptz NOT NULL,
+    used boolean NOT NULL DEFAULT false
+  );
 `;
 
 const topupFields = `id,user_id AS "userId",amount,key_id AS "keyId",
@@ -47,6 +54,31 @@ const sessionFields = `id,kind,specialist,rate,paid_until AS "paidUntil",seen,mi
 const sessionLifetime = {chat:15*60_000,call:25_000};
 
 export function createWalletStore(getPool) {
+  async function chatTrial(userId) {
+    const {rows:[row]} = await getPool().query(`SELECT COALESCE(t.used,false) AS used,
+      COALESCE(t.expires_at>now(),false) AS pending
+      FROM astrovaish_users u LEFT JOIN astrovaish_chat_trials t ON t.user_id=u.id
+      WHERE u.id=$1 AND (u.otp_verified_at IS NOT NULL OR u.phone IS NOT NULL OR (u.email IS NOT NULL AND u.password_hash IS NULL))`,[userId]);
+    return !row || row.used ? 'unavailable' : row.pending ? 'pending' : 'available';
+  }
+
+  async function claimChatTrial(userId,attempt) {
+    const {rowCount} = await getPool().query(`INSERT INTO astrovaish_chat_trials (user_id,attempt,expires_at)
+      SELECT id,$2,now()+interval '10 minutes' FROM astrovaish_users
+      WHERE id=$1 AND (otp_verified_at IS NOT NULL OR phone IS NOT NULL OR (email IS NOT NULL AND password_hash IS NULL))
+      ON CONFLICT (user_id) DO UPDATE SET attempt=$2,expires_at=now()+interval '10 minutes'
+      WHERE NOT astrovaish_chat_trials.used AND astrovaish_chat_trials.expires_at<=now()`,[userId,attempt]);
+    return rowCount===1;
+  }
+
+  async function finishChatTrial(userId,attempt,delivered) {
+    const query = delivered
+      ? 'UPDATE astrovaish_chat_trials SET used=true WHERE user_id=$1 AND attempt=$2 AND NOT used'
+      : 'DELETE FROM astrovaish_chat_trials WHERE user_id=$1 AND attempt=$2 AND NOT used';
+    const {rowCount} = await getPool().query(query,[userId,attempt]);
+    return rowCount===1;
+  }
+
   async function transaction(work) {
     const client = await getPool().connect();
     try {
@@ -216,5 +248,5 @@ export function createWalletStore(getPool) {
     });
   }
 
-  return {snapshot,chatWindow,reserveTopup,findTopup,topupForOrder,claimOrder,finishOrder,settleTopup,startSession,meter,closeSession};
+  return {snapshot,chatWindow,chatTrial,claimChatTrial,finishChatTrial,reserveTopup,findTopup,topupForOrder,claimOrder,finishOrder,settleTopup,startSession,meter,closeSession};
 }

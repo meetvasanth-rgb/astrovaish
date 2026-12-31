@@ -218,7 +218,18 @@ test('admin saves optional report offers and independent rates per minute withou
   assert.equal((await save('marriage',39900,24950)).status,200);
   const catalog = async () => JSON.parse((await call('/api/report-catalog')).body);
   const languages = ['en','ta','hi','ml','te'];
-  assert.deepEqual((await catalog()).marriage,{amount:249.5,currency:'INR',label:'₹249.50',languages,originalLabel:'₹399.00'});
+  const originalOfferSetting = process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS;
+  t.after(() => {
+    if (originalOfferSetting === undefined) delete process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS;
+    else process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS=originalOfferSetting;
+  });
+  delete process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS;
+  assert.deepEqual((await catalog()).marriage,{amount:249.5,currency:'INR',label:'₹249.50',languages});
+  process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS='marriage:39900';
+  assert.equal((await catalog()).marriage.originalLabel,'₹399.00');
+  process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS='marriage:29900';
+  assert.equal((await catalog()).marriage.originalLabel,undefined);
+  process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS='marriage:39900';
   const user = await registerUser({name:'Price Test',email:'pricing-test@example.test',password:'test-price-password'});
   const session = await createSession(user.id);
   const response = await call('/api/birth-reports',{method:'POST',
@@ -1566,10 +1577,10 @@ test('Gowri and Choghadiya timings show only today’s local periods', async t =
   });
   const server=createServer();
   const city={place:'Toronto, Canada',lat:43.65,lon:-79.38,timeZone:'America/Toronto'};
-  function call(day,pathname='/api/predictions/timings',method='POST',input={day,location:city}) {
+  function call(day,pathname='/api/predictions/timings',method='POST',input={day,location:city},signedIn=true) {
     return new Promise(resolve => {
       const req=Readable.from([JSON.stringify(input)]);
-      Object.assign(req,{method,url:pathname,headers:{cookie:'astrovaish_session='+session.token}});
+      Object.assign(req,{method,url:pathname,headers:signedIn ? {cookie:'astrovaish_session='+session.token} : {}});
       server.emit('request',req,{
         writeHead(status) { this.status=status; },
         end(body) { resolve({status:this.status,body:JSON.parse(body)}); }
@@ -1599,6 +1610,11 @@ test('Gowri and Choghadiya timings show only today’s local periods', async t =
   assert.equal(northTiming.body.dayPeriods,undefined);
   assert.equal(northTiming.body.timings[0].name,'Shubh');
   assert.equal(northTiming.body.nextDayPeriod,undefined);
+  assert.equal(fetched.length,4);
+  const guest = (chartLayout,day) => call(day,'/api/predictions/timings','POST',{day,location:city,chartLayout},false);
+  assert.deepEqual((await guest('south','tomorrow')).body,today.body);
+  assert.deepEqual((await guest('north','yesterday')).body,northTiming.body);
+  assert.equal((await call('today','/api/predictions','POST',{location:city},false)).status,401);
   assert.equal(fetched.length,4);
   for (const language of ['ml','te']) {
     const changed = await call(null,'/api/account/preferences','PUT',{chartLayout:'north',language});

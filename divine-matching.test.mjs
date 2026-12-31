@@ -376,7 +376,7 @@ test('free reports and paid matching use separate calculations, and verified cap
       assert.ok(Date.parse(findings.timing.endsAt)>Date.parse(findings.timing.startsAt));
       assert.ok(summary.includes(findings.timing.dates));
       assert.equal(upgrade.label,'₹499.00');
-      assert.equal(upgrade.originalLabel,'₹799.00');
+      assert.equal(upgrade.originalLabel,undefined);
       assert.equal((await call(path+'/summary',{body:{}})).json().summary,summary);
       assert.equal((await call(path+'/summary',{headers:{}})).status,401);
     }

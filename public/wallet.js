@@ -359,6 +359,11 @@ const websiteWallet = (() => {
     callsBilled = active && billCalls===true;
     panel.hidden = button.hidden = !active;
     refreshChatMeter();
+  },async canUseTrial(){
+    if (!active) return false;
+    const {trial} = await requestJson('/api/wallet/chat-trial');
+    if (trial==='pending') throw new Error(appLanguage.t('Your free answer is in progress. Try again shortly.'));
+    return trial==='available';
   },watchChatMeter,isActive:()=>active,isCallBilled:()=>callsBilled, authorizeChat,approveCall,connectCall,endCall,sessionHeaders,noteChatSuccess,
   forgetChat(){chat=null;}};
 })();

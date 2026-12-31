@@ -24,7 +24,7 @@ import { clearSessionCookie, consumeUsage, createSession, deleteAccount, deleteS
 import { appDisplayLanguages, loadDoshaScreening, loadPrices, reportPurchases, walletStore, saveDoshaScreening, savePrice } from './auth.mjs';
 import { listProfileReports, loadProfileReport, saveProfileReport, saveProfileReportSummary } from './auth.mjs';
 import { applyReportPayment, checkoutSamplePdf, openReportPurchase } from './report-checkout.mjs';
-import { applyWalletPayment, walletActive, walletId, walletRequest, walletSessionResponse } from './wallet.mjs';
+import { applyWalletPayment, walletActive, walletId, walletPacks, walletRequest, walletSessionResponse } from './wallet.mjs';
 import { checkoutForBrowser, fetchCheckoutPayment, findOrderPayment, paymentMatches, razorpayLiveConfig, razorpayTestConfig, validRazorpaySignature, verifyCheckoutSignature } from './razorpay.mjs';
 import { forgetOtpAccount, initialiseOtpAccounts, requestContactChangeCode, requestDeletionCode, requestOtp, verifyContactChange, verifyDeletionCode, verifyOtp } from './otp-auth.mjs';
 import { asksForDashaTiming, astrovaishAstrologers, isAiSpecialist, isAstrovaishAstrologer, businessTimelinePrompt, businessTimelineQuestion, chartContext, chatLanguage, childChartRequest, childQuestionScope, childReadingPrompt, cleanAiQuestion, createAstroChatReply, createMeeraFollowups, createMeeraReply, createRishiReply, currentTransitBirth, ensureChatLanguage, forgetAiAccount, forecastAntardashas, forecastTransitDates, initialiseAiChat, isMeeraVoiceAstrology, isTempleVisitQuestion, loadAiHistory, loadAiProfile, meeraConfigured, meeraYearWindow, parentingReadingPrompt, personalRelationshipReply, rahuKetuRequest, saveAiMessage, saveAiProfile, verifiedMeanNodeCycle } from './ai-chat.mjs';
@@ -50,11 +50,13 @@ const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; cha
 const siteArtwork = new Set(['/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-checkout-logo.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
 const sitePages = new Map([
   ...['/', '/index.html', '/onboarding', '/reports', '/chat', '/predictions', '/profile', '/settings'].map(route => [route, 'index.html']),
-  ...['privacy', 'support', 'delete-account'].map(page => [`/${page}`, `${page}.html`])
+  ...['privacy', 'support', 'delete-account', 'about', 'terms', 'refund-policy', 'disclaimer'].map(page => [`/${page}`, `${page}.html`])
 ]);
 const publicReportPreviews = new Set([
   '/report-previews/full-horoscope-en.pdf','/report-previews/full-horoscope-en.webp',
-  '/report-previews/detailed-kundli-matching-en.pdf','/report-previews/detailed-kundli-matching-en.webp'
+  '/report-previews/detailed-kundli-matching-en.pdf','/report-previews/detailed-kundli-matching-en.webp',
+  ...['wealth-finance-en','marriage-family-en','doshas-remedies-en'].flatMap(file =>
+    [`/report-previews/${file}.pdf`,`/report-previews/${file}.png`])
 ]);
 for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
   '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp', '/site-kundli-matching.webp']) {
@@ -636,7 +638,8 @@ function catalogOffer(report, saved) {
   const payment = paid ? {requiresPayment:true,...(!reportCalculationsAvailable(report) ? {available:false} : {})} : {};
   if (paid && !amount) return {amount:null,currency:'INR',label:'Paid',...languages,...payment};
   return {amount,currency:'INR',label:amount ? inr.format(amount) : 'Free',...languages,...payment,
-    ...(offerPaise === null ? {} : {originalLabel:inr.format(regularPaise / 100)})};
+    ...(offerPaise === null || !(process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS ?? '').split(',').some(item=>item.trim()===`${report}:${regularPaise}`)
+      ? {} : {originalLabel:inr.format(regularPaise / 100)})};
 }
 
 function validatedChartLayout(value) {
@@ -975,6 +978,8 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
   const tarotRequests = new Map();
   const replyReportRequests = new Map();
   const reportSummaries = new Map();
+  const guestTimingRequests = new Map();
+  let guestTimingActive = 0;
   let activeTarotReplies = 0;
   return http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url, 'http://localhost');
@@ -1111,8 +1116,9 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       return send(res, 200, { user:{ id, name, email, phone }, ...(preferences ? {preferences} : {}) });
     }
     const protectedApi = ['/api/birth-reports','/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/predictions','/api/ai-chat','/api/birth-profile','/api/account','/api/wallet'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const guestTimingsRoute = req.method === 'POST' && pathname === '/api/predictions/timings';
     const currentUser = protectedApi ? await userFromRequest(req) : null;
-    if (protectedApi && !currentUser) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
+    if (protectedApi && !currentUser && !guestTimingsRoute) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
     const walletAvailable = () => walletActive(process.env) && usingPersistentAccounts();
     const walletEnabled = () => walletAvailable() &&
       !/\bAstrovaish(?:Android|IOS)\//i.test(req.headers['user-agent'] ?? '');
@@ -1426,6 +1432,16 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
     }
     if (req.method === 'POST' && pathname === '/api/ai-chat') {
       let voiceStage;
+      let trial;
+      const sendReply = async (specialist,reply,delivered=true) => {
+        if (trial) {
+          if (!await walletStore.finishChatTrial(currentUser.id,trial,delivered)) {
+            return send(res,409,{error:'This free chat attempt expired. Please try again.'});
+          }
+          trial = null;
+        }
+        return send(res,200,{specialist,reply});
+      };
       try {
         const payload = await readJson(req, 24_000);
         const specialist = payload.specialist ?? 'rishi-dev';
@@ -1446,7 +1462,17 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           if (!meeraConfigured()) return send(res,503,{error:'This astrologer is temporarily unavailable.'});
           if (payload.birth) validateBirth(payload.birth);
         }
-        if (sharedAstrologer && !await authorizeWalletUse(specialist,voice ? 'call' : 'chat')) return;
+        if (req.headers['x-astrovaish-chat-trial']==='true') {
+          if (!sharedAstrologer || voice || !walletEnabled() || !checkoutForBrowser(req,currentUser,liveConfig()) ||
+              !isJson(req) || req.headers['sec-fetch-site']==='cross-site') {
+            return send(res,403,{error:'The first-answer offer is available for verified website text chats.'});
+          }
+          const attempt = randomUUID();
+          if (!await walletStore.claimChatTrial(userId,attempt)) {
+            return send(res,409,{error:'The free answer is in progress or has already been used. No payment was taken.'});
+          }
+          trial = attempt;
+        } else if (sharedAstrologer && !await authorizeWalletUse(specialist,voice ? 'call' : 'chat')) return;
         const recent = specialist==='compare' ? [] : await loadAiHistory(userId,10,specialist);
         const remedyLocation = remedyRequest ? null : doshaLocationTurn(question,recent);
         let voiceHistory;
@@ -1485,7 +1511,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           if (specialist === 'compare') return send(res, 200, { specialist, answers:[{ specialist:'astrovaish', reply:practicalReply }] });
           await saveAiMessage(currentUser.id, 'user', question, specialist);
           await saveAiMessage(currentUser.id, 'assistant', practicalReply, specialist);
-          return send(res, 200, { specialist, reply:practicalReply });
+          return await sendReply(specialist,practicalReply);
         }
         const childScope = childQuestionScope(question);
         if (sharedAstrologer && childScope==='child') {
@@ -1498,7 +1524,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           }[language];
           await saveAiMessage(currentUser.id,'user',question,specialist);
           await saveAiMessage(currentUser.id,'assistant',reply,specialist);
-          return send(res,200,{specialist,reply});
+          return await sendReply(specialist,reply,false);
         }
         if (childScope === 'child' && !payload.childBirth) {
           const reply = childChartRequest(language);
@@ -1512,6 +1538,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         if (!payload.childBirth && !childScope && (remedyRequest || remedyLocation)) {
           const profile = await loadBirthProfile(userId);
           let reply;
+          let remedyAnswered = false;
           if (!profile?.birth && !payload.birth) {
             reply = doshaLocationReply('birth',language);
           } else if (!remedyLocation) {
@@ -1526,12 +1553,13 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
               const keys = remedyLocation.keys;
               const statuses = await chatDoshaStatuses(userId,birth,keys,meeraCalendarDay(new Date()));
               reply = await ensureChatLanguage(doshaChatReply({keys,statuses,location,language:fixedCopyLanguage,voice}),language);
+              remedyAnswered = true;
             }
           }
           if (specialist==='compare') return send(res,200,{specialist,answers:[{specialist:'astrovaish',reply}]});
           await saveAiMessage(userId,'user',question,specialist);
           await saveAiMessage(userId,'assistant',reply,specialist);
-          return send(res,200,{specialist,reply});
+          return await sendReply(specialist,reply,remedyAnswered);
         }
         const templeVisit = isTempleVisitQuestion(question);
         if (sharedAstrologer && !meeraConfigured()) throw new Error(`${astrovaishAstrologers[specialist].name} is temporarily unavailable.`);
@@ -1564,7 +1592,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
             await saveAiMessage(userId, 'user', question, specialist);
             await saveAiMessage(userId, 'assistant', reply, specialist);
           }
-          return send(res, 200, { specialist, reply });
+          return await sendReply(specialist,reply);
         }
         const birth = validateBirth(payload.birth);
         if (!templeVisit && isGemstoneQuestion(question)) {
@@ -1596,7 +1624,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           const reply = await readGemstones(specialist);
           await saveAiMessage(userId,'user',question,specialist);
           await saveAiMessage(userId,'assistant',reply,specialist);
-          return send(res,200,{specialist,reply});
+          return await sendReply(specialist,reply);
         }
         const now = new Date();
         const nodeRequest = templeVisit ? null : rahuKetuRequest(question, now);
@@ -1723,10 +1751,13 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           : await createMeeraReply({ ...replyInput, readingPrompt:interpretationPrompt(chart) });
         await saveAiMessage(currentUser.id, 'user', question, specialist);
         await saveAiMessage(currentUser.id, 'assistant', reply, specialist);
-        return send(res, 200, { specialist, reply });
+        return await sendReply(specialist,reply);
       } catch (error) {
         if (voiceStage) console.warn('Astrologer call failed',{stage:voiceStage});
+        if (trial && await walletStore.finishChatTrial(currentUser.id,trial,false).catch(()=>false)) trial = null;
         return send(res, 400, { error:error instanceof SyntaxError ? 'Invalid AI astrologer request.' : error.message });
+      } finally {
+        if (trial) await walletStore.finishChatTrial(currentUser.id,trial,false).catch(()=>{});
       }
     }
     if (req.method==='GET' && pathname==='/api/astrologer-rates') {
@@ -1737,7 +1768,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         const rates = Object.fromEntries(Object.keys(astrovaishAstrologers).map(id=>[
           id,{chatPaise:rate(prices['chat:'+id]),callPaise:rate(prices['call:'+id])}
         ]));
-        return send(res,200,{rates,billingActive:walletEnabled() && Boolean(liveConfig()),
+        return send(res,200,{rates,minimumTopUpPaise:walletPacks[0],billingActive:walletEnabled() && Boolean(liveConfig()),
           callsBilled:walletEnabled() && walletCallsActive(),appFree:walletAvailable() && !walletEnabled()},headers);
       } catch {
         return send(res,503,{error:'Astrologer rates are temporarily unavailable.'},headers);
@@ -2170,19 +2201,32 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       let window, location, system;
       try {
         const payload = await readJson(req,4096);
-        const profile = payload.location ? null : await loadBirthProfile(currentUser.id);
-        const preferences = await loadPreferences(currentUser.id);
-        system = preferences?.chartLayout === 'north' ? 'choghadiya' : 'gowri-nalla-neram';
+        const profile = currentUser && !payload.location ? await loadBirthProfile(currentUser.id) : null;
+        const preferences = currentUser ? await loadPreferences(currentUser.id) : null;
+        const layout = currentUser ? preferences?.chartLayout : payload.chartLayout;
+        system = layout === 'north' ? 'choghadiya' : 'gowri-nalla-neram';
         location = predictionLocation(payload.location, profile?.birth);
         window = predictionWindow(location.timeZone);
       } catch {
         return send(res,400,{error:'Choose a valid city for local timings.'});
       }
+      if (!currentUser) {
+        const now = Date.now();
+        const address = requestAddress(req);
+        for (const [key,value] of guestTimingRequests) if (value.until<=now) guestTimingRequests.delete(key);
+        const entry = guestTimingRequests.get(address) ?? {count:0,until:now+60_000};
+        if (entry.count>=20 || guestTimingActive>=8 || (!entry.count && guestTimingRequests.size>=1024)) {
+          return send(res,429,{error:'Too many timing requests. Try again shortly.'},{'Retry-After':'60'});
+        }
+        entry.count++;
+        guestTimingRequests.set(address,entry);
+        guestTimingActive++;
+      }
       try {
         const readDay = start => cachedSavedForecast(
           JSON.stringify([system,start.toISOString(),window.timeZone,location.lat,location.lon]),
           async () => {
-            await consumeUsage(currentUser.id,'Timing calculations',40);
+            if (currentUser) await consumeUsage(currentUser.id,'Timing calculations',40);
             return predictionTimings({...window,start},location,system);
           },gowriTimingCache).then(result => result.data);
         const [earlier, timings] = await Promise.all([
@@ -2196,6 +2240,8 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         return send(res,200,{date,timeZone:window.timeZone,place:location.place || window.timeZone,timings:periods,system,dayPeriods});
       } catch {
         return send(res,503,{error:'Local timings are temporarily unavailable.'});
+      } finally {
+        if (!currentUser) guestTimingActive--;
       }
     }
     if (req.method === 'POST' && pathname === '/api/predictions') {
@@ -2435,7 +2481,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         const data = await readFile(path.join(root,'public',pathname.slice(1)));
         const isPdf = pathname.endsWith('.pdf');
         res.writeHead(200,{
-          'Content-Type':isPdf ? 'application/pdf' : 'image/webp',
+          'Content-Type':isPdf ? 'application/pdf' : assetTypes[path.extname(pathname)],
           'Content-Length':data.length,
           ...(isPdf ? {'Content-Disposition':`attachment; filename="astrovaish-sample-${path.basename(pathname)}"`} : {}),
           'Cache-Control':'public, max-age=3600'
