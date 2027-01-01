@@ -44,4 +44,5 @@
     <string name="nav_chat">Chat</string>
     <string name="nav_selected">Selected</string>
     <string name="start_chat">Start a chat</string>
+    <string name="nav_reports_short">Birth Reports</string>
 </resources>

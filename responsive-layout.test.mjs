@@ -32,21 +32,19 @@ test('Birth Reports uses a compact Tamil navigation label and opens the illustra
   assert.match(tamil,/name="nav_reports_short">ஜாதகம்<\/string>/);
 });
 
-test('Android report cards rotate as a stack and keep manual controls', async () => {
-  const [gallery, activity, home, website] = await Promise.all([
-    './android/app/src/main/java/com/astrovaish/app/HomeGallery.java',
-    './android/app/src/main/java/com/astrovaish/app/MainActivity.java',
-    './android/app/src/main/res/layout/home.xml', './public/index.html'
+test('Android galleries preserve direct touch scrolling and accessible automatic browsing', async () => {
+  const [gallery, website, scrolling] = await Promise.all([
+    './android/app/src/main/java/com/astrovaish/app/HomeGallery.java','./public/index.html','./public/home-gallery.js'
   ].map(file=>readFile(new URL(file,import.meta.url),'utf8')));
   assert.match(gallery,/ROTATION_DELAY_MS = 4_000/);
-  assert.match(gallery,/reportStack = getId\(\) == R\.id\.home_report_stack/);
-  assert.match(gallery,/if \(heroCarousel \|\| reportStack\) goToPage\(\(page\(\) \+ 1\) % cards\.getChildCount\(\)\)/);
-  assert.match(activity,/wireGalleryPlayback\(stack, R\.id\.home_report_playback\)/);
-  assert.match(activity,/stack\.refreshRotation\(\)/);
-  assert.match(home,/home_previous_report[\s\S]*home_next_report[\s\S]*home_report_playback/);
+  assert.match(gallery,/super\.dispatchTouchEvent\(event\)/);
+  assert.match(gallery,/ACTION_DOWN[\s\S]*?stopRotation\(\)/);
+  assert.match(gallery,/ACTION_UP[\s\S]*?refreshRotation\(\)/);
+  assert.match(scrolling,/Keep native touch scrolling and momentum/);
+  assert.match(scrolling,/data-user-motion|dataset\.userMotion/);
   assert.equal((website.match(/\/site-kundli-matching\.webp/g) ?? []).length,4);
-  assert.deepEqual(await readFile(new URL('./public/site-kundli-matching.webp',import.meta.url)),
-    await readFile(new URL('./android/app/src/main/res/drawable-nodpi/home_report_matching.webp',import.meta.url)));
+  const [webArt,androidArt]=await Promise.all(['./public/site-kundli-matching.webp','./android/app/src/main/res/drawable-nodpi/home_report_matching.webp'].map(p=>readFile(new URL(p,import.meta.url))));
+  assert.ok(webArt.equals(androidArt),'Website and Android matching artwork must be identical.');
 });
 
 test('report summary opens the selected report chat directly from both download actions', async () => {

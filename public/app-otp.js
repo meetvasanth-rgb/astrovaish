@@ -736,6 +736,16 @@ async function withVerifiedAccount(action) {
   openOtp(action);
 }
 
+async function withReportAccount(action) {
+  const snapshot={birth:Object.fromEntries(new FormData(birthForm)),partner:Object.fromEntries(new FormData(partnerForm)),geocode:lastGeocode,matches:partnerMatches,language:catalogLanguage.value,chartLayout:catalogChartLayout.value};
+  return withVerifiedAccount(async()=>{
+    for(const [key,value] of Object.entries(snapshot.birth))if(birthForm.elements[key])birthForm.elements[key].value=value;
+    for(const [key,value] of Object.entries(snapshot.partner))if(partnerForm.elements[key])partnerForm.elements[key].value=value;
+    lastGeocode=snapshot.geocode;partnerMatches=snapshot.matches;catalogLanguage.value=snapshot.language;catalogChartLayout.value=snapshot.chartLayout;
+    return action();
+  });
+}
+
 async function updateAccountPreferences(input) {
   const user = currentUser;
   const {preferences} = await requestJson('/api/account/preferences',{
@@ -1273,7 +1283,7 @@ chatEditBirth.addEventListener('click', () => {
     birthForm.elements.name.focus();
   }
 });
-const defaultReportPanel = 'basic-horoscope-panel';
+const defaultReportPanel = (()=>{const d=new Date();return (d.getFullYear()===2026&&d.getMonth()===11)||(d.getFullYear()===2027&&d.getMonth()===0)?'horoscope-2027-panel':'basic-horoscope-panel';})();
 let reportPanel = defaultReportPanel;
 const isMatchingPanel = panel => panel === 'matching-panel' || panel === 'basic-matching-panel';
 let renderedRoute;
@@ -1312,6 +1322,7 @@ for (const tab of serviceTabs) {
 }
 
 function renderSitePage() {
+  if(location.pathname!=='/reports')window.AstrovaishFamily?.restore();
   consumeAndroidReportLink();
   const url = new URL(location.href);
   const reportId = chatReportId(url);
@@ -2174,6 +2185,7 @@ function updateSelectedReportPrice() {
   catalogGenerate.textContent = appLanguage.t(action);
   if (unavailable || (paid && !offer?.testCheckout && !offer?.liveCheckout)) catalogGenerate.setAttribute('aria-disabled','true');
   else catalogGenerate.removeAttribute('aria-disabled');
+  document.dispatchEvent(new Event('astrovaish-report-selection'));
 }
 
 function loadHomePricing(refresh) {
@@ -2183,6 +2195,7 @@ function loadHomePricing(refresh) {
   if (homePriceRequest || (!refresh && homePrices)) return;
   homePriceRequest = requestJson('/api/report-catalog?public=1').then(prices => {
     homePrices = prices;
+    document.dispatchEvent(new CustomEvent('astrovaish-prices',{detail:prices}));
     for (const label of homePriceLabels) showReportPrice(label,prices[label.dataset.homeReportPrice]);
   }).catch(()=>{}).finally(()=>{ homePriceRequest = null; });
 }
@@ -2195,6 +2208,7 @@ function loadCatalogPricing(refresh) {
   return priceRequest = requestJson('/api/report-catalog').then(result => {
     if (currentUser !== owner) return;
     currentPrices = result;
+    document.dispatchEvent(new CustomEvent('astrovaish-prices',{detail:result}));
     for (const card of serviceTabs) {
       showReportPrice(card.querySelector('[data-report-price]'),result[card.dataset.reportType]);
     }
@@ -2293,9 +2307,15 @@ async function generateCatalogReport(input) {
     });
     if (result.status==='checkout') {
       setReportGenerating(false);
+      if(Number.isInteger(input.expectedAmountPaise)&&result.amount!==input.expectedAmountPaise){
+        if(!await window.AstrovaishLaunch.confirmOrder(input,{...offer,amount:result.amount/100}))return;
+      }
+      window.AstrovaishLaunch?.purchaseState(result,'checkout');
+      window.AstrovaishReports?.stage('pay');
       result = await openRazorpayCheckout(result);
     }
     if (!result || currentUser !== owner) return;
+    window.AstrovaishLaunch?.purchaseState(result,result.status);
     if (testCheckout) {
       if (currentUser !== owner || !result) return;
       if (result.status==='payment_pending') {
@@ -2356,7 +2376,10 @@ async function generateCatalogReport(input) {
       catalogReportUpgrade.textContent = appLanguage.t(upgrade[1]);
       catalogReportUpgrade.hidden = false;
     }
+    window.AstrovaishReports?.stage('report');
     message(catalogStatus,appLanguage.t('Your PDF is ready.'),'success');
+    window.AstrovaishLaunch?.metric(input.report==='basic-horoscope'?'free_report_complete':'report_ready',{report:input.report,language:input.language});
+    if(input.report==='basic-horoscope'){window.AstrovaishLaunch?.metric('free_form_complete',{report:input.report});window.AstrovaishLaunch?.metric('teaser_view',{report:input.report});}
     if (input.report==='basic-horoscope' && location.pathname+location.search===startingRoute) {
       navigateTo(reportPageHref(result.id));
     }
@@ -2390,21 +2413,24 @@ async function openRazorpayCheckout(order,{path='/api/birth-reports/purchases/'+
     const checkout = new window.Razorpay({
       key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,
       image:new URL('/astrovaish-checkout-logo.png',location.origin).href,
+      config:{display:{blocks:{upi:{name:'UPI',instruments:[{method:'upi'}]}},sequence:['block.upi'],preferences:{show_default_blocks:true}}},
       name:'Astrovaish',description:order.title+(order.testMode ? ' · Test Mode' : ''),theme:{color:'#79501e'},
       modal:{ondismiss:()=>{
         if (isVerifying) return;
         message(status,appLanguage.t('Checkout closed. You can reopen the same order.'));
+        if(path.startsWith('/api/birth-reports/purchases/'))window.AstrovaishLaunch?.purchaseState(order,'checkout_closed');
         resolve(null);
       }},
       handler:payment=>{
         isVerifying = true;
+        window.AstrovaishLaunch?.metric('payment_callback');
         message(status,appLanguage.t('Confirming your payment…'));
         requestJson(path,{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payment)
         }).then(resolve,reject);
       }
     });
-    checkout.on('payment.failed',()=>message(status,appLanguage.t('The payment failed. You can retry the same order.'),'error'));
+    checkout.on('payment.failed',()=>{message(status,appLanguage.t('The payment failed. You can retry the same order.'),'error');if(path.startsWith('/api/birth-reports/purchases/'))window.AstrovaishLaunch?.purchaseState(order,'payment_failed');window.AstrovaishLaunch?.metric('payment_fail');});
     checkout.open();
   });
 }
@@ -2425,9 +2451,18 @@ catalogGenerate.addEventListener('click', async () => {
     const profile = await catalogPerson(birthForm,selected);
     if (isMatchingPanel(reportPanel)) profile.partner = await catalogPerson(partnerForm,
       partnerMatches.find(place=>place.place===partnerPlace.value.trim()));
-    await withVerifiedAccount(async () => {
+    window.AstrovaishReports?.stage(currentUser?'details':'verify');
+    await withReportAccount(async () => {
       await loadCatalogPricing(true);
-      return generateCatalogReport({...profile,report,language:catalogLanguage.value,chartLayout:catalogChartLayout.value});
+      const offer=currentPrices?.[report];
+      const input={...profile,report,language:catalogLanguage.value,chartLayout:catalogChartLayout.value};
+      if(offer?.amount>0){
+        if(!window.AstrovaishLaunch)throw new Error('Checkout review is loading. Please try again.');
+        if(!await window.AstrovaishLaunch.confirmOrder(input,offer))return;
+        input.expectedAmountPaise=Math.round(offer.amount*100);
+      }
+      window.AstrovaishLaunch?.metric(offer?.amount>0?'pay_click':'free_report_start',{report,language:input.language});
+      return generateCatalogReport(input);
     });
   } catch (error) {
     message(catalogStatus,error.message,'error');
@@ -2618,3 +2653,11 @@ requestJson('/api/auth/me').then(result => {
   if (appOnboarding) openOtp(null,'Welcome to Astrovaish');
   else if (goToAccountDeletion) openOtp(openAccountDeletion, 'Sign in to delete your account');
 });
+
+window.AstrovaishReportForm={
+  read:async()=>({...await catalogPerson(birthForm,lastGeocode?.query===placeInput.value.trim()?lastGeocode:null),chartLayout:catalogChartLayout.value}),
+  snapshot:()=>({values:Object.fromEntries(new FormData(birthForm)),geocode:lastGeocode}),
+  restore:state=>{for(const [key,value]of Object.entries(state.values))if(birthForm.elements[key])birthForm.elements[key].value=value;lastGeocode=state.geocode;},
+  fill:profile=>{const b=profile.birth;birthForm.elements.name.value=profile.name;birthForm.elements.gender.value=profile.gender;birthForm.elements.date.value=[b.year,String(b.month).padStart(2,'0'),String(b.day).padStart(2,'0')].join('-');birthForm.elements.time.value=String(b.hour).padStart(2,'0')+':'+String(b.min).padStart(2,'0');placeInput.value=b.place;lastGeocode={...b,query:b.place};birthForm.dispatchEvent(new Event('input',{bubbles:true}));},
+  verify:work=>withReportAccount(work)
+};

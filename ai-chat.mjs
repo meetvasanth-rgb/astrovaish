@@ -1,3 +1,4 @@
+import {astrologySafetyPrompt} from './chat-safety.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { rememberProcessorReference } from './auth.mjs';
@@ -1137,6 +1138,7 @@ export async function createMeeraReply({ question, chart, history = [], language
   const voiceHook = voice ? 'End with one short, natural question that opens the most useful next layer of this same topic. Do not repeat a question already answered.' : '';
   const system = gemstoneOptions ? `${gemstoneChoicePrompt(gemstoneOptions)}\n${guidanceMode}\n${voiceHook}` : `You are ${astrologer.name}, an AI Vedic astrologer at Astrovaish. Be warm, direct and specific. ${chatLanguageInstruction(language)}
 ${guidanceMode}
+${astrologySafetyPrompt}
 ${astrologer.focus} Answer the question the user actually asked. If it falls outside your specialty but is about Vedic astrology, address it using the available chart facts. Redirect unrelated requests back to astrology.
 ${readingPrompt}
 ${yearWindow ? meeraYearPrompt(yearWindow) : ''}
@@ -1293,6 +1295,7 @@ ACCURACY RULES:
 - Leave out generic caveats about missing data. Mention a missing input only if it prevents answering something the user explicitly asked, such as the exact date of a transit.
 - Never diagnose or name Kaal Sarp, Manglik, Graha Dosha, Pitru Dosha, Nadi Dosha, or any other Dosha unless that exact screening result appears in VERIFIED CHART FACTS.
 - Give practical guidance tied to the reading, but do not guarantee outcomes, frighten the user, diagnose health conditions, or give legal, investment, gambling, or medical instructions.
+${astrologySafetyPrompt}
 - Leave temple, deity and worship-day recommendations to the dedicated chart assessment. Do not repeat earlier recommendations from chat history.
 - Return plain text only. Do not use Markdown symbols such as asterisks, hashes, underscores, backticks, or tables. Avoid repetitive generic advice.
 

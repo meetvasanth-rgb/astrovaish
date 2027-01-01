@@ -1,0 +1,188 @@
+{
+  "/site-perumal-portrait.webp": [
+    {
+      "width": 480,
+      "height": 720,
+      "src": "/responsive/site-perumal-portrait-480.webp",
+      "bytes": 70286
+    },
+    {
+      "width": 768,
+      "height": 1152,
+      "src": "/responsive/site-perumal-portrait-768.webp",
+      "bytes": 154512
+    }
+  ],
+  "/site-arunachaleswarar.webp": [
+    {
+      "width": 480,
+      "height": 600,
+      "src": "/responsive/site-arunachaleswarar-480.webp",
+      "bytes": 32338
+    },
+    {
+      "width": 768,
+      "height": 960,
+      "src": "/responsive/site-arunachaleswarar-768.webp",
+      "bytes": 76176
+    }
+  ],
+  "/site-ganesha-colour.webp": [
+    {
+      "width": 480,
+      "height": 270,
+      "src": "/responsive/site-ganesha-colour-480.webp",
+      "bytes": 21450
+    },
+    {
+      "width": 800,
+      "height": 450,
+      "src": "/responsive/site-ganesha-colour-800.webp",
+      "bytes": 49870
+    }
+  ],
+  "/site-full-horoscope.webp": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/site-full-horoscope-480.webp",
+      "bytes": 21086
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/site-full-horoscope-800.webp",
+      "bytes": 48398
+    }
+  ],
+  "/site-wealth-perumal.webp": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/site-wealth-perumal-480.webp",
+      "bytes": 39098
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/site-wealth-perumal-800.webp",
+      "bytes": 96306
+    }
+  ],
+  "/site-kundli-matching.webp": [
+    {
+      "width": 480,
+      "height": 252,
+      "src": "/responsive/site-kundli-matching-480.webp",
+      "bytes": 23836
+    },
+    {
+      "width": 800,
+      "height": 420,
+      "src": "/responsive/site-kundli-matching-800.webp",
+      "bytes": 61250
+    }
+  ],
+  "/report-art/relationships.jpg": [
+    {
+      "width": 480,
+      "height": 600,
+      "src": "/responsive/report-art-relationships-480.webp",
+      "bytes": 52526
+    },
+    {
+      "width": 614,
+      "height": 768,
+      "src": "/responsive/report-art-relationships-614.webp",
+      "bytes": 88724
+    }
+  ],
+  "/site-meera.webp": [
+    {
+      "width": 96,
+      "height": 96,
+      "src": "/responsive/site-meera-96.webp",
+      "bytes": 1774
+    },
+    {
+      "width": 480,
+      "height": 480,
+      "src": "/responsive/site-meera-480.webp",
+      "bytes": 11266
+    },
+    {
+      "width": 640,
+      "height": 640,
+      "src": "/responsive/site-meera-640.webp",
+      "bytes": 23094
+    }
+  ],
+  "/site-arjun.webp": [
+    {
+      "width": 96,
+      "height": 96,
+      "src": "/responsive/site-arjun-96.webp",
+      "bytes": 2428
+    },
+    {
+      "width": 480,
+      "height": 480,
+      "src": "/responsive/site-arjun-480.webp",
+      "bytes": 16328
+    },
+    {
+      "width": 640,
+      "height": 640,
+      "src": "/responsive/site-arjun-640.webp",
+      "bytes": 23582
+    }
+  ],
+  "/site-lakshmi.webp": [
+    {
+      "width": 96,
+      "height": 96,
+      "src": "/responsive/site-lakshmi-96.webp",
+      "bytes": 2092
+    },
+    {
+      "width": 420,
+      "height": 420,
+      "src": "/responsive/site-lakshmi-420.webp",
+      "bytes": 24940
+    }
+  ],
+  "/site-ananya.webp": [
+    {
+      "width": 96,
+      "height": 96,
+      "src": "/responsive/site-ananya-96.webp",
+      "bytes": 2998
+    },
+    {
+      "width": 420,
+      "height": 420,
+      "src": "/responsive/site-ananya-420.webp",
+      "bytes": 26596
+    }
+  ],
+  "/site-rishi.webp": [
+    {
+      "width": 96,
+      "height": 96,
+      "src": "/responsive/site-rishi-96.webp",
+      "bytes": 3618
+    },
+    {
+      "width": 480,
+      "height": 480,
+      "src": "/responsive/site-rishi-480.webp",
+      "bytes": 29442
+    },
+    {
+      "width": 640,
+      "height": 640,
+      "src": "/responsive/site-rishi-640.webp",
+      "bytes": 42834
+    }
+  ]
+}

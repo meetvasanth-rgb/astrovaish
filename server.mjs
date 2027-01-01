@@ -1,3 +1,10 @@
+import {familyCharts,accountStorageHealthy} from './auth.mjs';
+import {publicTextResponse} from './static-response.mjs';
+import {reportNatalRows,reportDashaFacts,divineDashaConfigured} from './shared-report-chart.mjs';
+import {renderLaunchPage,sitemap,purchaseReceipt} from './launch-seo.mjs';
+import {cleanFunnelEvent,createRateGate,logFunnel} from './launch-ops.mjs';
+import {crisisReply} from './chat-safety.mjs';
+import {effectivePrice,bundleReports,reportBonusMinutes} from './launch-catalog.mjs';
 import {reportEditions} from './report-editions.mjs';
 import { bhavaHoroscopeConfigured } from './bhava-horoscope.mjs';
 import { astrologerVoiceAvailable, astrologerVoiceKey, meeraVoiceLanguages, speakAstrologerReply, transcribeMeeraAudio } from './meera-voice.mjs';
@@ -50,10 +57,10 @@ const endpointNames = [
 const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp', '.jpg':'image/jpeg', '.png':'image/png', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.svg':'image/svg+xml', '.json':'application/json; charset=utf-8', '.woff2':'font/woff2' };
 const templePhotos = new Set(["/temples/tirumala.jpg", "/temples/arunachala.jpg", "/temples/mookambika.jpg", "/temples/rameswaram.jpg", "/temples/guruvayur.jpg", "/temples/kashi.jpg", "/temples/ayodhya.jpg", "/temples/kedarnath.jpg", "/temples/siddhivinayak.jpg", "/temples/vaishnodevi.jpg"]);
 const siteFonts = new Set(['DMSans','DMSans-Italic','NotoSansTamil-Regular','NotoSansTamil-Medium','NotoSansTamil-Bold','NotoSansDevanagari','Manjari-Regular','Manjari-Bold','HindGuntur-Medium','HindGuntur-Bold'].map(name=>`/fonts/${name}.woff2`));
-const siteArtwork = new Set(['/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-checkout-logo.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
+const siteArtwork = new Set(['/basic-vedic-chart.svg','/basic-matching-charts.svg','/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-checkout-logo.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
 const sitePages = new Map([
   ...['/', '/index.html', '/onboarding', '/reports', '/chat', '/predictions', '/profile', '/settings'].map(route => [route, 'index.html']),
-  ...['privacy', 'support', 'delete-account', 'about', 'terms', 'refund-policy', 'disclaimer'].map(page => [`/${page}`, `${page}.html`])
+  ...['privacy', 'support', 'delete-account', 'about', 'terms', 'refund-policy', 'disclaimer', 'faq', 'payment-status'].map(page => [`/${page}`, `${page}.html`])
 ]);
 const publicReportPreviews = new Set([
   '/report-previews/manifest.json',
@@ -61,6 +68,8 @@ const publicReportPreviews = new Set([
   ...['basic-horoscope','basic-horoscope-matching','full-horoscope','horoscope-2027','detailed-kundli-matching','wealth-finance','marriage-family','doshas-remedies'].flatMap(slug=>
     ['en','ta','hi','ml','te'].flatMap(language=>['pdf','png'].map(extension=>`/report-previews/${slug}-${language}.${extension}`)))
 ]);
+for(const entries of Object.values(JSON.parse(await readFile(path.join(root,'public/responsive/manifest.json'),'utf8'))))for(const image of entries)siteArtwork.add(image.src);
+for(const language of ['en','ta','hi','ml','te'])for(const page of [2,3,25])publicReportPreviews.add(`/report-previews/horoscope-2027-${language}-page-${page}.webp`);
 for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
   '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp', '/site-kundli-matching.webp']) {
   siteArtwork.add(asset);
@@ -347,8 +356,13 @@ function predictionLocation(requested, saved) {
   return location;
 }
 
-async function savedNatalChart(userId, birth) {
-  const result = await cachedSavedForecast(`natal|${userId}|${cacheKey(birth)}`, async () => {
+async function savedNatalChart(userId, birth, {reportSource=false}={}) {
+  const result = await cachedSavedForecast(`natal-report-lahiri-v1|${reportSource}|${userId}|${cacheKey(birth)}`, async () => {
+    if(reportSource&&prokeralaConfigured()){
+      const rows=await reportNatalRows(birth);
+      await saveAiProfile(userId,birth,rows);
+      return rows;
+    }
     const known = await loadAiProfile(userId, birth);
     if (known) return known;
     const calculated = await providerCall('planets', birth);
@@ -611,15 +625,7 @@ const maxPricePaise = 2_147_483_647;
 const inr = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 const checkoutUnavailable = 'Online purchase is not available for this report yet.';
 
-function itemPrice(item, saved) {
-  if (saved) return saved;
-  const test = Object.hasOwn(testPricingItems,item);
-  const name = test ? item.slice(5) : item;
-  const prefix = test ? 'RAZORPAY_TEST_PRICE_' : 'REPORT_PRICE_';
-  const price = Object.hasOwn(pricedReports,name) ? Number(process.env[prefix+name.toUpperCase().replaceAll('-','_')]) : 0;
-  const paise = Math.round(price * 100);
-  return {regularPaise:paise > 0 && paise <= maxPricePaise ? paise : 0,offerPaise:null};
-}
+function itemPrice(item,saved) { return effectivePrice(item,saved); }
 
 async function requiresReportPayment(report) {
   const {regularPaise,offerPaise} = itemPrice(report,await loadPrices(report));
@@ -641,7 +647,7 @@ function catalogOffer(report, saved) {
   const amount = (offerPaise ?? regularPaise) / 100;
   const payment = paid ? {requiresPayment:true,...(!reportCalculationsAvailable(report) ? {available:false} : {})} : {};
   if (paid && !amount) return {amount:null,currency:'INR',label:'Paid',...languages,...payment};
-  return {amount,currency:'INR',label:amount ? inr.format(amount) : 'Free',...languages,...payment,
+  return {amount,currency:'INR',label:amount ? inr.format(amount) : 'Free',taxInclusive:true,delivery:{download:true,library:true,email:false,estimateMinutes:[5,15]},bonusMinutes:bundleReports.has(report)?reportBonusMinutes:0,...languages,...payment,
     ...(offerPaise === null || !(process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS ?? '').split(',').some(item=>item.trim()===`${report}:${regularPaise}`)
       ? {} : {originalLabel:inr.format(regularPaise / 100)})};
 }
@@ -991,11 +997,24 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
   const replyReportRequests = new Map();
   const reportSummaries = new Map();
   const guestTimingRequests = new Map();
+  const rateGate=createRateGate();
   let guestTimingActive = 0;
   let activeTarotReplies = 0;
   return http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url, 'http://localhost');
     const pathname = requestUrl.pathname;
+    res.setHeader?.('X-Content-Type-Options','nosniff');
+    res.setHeader?.('Referrer-Policy','strict-origin-when-cross-origin');
+    res.setHeader?.('Permissions-Policy','camera=(), geolocation=(self), microphone=(self)');
+    if(req.method==='GET'&&pathname==='/healthz'){const healthy=await accountStorageHealthy();return send(res,healthy?200:503,{status:healthy?'ok':'unavailable'},{'Cache-Control':'no-store'});}
+    if(req.method==='GET'&&pathname==='/robots.txt'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /profile\nDisallow: /settings\nDisallow: /payment-status\nSitemap: https://astrovaish.com/sitemap.xml\n');}
+    if(req.method==='GET'&&pathname==='/sitemap.xml'){res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'});return res.end(sitemap());}
+    if(req.method==='POST'&&pathname==='/api/events'){
+      if(!isJson(req)||req.headers['sec-fetch-site']==='cross-site')return send(res,400,{error:'Invalid event.'});
+      if(!rateGate('event:'+ (req.socket?.remoteAddress??'local'),{limit:240}))return send(res,429,{error:'Please try later.'},{'Retry-After':'60'});
+      try{const event=cleanFunnelEvent(await readJson(req,2048));if(!event)return send(res,400,{error:'Invalid event.'});if(req.headers.dnt!=='1')logFunnel(event);return send(res,202,{accepted:true});}catch{return send(res,400,{error:'Invalid event.'});}
+    }
+    if(req.method==='POST'&&pathname.startsWith('/api/auth/')&&!rateGate('auth:'+ (req.socket?.remoteAddress??'local'),{limit:30,windowMs:900000}))return send(res,429,{error:'Too many verification attempts. Please wait before trying again.'},{'Retry-After':'900'});
     if (pathname === '/admin/kundli' || pathname.startsWith('/admin/kundli/') ||
         pathname === '/admin/kundli.js' || pathname === '/admin/kundli.css' ||
         pathname === '/admin/report-pricing' || pathname === '/admin/report-pricing.js' ||
@@ -1127,14 +1146,36 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       const preferences = await loadPreferences(id).catch(()=>null);
       return send(res, 200, { user:{ id, name, email, phone }, ...(preferences ? {preferences} : {}) });
     }
-    const protectedApi = ['/api/birth-reports','/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/predictions','/api/ai-chat','/api/birth-profile','/api/account','/api/wallet'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    const protectedApi = ['/api/birth-reports','/api/kundli-edition','/api/premium-report','/api/rahu-ketu-report','/api/wealth-report','/api/forecast','/api/predictions','/api/ai-chat','/api/birth-profile','/api/account','/api/wallet','/api/family-charts'].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
     const guestTimingsRoute = req.method === 'POST' && pathname === '/api/predictions/timings';
     const currentUser = protectedApi ? await userFromRequest(req) : null;
     if (protectedApi && !currentUser && !guestTimingsRoute) return send(res, 401, { error:'Sign in to use Astrovaish reports and forecasts.' });
+    if(pathname==='/api/family-charts'||pathname.startsWith('/api/family-charts/')){
+      const headers={'Cache-Control':'no-store'};
+      try{
+        if(pathname==='/api/family-charts'&&req.method==='GET')return send(res,200,{profiles:await familyCharts.list(currentUser.id)},headers);
+        if(pathname==='/api/family-charts'&&req.method==='POST'){
+          if(!isJson(req)||req.headers['sec-fetch-site']==='cross-site')return send(res,403,{error:'Open Astrovaish to save a birth profile.'},headers);
+          const input=await readJson(req,4096);if(input?.hasPermission!==true)return send(res,400,{error:'Confirm you have permission to save these birth details.'},headers);
+          const profile=illustratedProfile(input,'basic-horoscope');delete profile.partner;
+          return send(res,201,{profile:await familyCharts.save(currentUser.id,profile)},headers);
+        }
+        const match=pathname.match(/^\/api\/family-charts\/([a-f0-9-]{36})$/i);
+        if(match&&req.method==='DELETE'&&req.headers['sec-fetch-site']!=='cross-site')return send(res,await familyCharts.remove(currentUser.id,match[1])?200:404,{deleted:true},headers);
+        return send(res,404,{error:'Saved birth profile unavailable.'},headers);
+      }catch(error){return send(res,400,{error:error instanceof SyntaxError?'Invalid birth profile.':error.message},headers);}
+    }
     const walletAvailable = () => walletActive(process.env) && usingPersistentAccounts();
     const walletEnabled = () => walletAvailable() &&
       !/\bAstrovaish(?:Android|IOS)\//i.test(req.headers['user-agent'] ?? '');
     const walletCallsActive = () => process.env.ASTROVAISH_WALLET_CALLS_ENABLED==='true';
+    const topupReceipt=pathname.match(/^\/api\/wallet\/topups\/([a-f0-9-]{36})\/receipt$/i);
+    if(topupReceipt&&req.method==='GET'){
+      if(!walletEnabled())return send(res,404,{error:'Receipt unavailable.'});
+      const topup=await walletStore.findTopup(topupReceipt[1],currentUser.id);
+      if(!topup?.paymentId||topup.refunded>=topup.amount)return send(res,404,{error:'Receipt unavailable.'});
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end(purchaseReceipt({...topup,title:'Wallet top-up'}));
+    }
     if (pathname==='/api/wallet' || pathname.startsWith('/api/wallet/')) {
       if (!walletEnabled()) return send(res,404,{error:'Website wallet unavailable.'});
       try {
@@ -1462,6 +1503,9 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         const voice = sharedAstrologer && payload.voice === true;
         const question = cleanAiQuestion(payload.question,voice ? 2 : 3);
         const language = chatLanguage(payload.language, question,sharedAstrologer);
+        const urgentReply=crisisReply(question,language);
+        if(urgentReply)return send(res,200,{specialist,reply:urgentReply});
+        if(!rateGate('chat:'+currentUser.id,{limit:30}))return send(res,429,{error:'Please wait a moment before sending more questions.'},{'Retry-After':'60'});
         const mode = payload.mode === 'general' ? 'general' : 'astrological';
         const fixedCopyLanguage = ['ml','te'].includes(language) ? 'en' : language;
         const spokenTamil = voice && language === 'ta';
@@ -1648,7 +1692,14 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         const astroInput = { question, birth, gender:payload.gender, meanNodeCycle, language };
         const history = voiceHistory ?? (specialist === 'compare' || specialist === 'astro-chat' || templeVisit ? [] : recent);
         const personalReply = voice || meanNodeCycle || templeVisit || businessTimeline ? null : personalRelationshipReply(question, history);
+        const reportDasha = ()=>cachedSavedForecast(`report-dasha-v1|${userId}|${cacheKey(birth)}|${meeraCalendarDay(now)}`,()=>reportDashaFacts({birth,name:currentUser.name,gender:payload.gender},now)).then(({data})=>data);
         const loadYearSchedule = async () => {
+          if(divineDashaConfigured()){
+            const verified=await reportDasha();
+            const periods=verified.rows.filter(row=>Date.parse(row.start)<+yearWindow.end&&Date.parse(row.end)>+yearWindow.start);
+            if(!periods.length)throw new Error('The yearly report Dasha schedule is unavailable.');
+            return periods;
+          }
           const major = await providerCall('major_vdasha', birth).catch(() => null);
           const overlapping = forecastAntardashas(major?.ok ? major.data : [], yearWindow.start, yearWindow.end)
             .filter(period => /^(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu)$/i.test(period.planet) &&
@@ -1669,7 +1720,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           if (personalReply) return null;
           const needsNodeCalculation = nodeRequest && !meanNodeCycle;
           if (needsNodeCalculation && !prokeralaConfigured()) throw new Error('Rahu–Ketu transit calculations are temporarily unavailable.');
-          const savedNatal = templeVisit ? null : await loadAiProfile(userId, birth);
+          const savedNatal = templeVisit || prokeralaConfigured() ? null : await loadAiProfile(userId, birth);
           const outlookDates = nodeRequest || templeVisit ? [] : forecastTransitDates(question, now);
           const usesDashaSchedule = dashaTiming && !/\btransits?\b|கோச்சாரம்|பெயர்ச்சி|गोचर/iu.test(question);
           const transitDates = yearWindow && !usesDashaSchedule && /\btransits?\b|கோச்சாரம்|பெயர்ச்சி|गोचर/iu.test(question)
@@ -1677,7 +1728,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
             : yearWindow || businessTimeline || usesDashaSchedule ? [] : outlookDates;
           const requiresDasha = !nodeRequest && !templeVisit;
           const canUseDasha = meanNodeCycle || (templeVisit && specialist !== 'rishi-dev');
-          const currentDasha = () => providerCall('current_vdasha', birth);
+          const currentDasha = () => divineDashaConfigured()?reportDasha().then(value=>({ok:true,data:value.current})):providerCall('current_vdasha', birth);
           const dashaRequest = requiresDasha ? (voice
             ? cachedSavedForecast(`meera-current-dasha|${userId}|${cacheKey(birth)}|${meeraCalendarDay(now)}`,async () => {
               const dasha = await currentDasha();
@@ -1685,9 +1736,9 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
               return dasha;
             }).then(({data})=>data)
             : currentDasha())
-            : canUseDasha ? providerCall('current_vdasha', birth).catch(() => null) : null;
+            : canUseDasha ? currentDasha().catch(() => null) : null;
           const [planets, dasha, transitResults, nodeCycle, yearSchedule] = await Promise.all([
-            templeVisit ? savedNatalChart(userId, birth).then(data => ({ ok:true, data }))
+            templeVisit || prokeralaConfigured() ? savedNatalChart(userId, birth,{reportSource:true}).then(data => ({ ok:true, data }))
               : savedNatal ? { ok:true, data:savedNatal } : providerCall('planets', birth),
             dashaRequest,
             Promise.all(transitDates.map(date => providerCall('planets', currentTransitBirth(birth, date)))),
@@ -1850,6 +1901,9 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
           const testPrice = itemPrice('test:'+report,savedTestPrice);
           if (savedTestPrice || testPrice.regularPaise>0) amount = testPrice.offerPaise ?? testPrice.regularPaise;
           if (!amount) return send(res,409,{error:'The report price changed. Refresh the page to continue.'});
+        if(input.expectedAmountPaise!==undefined && (!Number.isInteger(input.expectedAmountPaise)||input.expectedAmountPaise!==amount))
+          return send(res,409,{error:'The price changed. Review the updated total before paying.'});
+
           try {
             const purchase = await openReportPurchase(config,{userId:currentUser.id,report,language,amount,
               chartLayout:profile.chartLayout,identity});
@@ -1859,6 +1913,8 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
             return send(res,503,{error:'Test checkout could not load. Try again to resume the same order.'});
           }
         }
+        if(input.expectedAmountPaise!==undefined && (!Number.isInteger(input.expectedAmountPaise)||input.expectedAmountPaise!==amount))
+          return send(res,409,{error:'The price changed. Review the updated total before paying.'});
         const config = liveConfig();
         if ((paid || amount>0) && (!amount || !checkoutForBrowser(req,currentUser,config))) {
           return send(res,402,{error:checkoutUnavailable});
@@ -1885,6 +1941,12 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       } catch(error) {
         return send(res,400,{error:error instanceof SyntaxError?'Invalid report request.':error.message});
       }
+    }
+    const receiptPath=pathname.match(/^\/api\/birth-reports\/purchases\/([a-f0-9-]{36})\/receipt$/i);
+    if(receiptPath&&req.method==='GET'){
+      const purchase=await reportPurchases.owned(receiptPath[1],currentUser.id);
+      if(!purchase?.paymentId||purchase.refunded)return send(res,404,{error:'Payment receipt unavailable.'});
+      const html=purchaseReceipt(purchase);res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end(html);
     }
     const purchasePath = pathname.match(/^\/api\/birth-reports\/purchases\/([a-f0-9-]{36})(\/download)?$/i);
     if (purchasePath && ['GET','POST'].includes(req.method)) {
@@ -2506,12 +2568,17 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       }
     }
     const isArtwork = templePhotos.has(pathname) || ['/audio/meera-ringback.wav','/audio/meera-hold.wav','/audio/meera-hold.mp3','/audio/astrovaish-call-hold.mp3'].includes(pathname) || siteArtwork.has(pathname) || /^\/mantras\/[0-6]\.mp3$/.test(pathname);
-    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !siteFonts.has(pathname) && !speechAssets.has(pathname) && !['/temple-gallery.js', '/temple-gallery.css', '/temples.json', '/fonts.css', '/site-motion.js', '/site-motion.css', '/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !siteFonts.has(pathname) && !speechAssets.has(pathname) && !['/payment-status.js', '/site-loading.js', '/family-charts.js', '/birth-reports-redesign.js', '/launch-readiness.js', '/launch-readiness.css', '/launch-content.json', '/temple-gallery.js', '/temple-gallery.css', '/temples.json', '/fonts.css', '/site-motion.js', '/site-motion.css', '/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
     const filename = sitePages.get(pathname) ?? pathname.slice(1);
     try {
-      const data = await readFile(path.join(root, 'public', filename));
-      res.writeHead(200, { 'Content-Type': speechAssets.get(pathname) ?? assetTypes[path.extname(filename)], 'Cache-Control': isArtwork || siteFonts.has(pathname) ? 'public, max-age=86400' : 'no-store' });
-      res.end(data);
+      let data = await readFile(path.join(root, 'public', filename));
+      if(filename==='index.html'){
+        let prices;try{const saved=await loadPrices();prices=Object.fromEntries(Object.keys(catalogReports).map(report=>[report,catalogOffer(report,saved[report])]));}catch{prices=Object.fromEntries(Object.keys(catalogReports).map(report=>[report,{available:false,amount:null,label:'Prices temporarily unavailable'}]));console.error('Public pricing unavailable');}
+        data=Buffer.from(renderLaunchPage(data.toString(),pathname,requestUrl.searchParams,prices));
+      }
+      const type=speechAssets.get(pathname) ?? assetTypes[path.extname(filename)];
+      const cache=isArtwork||siteFonts.has(pathname)?'public, max-age=86400':/\.(?:js|css)$/.test(filename)?'public, max-age=300':'no-store';
+      publicTextResponse(req,res,data,type,cache);
     } catch { send(res, 404, { error: 'Not found.' }); }
   });
 }

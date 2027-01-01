@@ -140,7 +140,7 @@ test('each indicated dosha and active Sade Sati list the related northern places
 
 test('Birth Reports and Admin can generate and download Doshas & Remedies', async t => {
   const adminPassword = 'test-dosha-admin';
-  for (const [key,value] of Object.entries({...env,ASTROVAISH_KUNDLI_ADMIN_PASSWORD:adminPassword})) {
+  for (const [key,value] of Object.entries({...env,REPORT_PRICE_DOSHAS_REMEDIES:'0',ASTROVAISH_KUNDLI_ADMIN_PASSWORD:adminPassword})) {
     const previous = process.env[key];
     process.env[key] = value;
     t.after(()=>{ if (previous===undefined) delete process.env[key]; else process.env[key]=previous; });

@@ -13,18 +13,23 @@
   <link rel="stylesheet" href="/temple-gallery.css?v=2">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
+  <script src="/site-loading.js?v=1" defer></script>
   <script src="/app-shell.js?v=2" defer></script>
-  <script src="/home-gallery.js?v=14" defer></script>
+  <script src="/home-gallery.js?v=15" defer></script>
   <script src="/reply-report.js" defer></script>
   <script src="/app-language.js?v=30" defer></script>
   <script src="/report-view.js?v=6" defer></script>
-  <script src="/wallet.js?v=4" defer></script>
-  <script src="/app-otp.js?v=97" defer></script>
+  <script src="/wallet.js?v=5" defer></script>
+  <script src="/app-otp.js?v=98" defer></script>
   <script src="/report-samples.js?v=3" defer></script>
   <script src="/meera-voice.js?v=41" defer></script>
   <script src="/predictions.js?v=19" defer></script>
-  <script src="/site-motion.js?v=5" defer></script>
+  <script src="/site-motion.js?v=6" defer></script>
   <script src="/temple-gallery.js?v=2" defer></script>
+  <link rel="stylesheet" href="/launch-readiness.css?v=1">
+  <script src="/launch-readiness.js?v=1" defer></script>
+  <script src="/birth-reports-redesign.js?v=1" defer></script>
+  <script src="/family-charts.js?v=1" defer></script>
 </head>
 <body class="product-site motion-site">
   <a class="motion-skip" href="#main-content">Skip to main content</a>
@@ -85,7 +90,7 @@
                 </figcaption>
               </figure>
               <figure class="home-devotional-slide home-devotional-ganesha" data-hero-slide hidden>
-                <img src="/site-ganesha-colour.webp?v=2" width="1600" height="900" alt="">
+                <img src="/site-ganesha-colour.webp?v=2" width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low" alt="">
                 <figcaption>
                   <span id="devotional-ganesha">Vinayagar</span>
                   <a class="home-slide-action" href="/reports?report=horoscope-2027"><span>Explore 2027 horoscope</span><span aria-hidden="true">→</span></a>
@@ -176,10 +181,10 @@
         </section>
         <section class="motion-panchang" aria-labelledby="home-panchang-title" data-motion-reveal>
           <div class="panchang-intro"><p class="motion-eyebrow" data-motion-text="dailyRhythm">Find your daily rhythm</p><h2 id="home-panchang-title" data-motion-text="panchangTitle">A moment for today.</h2><p data-motion-text="panchangIntro">Local Panchang timings, a little space to pause. Open to everyone.</p><a class="home-secondary" href="/predictions"><span data-motion-text="openPanchang">Open today’s Panchang</span> ↗</a></div>
-          <div class="panchang-preview" id="home-panchang-widget" aria-busy="false"><div class="panchang-preview-heading"><span data-motion-text="todayLabel">Today</span><span id="home-panchang-city">Chennai, India</span><a href="/predictions#prediction-timing" data-motion-text="changeCity">Change city</a></div>
+          <div class="panchang-preview" id="home-panchang-widget" aria-busy="true"><div class="panchang-preview-heading"><span data-motion-text="todayLabel">Today</span><span id="home-panchang-city">Chennai, India</span><a href="/predictions#prediction-timing" data-motion-text="changeCity">Change city</a></div>
             <div class="sun-journey" aria-hidden="true"><svg viewBox="0 0 360 150"><path d="M24 128Q180 -90 336 128" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5"/><path d="M24 129H336" fill="none" stroke="currentColor" stroke-width="1"/><g class="sun-orbit"><circle cx="0" cy="0" r="11" fill="currentColor"/><circle cx="0" cy="0" r="18" fill="none" stroke="currentColor" stroke-width="1"/></g></svg></div>
             <div class="sun-times"><span><small data-motion-text="sunrise">Sunrise</small><time id="home-sunrise" class="timing-skeleton-slot"></time></span><span><small data-motion-text="sunset">Sunset</small><time id="home-sunset" class="timing-skeleton-slot"></time></span></div>
-            <div class="panchang-chips"><div><small data-motion-text="tithi">Tithi</small><strong id="home-tithi" class="timing-skeleton-slot"></strong></div><div><small data-motion-text="nakshatra">Nakshatra</small><strong id="home-nakshatra" class="timing-skeleton-slot"></strong></div><div><small data-motion-text="rahuKalam">Rahu Kalam</small><strong id="home-rahu" class="timing-skeleton-slot"></strong></div></div><p id="home-panchang-status" role="status" data-motion-text="timingWaiting">Today’s local timings appear here.</p><button id="home-panchang-retry" type="button" data-motion-text="retry" hidden>Try again</button>
+            <div class="panchang-chips"><div><small data-motion-text="tithi">Tithi</small><strong id="home-tithi" class="timing-skeleton-slot"></strong></div><div><small data-motion-text="nakshatra">Nakshatra</small><strong id="home-nakshatra" class="timing-skeleton-slot"></strong></div><div><small data-motion-text="rahuKalam">Rahu Kalam</small><strong id="home-rahu" class="timing-skeleton-slot"></strong></div></div><p id="home-panchang-status" role="status" data-motion-text="timingLoading">Loading today’s Panchang…</p><button id="home-panchang-retry" type="button" data-motion-text="retry" hidden>Try again</button>
           </div>
         </section>
         <section class="devotional-gallery" aria-labelledby="devotional-gallery-title" data-motion-reveal>
@@ -197,6 +202,7 @@
             <figure><a class="temple-card" data-temple-id="vaishnodevi" href="https://www.maavaishnodevi.org/blog/introduction"><img src="/temples/vaishnodevi.jpg" width="1000" height="750" loading="lazy" alt="Mata Vaishno Devi"><span class="temple-card-caption"><span class="temple-name">Mata Vaishno Devi</span><span aria-hidden="true">&#8599;</span></span></a></figure>
           </div></div></div>
         </section>
+        <section class="launch-trust" aria-labelledby="launch-trust-title"><h2 id="launch-trust-title" data-launch-text="expect">What you can expect</h2><p data-launch-text="proof">Explore complete fictional samples before buying. Choose your language and chart style. AI guidance is clearly labelled and does not guarantee outcomes.</p><a href="/reports">Explore report samples</a> · <a href="/about">Our methodology</a> · <a href="/faq">Frequently asked questions</a></section>
         <section class="motion-how" aria-labelledby="home-how-title" data-motion-reveal><p class="motion-eyebrow" data-motion-text="simpleBeginning">A simple beginning</p><h2 id="home-how-title" data-motion-text="howTitle">Your chart. Your language. Your pace.</h2><ol class="how-steps"><li><span class="step-icon" aria-hidden="true">01</span><h3 data-motion-text="stepOne">Enter your birth details</h3><p data-motion-text="stepOneBody">Your date, local time and birthplace are the starting point.</p></li><li><span class="step-icon" aria-hidden="true">02</span><h3 data-motion-text="stepTwo">Your Vedic chart, calculated</h3><p data-motion-text="stepTwoBody">Lahiri ayanamsa. Your choice of South or North Indian layout.</p></li><li><span class="step-icon" aria-hidden="true">03</span><h3 data-motion-text="stepThree">Find a little clarity</h3><p data-motion-text="stepThreeBody">Read your report, or ask an AI astrologer in your language.</p></li></ol><a class="home-primary" href="/reports?report=basic-horoscope" data-motion-text="freeAction">Get my free horoscope</a></section>
       </div>
 
@@ -350,7 +356,7 @@
           <h2 id="settings-policies-title">Policies</h2>
           <ul class="settings-list">
             <li><a href="/privacy">Privacy policy</a></li>
-            <li><a href="/support">Support</a></li>
+            <li><a href="/support">Support</a><a href="/faq">FAQ</a></li>
           </ul>
         </section>
         <div id="settings-session" class="account-section" hidden>
@@ -568,7 +574,11 @@
                   <option value="north">North Indian</option>
                 </select></label>
                 <p id="report-chart-hint" class="hint">Choose a chart layout independently of the report language.</p>
+                <section id="checkout-transparency" class="checkout-transparency" hidden aria-label="Payment and delivery details">
+                  <strong id="checkout-total"></strong><p data-launch-text="methods"></p><p data-launch-text="secure"></p><p data-launch-text="delivery"></p><p id="report-bonus-note" hidden></p><a href="/refund-policy" data-launch-text="refund"></a>
+                </section>
                 <button id="catalog-generate" type="button">Generate report</button>
+                <section id="report-payment-recovery" class="payment-recovery" hidden role="status"><p id="payment-reference"></p><button type="button" id="payment-recheck" data-launch-text="check">Check payment status</button><a id="payment-support" href="/support" data-launch-text="support">Payment support</a><a id="payment-receipt" hidden target="_blank" rel="noopener" data-launch-text="receipt">Payment receipt</a></section>
               </div>
               <div class="report-generation-feedback">
                 <span class="report-generation-emblem" aria-hidden="true">
@@ -1052,7 +1062,7 @@
         <a href="/terms">Terms of use</a>
         <a href="/refund-policy">Refunds</a>
         <a href="/disclaimer">Astrology disclaimer</a>
-        <a href="/support">Support</a>
+        <a href="/support">Support</a><a href="/faq">FAQ</a>
       </nav>
     </footer>
   </div>
@@ -1091,6 +1101,9 @@
       </a>
     </div>
   </nav>
+  <dialog id="report-order-review" aria-labelledby="order-review-title"><form method="dialog"><h2 id="order-review-title" data-launch-text="review">Review your order</h2><dl id="order-review-lines"></dl><p data-launch-text="delivery"></p><p id="order-review-bonus"></p><div class="order-review-actions"><button value="edit" data-launch-text="edit">Edit birth details</button><button value="pay" id="order-review-pay" data-launch-text="pay">Pay and generate</button></div></form></dialog>
+  <div id="mobile-report-pay" class="mobile-report-pay" hidden><strong id="mobile-report-total"></strong><button type="button" id="mobile-report-action">Review order</button></div>
+  <button id="site-motion-toggle" class="site-motion-toggle" type="button" aria-pressed="false" data-launch-text="pause">Pause motion</button>
   <p id="sample-download-feedback" class="download-feedback" role="status" hidden></p>
 
   <dialog id="temple-dialog" class="temple-dialog" aria-labelledby="temple-dialog-title">

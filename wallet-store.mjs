@@ -25,6 +25,7 @@ export const walletSchema = `
     minutes integer NOT NULL DEFAULT 0,
     closed boolean NOT NULL DEFAULT false
   );
+  ALTER TABLE astrovaish_wallet_sessions ADD COLUMN IF NOT EXISTS started_at timestamptz NOT NULL DEFAULT now();
   CREATE UNIQUE INDEX IF NOT EXISTS astrovaish_wallet_open_session
     ON astrovaish_wallet_sessions(user_id,kind) WHERE NOT closed;
   CREATE INDEX IF NOT EXISTS astrovaish_wallet_chat_window
@@ -39,6 +40,14 @@ export const walletSchema = `
   );
   CREATE INDEX IF NOT EXISTS astrovaish_wallet_history
     ON astrovaish_wallet_ledger(user_id,created_at DESC);
+  CREATE TABLE IF NOT EXISTS astrovaish_report_bonuses (
+    purchase_id text PRIMARY KEY,
+    user_id text NOT NULL REFERENCES astrovaish_users(id) ON DELETE CASCADE,
+    remaining integer NOT NULL DEFAULT 10 CHECK(remaining BETWEEN 0 AND 10),
+    revoked boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS astrovaish_report_bonus_owner ON astrovaish_report_bonuses(user_id) WHERE NOT revoked AND remaining>0;
   ALTER TABLE astrovaish_users ADD COLUMN IF NOT EXISTS otp_verified_at timestamptz;
   CREATE TABLE IF NOT EXISTS astrovaish_chat_trials (
     user_id text PRIMARY KEY REFERENCES astrovaish_users(id) ON DELETE CASCADE,
@@ -50,7 +59,7 @@ export const walletSchema = `
 
 const topupFields = `id,user_id AS "userId",amount,key_id AS "keyId",
   order_id AS "orderId",payment_id AS "paymentId",refunded`;
-const sessionFields = `id,kind,specialist,rate,paid_until AS "paidUntil",seen,minutes,closed`;
+const sessionFields = `id,kind,specialist,rate,paid_until AS "paidUntil",seen,minutes,closed,started_at AS "startedAt"`;
 const sessionLifetime = {chat:15*60_000,call:25_000};
 
 export function createWalletStore(getPool) {
@@ -106,11 +115,41 @@ export function createWalletStore(getPool) {
     await client.query('UPDATE astrovaish_wallets SET balance=balance+$2 WHERE user_id=$1',[userId,delta]);
   }
 
+  async function grantReportBonus(purchase) {
+    return transaction(async client=>{
+      await lockWallet(client,purchase.userId);
+      const {rowCount}=await client.query(`INSERT INTO astrovaish_report_bonuses(purchase_id,user_id)
+        SELECT id,user_id FROM astrovaish_report_purchases WHERE id=$1 AND user_id=$2
+          AND report IN ('horoscope-2027','vedic-life') AND left(key_id,9)='rzp_live_'
+          AND payment_id IS NOT NULL AND NOT refunded
+        ON CONFLICT(purchase_id) DO NOTHING`,[purchase.id,purchase.userId]);
+      return rowCount===1;
+    });
+  }
+  async function revokeReportBonus(purchase) {
+    return transaction(async client=>{
+      await lockWallet(client,purchase.userId);
+      await client.query('UPDATE astrovaish_report_bonuses SET remaining=0,revoked=true WHERE purchase_id=$1 AND user_id=$2',[purchase.id,purchase.userId]);
+    });
+  }
+  async function bonusMinutes(client,userId) {
+    const {rows:[row]}=await client.query('SELECT COALESCE(sum(remaining),0)::int AS remaining FROM astrovaish_report_bonuses WHERE user_id=$1 AND NOT revoked',[userId]);
+    return row.remaining;
+  }
+  async function useBonus(client,userId,session,minutes) {
+    if(session.kind!=='chat'||session.specialist!=='meera')return false;
+    const {rowCount}=await client.query(`UPDATE astrovaish_report_bonuses SET remaining=remaining-1
+      WHERE purchase_id=(SELECT purchase_id FROM astrovaish_report_bonuses
+        WHERE user_id=$1 AND NOT revoked AND remaining>0 ORDER BY created_at,purchase_id LIMIT 1) AND user_id=$1 AND remaining>0`,[userId]);
+    if(rowCount) await balanceChange(client,{reference:'minute:'+session.id+':'+minutes,userId,kind:'chat',delta:0,specialist:'meera'});
+    return rowCount===1;
+  }
   async function snapshot(userId) {
     const db = getPool();
     const {rows} = await db.query(`SELECT COALESCE(w.balance,0) AS balance,
+      (SELECT COALESCE(sum(remaining),0)::int FROM astrovaish_report_bonuses WHERE user_id=$1 AND NOT revoked) AS "bonusMinutes",
       COALESCE((SELECT json_agg(entries ORDER BY entries."createdAt" DESC) FROM (
-        SELECT kind,delta,specialist,created_at AS "createdAt" FROM astrovaish_wallet_ledger
+        SELECT reference,kind,delta,specialist,created_at AS "createdAt" FROM astrovaish_wallet_ledger
         WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20
       ) entries),'[]'::json) AS activity FROM (SELECT $1::text AS id) account
       LEFT JOIN astrovaish_wallets w ON w.user_id=account.id`,[userId]);
@@ -119,7 +158,7 @@ export function createWalletStore(getPool) {
 
   async function chatWindow(userId,specialist,now=Date.now) {
     const {rows:[window]} = await getPool().query(`SELECT COALESCE(w.balance,0) AS balance,
-      paid.rate AS deducted,opened.id AS "sessionId",opened.seen,opened.paid_until AS "paidUntil"
+      COALESCE((SELECT -delta FROM astrovaish_wallet_ledger WHERE reference='minute:'||opened.id||':'||opened.minutes::text),paid.rate) AS deducted,opened.id AS "sessionId",opened.seen,opened.started_at AS "startedAt",opened.paid_until AS "paidUntil",(SELECT COALESCE(sum(remaining),0)::int FROM astrovaish_report_bonuses WHERE user_id=$1 AND NOT revoked) AS "bonusMinutes"
       FROM (SELECT $1::text AS id) account
       LEFT JOIN astrovaish_wallets w ON w.user_id=account.id
       LEFT JOIN LATERAL (
@@ -131,7 +170,7 @@ export function createWalletStore(getPool) {
         AND opened.kind='chat' AND opened.specialist=$2 AND NOT opened.closed`,[userId,specialist]);
     const time = now();
     const sessionId = window.sessionId && time-Number(window.seen)<sessionLifetime.chat ? window.sessionId : null;
-    return {balance:window.balance,deducted:window.deducted,sessionId,
+    return {balance:window.balance,deducted:window.deducted,sessionId,bonusMinutes:window.bonusMinutes,elapsedSeconds:sessionId?Math.max(0,Math.floor((time-Date.parse(window.startedAt))/1000)):0,
       remainingMs:sessionId ? Math.max(0,Number(window.paidUntil)-time) : 0};
   }
 
@@ -184,7 +223,7 @@ export function createWalletStore(getPool) {
   }
 
   function paidWindow(session,balance,paidUntil,now) {
-    return {status:'active',sessionId:session.id,balance,paidUntil,rate:session.rate,
+    return {status:'active',sessionId:session.id,balance,paidUntil,rate:session.rate,startedAt:session.startedAt,
       remainingMs:Math.max(0,paidUntil-now)};
   }
 
@@ -194,17 +233,18 @@ export function createWalletStore(getPool) {
       await client.query('UPDATE astrovaish_wallet_sessions SET seen=$2 WHERE id=$1',[session.id,now]);
       return paidWindow(session,balance,Number(session.paidUntil),now);
     }
-    if (balance<session.rate) {
+    const minutes = session.minutes+1;
+    const bonus = await useBonus(client,userId,session,minutes);
+    if (!bonus && balance<session.rate) {
       await client.query('UPDATE astrovaish_wallet_sessions SET closed=true WHERE id=$1',[session.id]);
       return {status:'insufficient',balance};
     }
-    const minutes = session.minutes+1;
-    if (session.rate) await balanceChange(client,{reference:'minute:'+session.id+':'+minutes,userId,
+    if (!bonus && session.rate) await balanceChange(client,{reference:'minute:'+session.id+':'+minutes,userId,
       kind:session.kind,delta:-session.rate,specialist:session.specialist});
     const paidUntil = now+60_000;
     await client.query(`UPDATE astrovaish_wallet_sessions SET paid_until=$2,seen=$3,minutes=$4 WHERE id=$1`,
       [session.id,paidUntil,now,minutes]);
-    return paidWindow(session,balance-session.rate,paidUntil,now);
+    return paidWindow({...session,rate:bonus?0:session.rate},balance-(bonus?0:session.rate),paidUntil,now);
   }
 
   async function startSession({userId,id,kind,specialist,rate},now=Date.now()) {
@@ -220,7 +260,7 @@ export function createWalletStore(getPool) {
       if (live && prior.specialist===specialist && prior.rate===rate) {
         return paidWindow(prior,balance,Number(prior.paidUntil),now);
       }
-      if (balance<rate) return {status:'insufficient',balance};
+      if (balance<rate && !(kind==='chat'&&specialist==='meera'&&await bonusMinutes(client,userId)>0)) return {status:'insufficient',balance};
       if (prior) await client.query('UPDATE astrovaish_wallet_sessions SET closed=true WHERE id=$1',[prior.id]);
       const {rows:[session]} = await client.query(`INSERT INTO astrovaish_wallet_sessions(id,user_id,kind,specialist,rate,seen)
         VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING ${sessionFields}`,[id,userId,kind,specialist,rate,now]);
@@ -248,5 +288,5 @@ export function createWalletStore(getPool) {
     });
   }
 
-  return {snapshot,chatWindow,chatTrial,claimChatTrial,finishChatTrial,reserveTopup,findTopup,topupForOrder,claimOrder,finishOrder,settleTopup,startSession,meter,closeSession};
+  return {grantReportBonus,revokeReportBonus,snapshot,chatWindow,chatTrial,claimChatTrial,finishChatTrial,reserveTopup,findTopup,topupForOrder,claimOrder,finishOrder,settleTopup,startSession,meter,closeSession};
 }

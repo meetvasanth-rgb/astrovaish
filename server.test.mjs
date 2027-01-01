@@ -78,7 +78,7 @@ test('server serves the page and requests credentials before an upstream call', 
     assert.equal(page.status, 200);
     assert.match(page.body, /<title>Astrovaish/);
     for (const artwork of ['/site-full-horoscope.webp', '/site-wealth-perumal.webp']) {
-      assert.ok(page.body.includes(`src="${artwork}"`));
+      assert.ok(page.body.includes(`src="${artwork}"`)||page.body.includes(artwork.replace(/\.webp$/, '-480.webp')), 'Original or responsive artwork must be present.');
       assert.equal((await request('GET', artwork)).status, 200);
     }
     assert.match(page.body, /class="site-brand astrovaish-wordmark" aria-label="Astrovaish"/);
@@ -228,7 +228,7 @@ test('admin saves optional report offers and independent rates per minute withou
     else process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS=originalOfferSetting;
   });
   delete process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS;
-  assert.deepEqual((await catalog()).marriage,{amount:249.5,currency:'INR',label:'₹249.50',languages});
+  assert.deepEqual((await catalog()).marriage,{amount:249.5,currency:'INR',label:'₹249.50',taxInclusive:true,delivery:{download:true,library:true,email:false,estimateMinutes:[5,15]},bonusMinutes:0,languages});
   process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS='marriage:39900';
   assert.equal((await catalog()).marriage.originalLabel,'₹399.00');
   process.env.ASTROVAISH_VERIFIED_REPORT_OFFERS='marriage:29900';
@@ -241,9 +241,9 @@ test('admin saves optional report offers and independent rates per minute withou
     body:{report:'marriage',language:'en',name:user.name,gender:'male',birth:{...birth,place:'Chennai, India',timeZone:'Asia/Kolkata'}}});
   assert.equal(response.status,402);
   assert.equal((await save('marriage',39900,null)).status,200);
-  assert.deepEqual((await catalog()).marriage,{amount:399,currency:'INR',label:'₹399.00',languages});
+  assert.deepEqual((await catalog()).marriage,{amount:399,currency:'INR',label:'₹399.00',taxInclusive:true,delivery:{download:true,library:true,email:false,estimateMinutes:[5,15]},bonusMinutes:0,languages});
   assert.equal((await save('marriage',39900,0)).status,200);
-  assert.deepEqual((await catalog()).marriage,{amount:0,currency:'INR',label:'Free',languages,originalLabel:'₹399.00'});
+  assert.deepEqual((await catalog()).marriage,{amount:0,currency:'INR',label:'Free',taxInclusive:true,delivery:{download:true,library:true,email:false,estimateMinutes:[5,15]},bonusMinutes:0,languages,originalLabel:'₹399.00'});
   assert.equal((await save('chat:arjun',1200,null)).status,200);
   assert.equal((await save('call:arjun',2000,1500)).status,200);
   const updated = JSON.parse((await call(path,{headers})).body).items;

@@ -6,7 +6,7 @@ import { createServer } from './server.mjs';
 import { startDivineWealth, startDivineLife, startDivineMarriage } from './wealth-report.mjs';
 
 const birth = { day:12,month:3,year:1985,hour:9,min:40,lat:13.08,lon:80.27,tzone:5.5,place:'Chennai, India' };
-const env = { DIVINEAPI_ACCESS_TOKEN:'sample-token',DIVINEAPI_API_KEY:'sample-key',DIVINEAPI_COMPANY_MOBILE:'' };
+const env = { REPORT_PRICE_WEALTH:'0',DIVINEAPI_ACCESS_TOKEN:'sample-token',DIVINEAPI_API_KEY:'sample-key',DIVINEAPI_COMPANY_MOBILE:'' };
 const statusUrl = 'https://pdf.divineapi.com/api/v1/reports/sample/status?token=private';
 const pdfUrl = 'https://pdf.divineapi.com/reports/pdfs/sample.pdf?token=private';
 

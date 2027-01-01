@@ -1,3 +1,5 @@
+import {createFamilyChartStore,familyChartSchema} from './family-chart-store.mjs';
+import {migrateLaunchPrices} from './launch-catalog.mjs';
 import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import pg from 'pg';
@@ -18,6 +20,7 @@ const memoryDoshaScreenings = new Map();
 const memoryReplyReports = new Map();
 const memoryPrices = new Map();
 let pool = null;
+export const familyCharts=createFamilyChartStore(()=>pool);
 export const reportPurchases = createReportPurchaseStore(() => pool);
 export const walletStore = createWalletStore(() => pool);
 
@@ -187,6 +190,8 @@ export async function initialiseAccounts(env = process.env) {
       PRIMARY KEY (provider, reference)
     );
   `);
+  await pool.query(familyChartSchema);
+  await migrateLaunchPrices(pool);
   const purge = () => pool.query("DELETE FROM astrovaish_reply_reports WHERE created_at < now() - interval '90 days'");
   await purge();
   setInterval(() => purge().catch(error => console.error('Reply report cleanup failed:', error.code)), 86_400_000).unref();
@@ -237,6 +242,7 @@ export async function rememberProcessorReference(userId, provider, reference) {
 }
 
 export async function deleteAccount(user) {
+  familyCharts.forget(user.id);
   if (pool) {
     const client = await pool.connect();
     try {
@@ -511,6 +517,8 @@ export function sessionCookie(token, expiresAt, secure = false) {
 export function clearSessionCookie(secure = false) {
   return `astrovaish_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
 }
+
+export async function accountStorageHealthy(){if(!pool)return true;try{await pool.query({text:'SELECT 1',query_timeout:2000});return true;}catch{return false;}}
 
 export function usingPersistentAccounts() { return Boolean(pool); }
 

@@ -1,0 +1,14 @@
+name: Astrovaish uptime
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check production liveness
+        run: curl --fail --silent --show-error --retry 2 --retry-delay 10 --max-time 20 https://astrovaish.com/healthz

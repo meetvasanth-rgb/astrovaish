@@ -1,6 +1,6 @@
 import {embedReportLatin} from './report-body-fonts.mjs';
 import {randomUUID} from 'node:crypto';
-import {reportPurchases} from './auth.mjs';
+import {reportPurchases,walletStore,usingPersistentAccounts} from './auth.mjs';
 import {createIllustratedReportSample} from './illustrated-reports.mjs';
 import {PDFDocument,  rgb} from 'pdf-lib';
 import {findOrderPayment, paymentMatches, recoverOrCreateOrder} from './razorpay.mjs';
@@ -28,10 +28,13 @@ export async function applyReportPayment(purchase,payment) {
   if (!paymentMatches(purchase,payment)) return purchase;
   if (payment.status==='refunded' || payment.amount_refunded>=payment.amount) {
     await reportPurchases.recordRefund(purchase.id,payment.id);
+    if(usingPersistentAccounts())await walletStore.revokeReportBonus(purchase);
     return {...purchase,refunded:true};
   }
   if (payment.status==='captured' && payment.captured===true) {
-    return await reportPurchases.recordCapture(purchase.id,payment.id) ?? {...purchase,refunded:true};
+    const captured=await reportPurchases.recordCapture(purchase.id,payment.id) ?? {...purchase,refunded:true};
+    if(!captured.refunded&&usingPersistentAccounts())await walletStore.grantReportBonus(captured);
+    return captured;
   }
   return {...purchase,paymentPending:payment.status==='authorized'};
 }

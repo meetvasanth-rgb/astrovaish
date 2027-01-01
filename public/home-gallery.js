@@ -10,7 +10,7 @@ function enableThumbnailScrolling(surface, cards) {
   const keyboardFocus = () => surface.matches(':focus-visible') || !!surface.querySelector(':focus-visible');
   const step = () => cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
   function canRotate() {
-    return !motion.matches && !document.hidden && visible && !gesture && !keyboardFocus() &&
+    return !motion.matches && document.documentElement.dataset.userMotion!=='paused' && !document.hidden && visible && !gesture && !keyboardFocus() &&
       !document.documentElement.hasAttribute('data-temple-open') && surface.scrollWidth > surface.clientWidth + 2;
   }
   function schedule() {

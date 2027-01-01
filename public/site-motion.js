@@ -1,6 +1,7 @@
 (() => {
  'use strict';
  const root=document.documentElement, reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ try{root.dataset.userMotion=localStorage.getItem('astrovaish:motion')??'running';}catch{}
  const languages=['en','ta','hi','ml','te'];
  const copy={
   announcement:['Your personal 2027 Horoscope.','உங்களுக்கான 2027 ஜாதகம்.','आपके लिए व्यक्तिगत 2027 राशिफल।','നിങ്ങൾക്കായുള്ള 2027 ജാതകം.','మీ కోసం వ్యక్తిగత 2027 జాతకం.'],
@@ -30,7 +31,6 @@
   tithi:['Tithi','திதி','तिथि','തിഥി','తిథి'],
   nakshatra:['Nakshatra','நட்சத்திரம்','नक्षत्र','നക്ഷത്രം','నక్షత్రం'],
   rahuKalam:['Rahu Kalam','ராகு காலம்','राहु काल','രാഹുകാലം','రాహు కాలం'],
-  timingWaiting:['Today’s local timings appear here.','இன்றைய உள்ளூர் நேரங்கள் இங்கே தெரியும்.','आज के स्थानीय समय यहाँ दिखेंगे।','ഇന്നത്തെ പ്രാദേശിക സമയങ്ങൾ ഇവിടെ കാണാം.','నేటి స్థానిక సమయాలు ఇక్కడ కనిపిస్తాయి.'],
   timingLoading:['Loading today’s Panchang…','இன்றைய பஞ்சாங்கம் வருகிறது…','आज का पंचांग लोड हो रहा है…','ഇന്നത്തെ പഞ്ചാംഗം ലഭ്യമാക്കുന്നു…','నేటి పంచాంగం లోడ్ అవుతోంది…'],
   timingError:['Timings are temporarily unavailable. Open Panchang or try again.','நேரங்கள் இப்போது கிடைக்கவில்லை. பஞ்சாங்கத்தைத் திறக்கவும் அல்லது மீண்டும் முயலவும்.','समय अभी उपलब्ध नहीं हैं। पंचांग खोलें या फिर कोशिश करें।','സമയങ്ങൾ ഇപ്പോൾ ലഭ്യമല്ല. പഞ്ചാംഗം തുറക്കൂ അല്ലെങ്കിൽ വീണ്ടും ശ്രമിക്കൂ.','సమయాలు ప్రస్తుతం అందుబాటులో లేవు. పంచాంగం తెరవండి లేదా మళ్లీ ప్రయత్నించండి.'],
   timingNote:['Local timings for the city shown. Lunar details are at local noon.','காட்டப்பட்ட ஊரின் உள்ளூர் நேரங்கள். திதி, நட்சத்திரம் உள்ளூர் நண்பகலுக்கானவை.','दिखाए गए शहर के स्थानीय समय। तिथि और नक्षत्र स्थानीय दोपहर के हैं।','കാണിച്ച നഗരത്തിന്റെ പ്രാദേശിക സമയങ്ങൾ. തിഥിയും നക്ഷത്രവും പ്രാദേശിക ഉച്ചയ്ക്കുള്ളതാണ്.','చూపిన నగరపు స్థానిక సమయాలు. తిథి, నక్షత్రం స్థానిక మధ్యాహ్నానికి సంబంధించినవి.'],
@@ -63,7 +63,7 @@
  const ticker=document.querySelector('.wisdom-ticker-track');
  if(ticker){const clone=ticker.firstElementChild.cloneNode(true);clone.setAttribute('aria-hidden','true');ticker.append(clone);ticker.dataset.loop='';}
 
- function updateMotion(){root.toggleAttribute('data-motion-paused',reduced.matches);document.dispatchEvent(new Event('astrovaish-motion-change'));}
+ function updateMotion(){root.toggleAttribute('data-motion-paused',reduced.matches||root.dataset.userMotion==='paused');document.dispatchEvent(new Event('astrovaish-motion-change'));}
  reduced.addEventListener('change',updateMotion);document.addEventListener('astrovaish-display-language',updateMotion);updateMotion();
  document.addEventListener('visibilitychange',()=>root.toggleAttribute('data-document-hidden',document.hidden));
 
@@ -81,7 +81,7 @@
  if(document.getElementById('site-home'))fetch('/report-previews/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{sampleManifest=data;sampleLinks();}).catch(()=>{});
  document.addEventListener('astrovaish-display-language',sampleLinks);
 
- const widget=document.getElementById('home-panchang-widget');let timingData,timingState='timingWaiting',timingRequest,refreshTimer;
+ const widget=document.getElementById('home-panchang-widget');let timingData,timingState='timingLoading',timingRequest,refreshTimer;
  const starNames={
   en:['Ashwini','Bharani','Krittika','Rohini','Mrigashirsha','Ardra','Punarvasu','Pushya','Ashlesha','Magha','Purva Phalguni','Uttara Phalguni','Hasta','Chitra','Swati','Vishakha','Anuradha','Jyeshtha','Mula','Purva Ashadha','Uttara Ashadha','Shravana','Dhanishta','Shatabhisha','Purva Bhadrapada','Uttara Bhadrapada','Revati'],
   ta:['அசுவினி','பரணி','கார்த்திகை','ரோகிணி','மிருகசீரிடம்','திருவாதிரை','புனர்பூசம்','பூசம்','ஆயில்யம்','மகம்','பூரம்','உத்திரம்','அஸ்தம்','சித்திரை','சுவாதி','விசாகம்','அனுஷம்','கேட்டை','மூலம்','பூராடம்','உத்திராடம்','திருவோணம்','அவிட்டம்','சதயம்','பூரட்டாதி','உத்திரட்டாதி','ரேவதி'],
@@ -101,5 +101,5 @@
  function renderTimings(){if(!widget)return;write('home-panchang-status',t(timingState));if(!timingData)return;const zone=timingData.timeZone||'Asia/Kolkata',format=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(language()+'-IN',{hour:'numeric',minute:'2-digit',timeZone:zone}).format(new Date(value)):'—';const data=timingData.panchang;const day=timingData.timings?.filter(p=>p.day);const sunrise=data?.sunrise??day?.[0]?.start,sunset=data?.sunset??day?.at(-1)?.end;write('home-panchang-city',timingData.place);write('home-sunrise',format(sunrise));write('home-sunset',format(sunset));write('home-tithi',lunarTerm(data?.tithi?.name,lunarNames)??'—');write('home-nakshatra',lunarTerm(data?.nakshatra?.name,starNames)??'—');const rahu=timingData.dayPeriods?.find(p=>p.id==='rahu');write('home-rahu',rahu?format(rahu.start)+' – '+format(rahu.end):'—');const start=Date.parse(sunrise),end=Date.parse(sunset);if(Number.isFinite(start)&&end>start){const progress=Math.max(0,Math.min(1,(Date.now()-start)/(end-start)));widget.style.setProperty('--sun-x',(24+312*progress)+'px');widget.style.setProperty('--sun-y',(128-436*progress*(1-progress))+'px');widget.dataset.ready='';}}
  async function loadTimings(){if(!widget||timingRequest)return;widget.setAttribute('aria-busy','true');timingState='timingLoading';renderTimings();document.getElementById('home-panchang-retry').hidden=true;timingRequest=new AbortController();try{const response=await fetch('/api/predictions/timings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:{place:'Chennai, India',lat:13.08,lon:80.27,timeZone:'Asia/Kolkata'},chartLayout:'south',summary:true}),signal:timingRequest.signal});if(!response.ok)throw new Error('timings');timingData=await response.json();timingState='timingNote';}catch{timingState='timingError';document.getElementById('home-panchang-retry').hidden=false;}finally{widget.setAttribute('aria-busy','false');timingRequest=null;renderTimings();}}
  document.getElementById('home-panchang-retry')?.addEventListener('click',loadTimings);document.addEventListener('astrovaish-display-language',renderTimings);
- if(widget){if('IntersectionObserver'in window){const observer=new IntersectionObserver(([entry])=>{clearInterval(refreshTimer);if(entry.isIntersecting){if(!timingData)loadTimings();refreshTimer=setInterval(()=>{if(document.hidden)return;const today=new Intl.DateTimeFormat('en-CA',{timeZone:timingData?.timeZone??'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(timingData&&timingData.date!==today)loadTimings();else renderTimings();},60000);}});observer.observe(widget);}else loadTimings();}
+ if(widget){if(location.pathname==='/')loadTimings();if('IntersectionObserver'in window){const observer=new IntersectionObserver(([entry])=>{clearInterval(refreshTimer);if(entry.isIntersecting){if(!timingData)loadTimings();refreshTimer=setInterval(()=>{if(document.hidden)return;const today=new Intl.DateTimeFormat('en-CA',{timeZone:timingData?.timeZone??'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(timingData&&timingData.date!==today)loadTimings();else renderTimings();},60000);}});observer.observe(widget);}else loadTimings();}
 })();

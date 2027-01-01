@@ -50,11 +50,12 @@ const websiteWallet = (() => {
     const endLabel = appLanguage.t('End chat');
     endChatButton.title = endLabel;
     endChatButton.setAttribute('aria-label',endLabel);
+    const elapsed=Math.max(0,(meterReading?.elapsedSeconds??0)+Math.floor((performance.now()-(meterReading?.loadedAt??performance.now()))/1000));
     const seconds = Math.max(0,Math.ceil(((meterReading?.until ?? 0)-performance.now())/1000));
     meterCountdown.hidden = seconds===0;
     const title = seconds ? 'Time left this minute' : endedMeterKey===meterKey ? 'Chat ended'
       : meterReading ? 'No active minute' : 'Checking chat time…';
-    setMeterText(meterTitle,appLanguage.t(title));
+    setMeterText(meterTitle,(chatSessionId()?`${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')} · `:'')+appLanguage.t(title));
     if (seconds) {
       setMeterText(meterCountdown,`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`);
       if (!document.hidden) meterTimer = setTimeout(drawChatMeter,250);
@@ -65,7 +66,9 @@ const websiteWallet = (() => {
     }
     meterBalance.hidden = !Number.isInteger(meterReading?.balance);
     if (!meterBalance.hidden) {
-      setMeterText(meterBalance,appLanguage.t('Wallet balance {amount}',{amount:localeAmount(meterReading.balance)}));
+      const low=meterReading.balance<(astrologerRates?.[chatSpecialist]?.chatPaise??0)&&!(chatSpecialist==='meera'&&meterReading.bonusMinutes>0);
+      meterBalance.classList.toggle('wallet-low-balance',low);
+      setMeterText(meterBalance,appLanguage.t('Wallet balance {amount}',{amount:localeAmount(meterReading.balance)})+(low?' · '+appLanguage.t('Wallet balance is too low. Add credits to continue.'):''));
     }
   }
 
@@ -92,7 +95,7 @@ const websiteWallet = (() => {
     requestJson('/api/wallet/chat-window?'+params,{signal:controller.signal}).then(reading=>{
       if (meterKey!==key || controller.signal.aborted) return;
       if (reading.sessionId) endedMeterKey = null;
-      meterReading = {...reading,until:performance.now()+reading.remainingMs};
+      meterReading = {...reading,loadedAt:performance.now(),until:performance.now()+reading.remainingMs};
       drawChatMeter();
     }).catch(()=>{
       if (meterKey===key && !controller.signal.aborted && !meterReading) {
@@ -155,7 +158,7 @@ const websiteWallet = (() => {
     try {
       const wallet = await requestJson('/api/wallet');
       if (owner!==currentUser) return;
-      balance.textContent = appLanguage.t('Wallet balance {amount}',{amount:localeAmount(wallet.balance)});
+      balance.textContent = appLanguage.t('Wallet balance {amount}',{amount:localeAmount(wallet.balance)})+(wallet.bonusMinutes? ' · '+(window.AstrovaishLaunch?.bonusLabel(wallet.bonusMinutes)??`${wallet.bonusMinutes} Meera text-chat minutes included`):'');
       packs.replaceChildren(...wallet.packs.map(amount=>{
         const button = document.createElement('button');
         button.type = 'button';
@@ -168,14 +171,16 @@ const websiteWallet = (() => {
         const line = document.createElement('li');
         const label = document.createElement('span');
         const {name} = chatAstrologers.get(entry.specialist) ?? {};
+        const bonus=entry.kind==='chat'&&entry.delta===0&&entry.specialist==='meera';
         const kind = {topup:'Credits added',refund:'Credits refunded',chat:'Chat with {name}',call:'Call with {name}'}[entry.kind];
-        label.textContent = appLanguage.t(kind,{name:name ? appLanguage.t(name) : ''});
+        label.textContent = bonus ? (window.AstrovaishLaunch?.bonusLabel(1)??'Included Meera chat minute') : appLanguage.t(kind,{name:name ? appLanguage.t(name) : ''});
         const amount = document.createElement('strong');
         amount.textContent = (entry.delta>0 ? '+' : '')+localeAmount(entry.delta);
         const date = document.createElement('time');
         date.dateTime = entry.createdAt;
         date.textContent = new Intl.DateTimeFormat(appLanguage.current,{dateStyle:'medium',timeStyle:'short'}).format(new Date(entry.createdAt));
         line.append(label,amount,date);
+        if(entry.kind==='topup'&&/^credit:[a-f0-9-]{36}$/i.test(entry.reference??'')){const receipt=document.createElement('a');receipt.href='/api/wallet/topups/'+entry.reference.slice(7)+'/receipt';receipt.target='_blank';receipt.rel='noopener';receipt.textContent=appLanguage.t('Payment receipt');line.append(receipt);}
         return line;
       }));
     } catch (error) {
@@ -234,7 +239,7 @@ const websiteWallet = (() => {
     if (askPromise) return askPromise;
     const key = kind==='call' ? 'Calls cost {amount} per started minute until you hang up.'
       : 'A chat minute starts when you send a message. Only minutes with a message are charged at {amount}.';
-    document.querySelector('#wallet-consent-copy').textContent = appLanguage.t(key,{amount:localeAmount(rate)});
+    document.querySelector('#wallet-consent-copy').textContent = appLanguage.t(key,{amount:localeAmount(rate)})+(kind==='chat'&&specialist==='meera'?' '+(window.AstrovaishLaunch?.bonusConsent()??'Included report minutes are used first, then your wallet is charged.'):'');
     document.querySelector('#wallet-consent-astrologer').textContent = appLanguage.t(chatAstrologers.get(specialist).name);
     consent.returnValue = 'cancel';
     consent.showModal();
@@ -300,7 +305,8 @@ const websiteWallet = (() => {
     function updateCallWallet(reading) {
       const deduction = appLanguage.t('Call deduction {amount}',{amount:localeAmount(reading.rate)});
       const walletBalance = appLanguage.t('Wallet balance {amount}',{amount:localeAmount(reading.balance)});
-      setMeterText(callWallet,deduction+' · '+walletBalance);
+      const elapsed=Math.max(0,Math.floor((Date.now()-Date.parse(reading.startedAt??new Date()))/1000));
+      setMeterText(callWallet,`${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')} · `+deduction+' · '+walletBalance+(reading.balance<reading.rate?' · '+appLanguage.t('Wallet balance is too low. Add credits to continue.'):''));
       callWallet.hidden = false;
       current.timer = setTimeout(tick,Math.min(4000,Math.max(120,reading.remainingMs+30)));
     }
