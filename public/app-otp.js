@@ -1240,6 +1240,7 @@ function chooseService(panelId) {
     tab.setAttribute('aria-pressed', String(selected));
   }
   for (const panel of servicePanels) panel.hidden = panel.id !== panelId;
+  document.dispatchEvent(new Event('astrovaish-report-selection'));
 }
 
 const workspace = document.querySelector('#app-workspace');
@@ -1317,7 +1318,7 @@ for (const tab of serviceTabs) {
     resetCatalogDownload();
     renderSitePage();
     const preview = reportPreviews.find(section => !section.hidden);
-    (preview ?? detailsPanel).scrollIntoView({block:'start'});
+    if (!(window.AstrovaishReports && matchMedia('(max-width:767px)').matches)) (preview ?? detailsPanel).scrollIntoView({block:'start'});
   });
 }
 

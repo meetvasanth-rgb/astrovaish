@@ -26,8 +26,24 @@ try{
   }
   await page.evaluate(()=>{appLanguage.apply('en');});
   await page.evaluate(()=>window.__goalNavigationMarker='same-page');await page.locator('[data-goal="wealth"]').click();assert.equal(await page.evaluate(()=>window.__goalNavigationMarker),'same-page');assert.match(page.url(),/report=wealth/);await page.waitForFunction(()=>document.querySelector('[data-report-type="wealth"]').getAttribute('aria-pressed')==='true');
-  if(width<768){await page.locator('#mobile-report-action').click();await page.waitForSelector('#report-generator-sheet[open]');await page.locator('.generator-close').click();}
-  for(const report of Object.keys(labels)){await page.goto(origin+'/reports?report='+report);await page.waitForFunction(report=>document.querySelector('[data-report-type="'+report+'"]').getAttribute('aria-pressed')==='true',report);}
+  assert.match(await page.locator('#checkout-total').innerText(),/299/,'Switching reports updates the checkout total immediately');
+  if(width<768){
+   const inlineGrid=page.locator('.reports-browser-layout>.workspace-grid');assert.equal(await inlineGrid.isVisible(),false,'Closed generator leaves no duplicate mobile form');
+   await page.locator('#mobile-report-action').click();await page.waitForSelector('#report-generator-sheet[open]');
+   const close=page.locator('.generator-close'),closeBox=await close.boundingBox();assert.ok(closeBox.width>=44&&closeBox.width<=48,'Compact, accessible close control');
+   assert.notEqual(await page.evaluate(()=>document.activeElement?.tagName),'INPUT','Opening the sheet must not force the phone keyboard');
+   assert.match(await page.locator('#report-generator-title').innerText(),/Wealth/);
+   await page.locator('.generator-sheet-content').evaluate(e=>e.scrollTop=e.scrollHeight);
+   assert.ok(Math.abs((await close.boundingBox()).y-closeBox.y)<1,'Close stays visible while the form scrolls');
+   await close.click();await page.waitForFunction(()=>!document.getElementById('report-generator-sheet').open);assert.equal(await inlineGrid.isVisible(),false);
+  }
+  for(const report of Object.keys(labels)){
+   await page.locator('[data-goal="'+report+'"]').count()?await page.locator('[data-goal="'+report+'"]').click():await page.locator('[data-report-type="'+report+'"]').click();
+   await page.waitForFunction(report=>document.querySelector('[data-report-type="'+report+'"]').getAttribute('aria-pressed')==='true',report);
+   const expectedPrice=launchPrices[report]/100;
+   if(expectedPrice)assert.match(await page.locator('#checkout-total').textContent(),new RegExp(String(expectedPrice)),'Same-page report switch price: '+report);
+   if(width<768&&await page.locator('#report-generator-sheet').evaluate(e=>e.open))await page.locator('.generator-close').click();
+  }
   await page.goto(origin+'/reports?report=horoscope-2027');await page.waitForSelector('.reports-goal-hero h1');await page.waitForFunction(()=>window.AstrovaishLaunch?.getCatalog()['horoscope-2027']?.amount===499);
   if(width<768)await page.locator('#mobile-report-action').click();
   await page.locator('#birth-form [name="name"]').fill('Fictional QA Reader');await page.locator('#birth-form [name="date"]').fill('1990-01-02');await page.locator('#birth-form [name="time"]').fill('08:30');await page.locator('#birth-form [name="gender"]').selectOption('female');await page.locator('#birth-form [name="place"]').fill('Chennai, India');
