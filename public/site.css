@@ -1,5 +1,5 @@
 .product-site {
-  --site-heading-font: 'DM Sans', Arial, sans-serif;
+  --site-heading-font: var(--site-font);
   --site-gutter: clamp(18px, 4vw, 64px);
   --deepam-green: #103b30;
   --deepam-green-hover: #205345;
@@ -83,7 +83,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   max-width: 16ch;
   margin: 0;
   color: var(--deepam-green);
-  font: 500 clamp(2.2rem, 4.6vw, 4.25rem)/1.08 Georgia, 'Noto Serif', serif;
+  font: 500 clamp(2.2rem, 4.6vw, 4.25rem)/1.08 var(--site-font);
   letter-spacing: -.055em;
   text-wrap: balance;
 }
@@ -161,7 +161,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   gap: 4px 12px;
   padding: 8px 14px 12px;
   color: #fff8eb;
-  font: 500 clamp(.96rem, 1.5vw, 1.25rem)/1.3 Georgia, serif;
+  font: 500 clamp(.96rem, 1.5vw, 1.25rem)/1.3 var(--site-font);
 }
 .home-devotional-slide figcaption > span { padding-block: 7px; overflow-wrap: anywhere; }
 .home-devotional-slide figcaption:lang(ta), .home-devotional-slide figcaption:lang(hi),
@@ -335,7 +335,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .home-feature h2 { font-size: clamp(1.12rem, 1.8vw, 1.58rem); }
 .home-feature p { margin: 5px 0 9px; color: var(--soft); font-size: .85rem; }
 .home-panchang { background: var(--paper-soft); }
-.home-moon { display: grid; place-items: center; background: radial-gradient(circle at 66% 24%, #6e4d31, var(--dark) 76%); color: var(--gold); font: 400 clamp(2rem, 5vw, 4.2rem)/1 Georgia, serif; box-shadow: 0 0 0 4px var(--paper); }
+.home-moon { display: grid; place-items: center; background: radial-gradient(circle at 66% 24%, #6e4d31, var(--dark) 76%); color: var(--gold); font: 400 clamp(2rem, 5vw, 4.2rem)/1 var(--site-font); box-shadow: 0 0 0 4px var(--paper); }
 .home-feature-links { display: flex; flex-wrap: wrap; gap: 3px 7px; }
 .home-feature-links a { display: inline-flex; gap: 5px; align-items: center; min-height: 44px; padding-inline: 9px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--paper); color: var(--accent); font-weight: 700; font-size: .79rem; text-decoration: none; }
 .home-feature-links a:hover { border-color: var(--accent); background: var(--paper-soft); text-decoration: underline; }
@@ -351,7 +351,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   border-radius: 17px;
   background: radial-gradient(ellipse at right, #614127, var(--dark) 72%);
   color: var(--on-dark);
-  font: 400 .9375rem/1.5 system-ui, sans-serif;
+  font: 400 .9375rem/1.5 var(--site-font);
 }
 .page-heading-banner h1 {
   margin: 0;
@@ -371,7 +371,7 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
 .workspace-intro p { margin-top: 4px; }
 .chat-workspace .workspace-intro { display: none; }
 .product-site .welcome-row { margin: 0 0 16px; }
-.product-site .welcome-row h2 { margin: 0; font: 600 1.22rem 'DM Sans', sans-serif; }
+.product-site .welcome-row h2 { margin: 0; font: 600 1.22rem var(--site-font); }
 .product-site .welcome-row p { margin: 4px 0 0; color: var(--soft); font-size: .88rem; }
 .product-site .workspace-grid { grid-template-columns: minmax(265px, 2fr) minmax(0, 3fr); }
 .product-site .panel {
@@ -419,13 +419,15 @@ html:not(.astrovaish-android):not(.app-onboarding) .product-site {
   color: var(--accent);
   text-align: center;
   text-decoration: none;
-  font-size: clamp(.625rem, 2.9vw, .79rem);
+  font-size: clamp(.625rem, 2.65vw, .79rem);
   font-weight: 600;
   line-height: 1.25;
 }
 .site-bottom-destinations a > span:last-child {
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 .site-bottom-destinations a:hover { background: var(--paper-soft); }
 .site-bottom-destinations a[aria-current="page"] { background: var(--accent-soft); }

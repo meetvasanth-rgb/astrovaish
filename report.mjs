@@ -1,3 +1,4 @@
+import {registerReportBodyFonts} from './report-body-fonts.mjs';
 import PDFDocument from 'pdfkit/js/pdfkit.standalone.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -32,10 +33,10 @@ function degreeLabel(planet) {
 
 function addPage(doc, kicker, title, intro) {
   doc.addPage();
-  doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9).text(kicker.toUpperCase(), 46, 44, { characterSpacing: 1.5, width: 503, lineBreak: false });
-  doc.fillColor(COLORS.ink).font('Times-Bold').fontSize(27).text(title, 46, 63, { width: 503, lineBreak: false });
+  doc.fillColor(COLORS.gold).font('ReportLatinBold').fontSize(9).text(kicker.toUpperCase(), 46, 44, { characterSpacing: 1.5, width: 503, lineBreak: false });
+  doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(27).text(title, 46, 63, { width: 503, lineBreak: false });
   doc.moveTo(46, 101).lineTo(549, 101).lineWidth(1).strokeColor(COLORS.gold).stroke();
-  if (intro) doc.fillColor(COLORS.muted).font('Helvetica').fontSize(9.5).text(intro, 46, 116, { width: 503, lineGap: 3 });
+  if (intro) doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(9.5).text(intro, 46, 116, { width: 503, lineGap: 3 });
   doc.y = intro ? 157 : 119;
 }
 
@@ -48,15 +49,15 @@ function infoGrid(doc, entries, startY = doc.y) {
     const x = 46 + col * 259;
     const y = startY + row * 66;
     doc.roundedRect(x, y, width, height, 6).fillAndStroke(index % 3 === 0 ? COLORS.paleGold : COLORS.paper, COLORS.line);
-    doc.fillColor(COLORS.muted).font('Helvetica-Bold').fontSize(7).text(label.toUpperCase(), x + 12, y + 10, { characterSpacing: 0.7 });
-    doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(12).text(clean(value), x + 12, y + 27, { width: width - 24, ellipsis: true });
+    doc.fillColor(COLORS.muted).font('ReportLatinBold').fontSize(7).text(label.toUpperCase(), x + 12, y + 10, { characterSpacing: 0.7 });
+    doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(12).text(clean(value), x + 12, y + 27, { width: width - 24, ellipsis: true });
   });
   doc.y = startY + Math.ceil(entries.length / 2) * 66;
 }
 
 function section(doc, title, subtitle) {
-  doc.fillColor(COLORS.teal).font('Helvetica-Bold').fontSize(13).text(title, 46, doc.y);
-  if (subtitle) doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text(subtitle, 46, doc.y + 3, { align: 'right', width: 503 });
+  doc.fillColor(COLORS.teal).font('ReportLatinBold').fontSize(13).text(title, 46, doc.y);
+  if (subtitle) doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(8).text(subtitle, 46, doc.y + 3, { align: 'right', width: 503 });
   doc.moveDown(0.55);
   doc.moveTo(46, doc.y).lineTo(549, doc.y).strokeColor(COLORS.line).stroke();
   doc.moveDown(0.8);
@@ -67,7 +68,7 @@ function drawPlanetTable(doc, planets) {
   const headers = ['Body', 'Sign', 'House', 'Degree', 'Nakshatra', 'Status'];
   const headerY = doc.y;
   doc.rect(46, headerY, 503, 27).fillAndStroke(COLORS.paleGold, COLORS.gold);
-  headers.forEach((header, index) => doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(7).text(header.toUpperCase(), columns[index] + 7, headerY + 10, { width: columns[index + 1] - columns[index] - 12 }));
+  headers.forEach((header, index) => doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(7).text(header.toUpperCase(), columns[index] + 7, headerY + 10, { width: columns[index + 1] - columns[index] - 12 }));
   let y = headerY + 27;
   for (const [index, planet] of planets.entries()) {
     if (y > 742) {
@@ -77,7 +78,7 @@ function drawPlanetTable(doc, planets) {
     const retrograde = planet.isRetro === 'true' || planet.isRetro === true || planet.retro === 'true' || planet.retro === true;
     const values = [planet.name, planet.sign, planet.house, degreeLabel(planet), planet.nakshatra, retrograde ? 'Retrograde' : 'Direct'];
     doc.rect(46, y, 503, 31).fill(index % 2 ? COLORS.paper : '#f5f7f6');
-    values.forEach((value, col) => doc.fillColor(COLORS.ink).font(col === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8).text(clean(value), columns[col] + 7, y + 11, { width: columns[col + 1] - columns[col] - 12, ellipsis: true }));
+    values.forEach((value, col) => doc.fillColor(COLORS.ink).font(col === 0 ? 'ReportLatinBold' : 'ReportLatin').fontSize(8).text(clean(value), columns[col] + 7, y + 11, { width: columns[col + 1] - columns[col] - 12, ellipsis: true }));
     doc.moveTo(46, y + 31).lineTo(549, y + 31).strokeColor(COLORS.line).stroke();
     y += 31;
   }
@@ -98,28 +99,28 @@ function drawSouthIndianChart(doc, planets) {
     const px = x + cx * cell;
     const py = y + cy * cell;
     doc.rect(px, py, cell, cell).fillAndStroke(i % 2 ? COLORS.paper : '#f7f1e6', COLORS.gold);
-    doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(8).text(SIGNS[i].toUpperCase(), px + 8, py + 8, { width: cell - 16 });
-    doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(10).text((bySign.get(SIGNS[i]) || []).join('  ') || '-', px + 8, py + 35, { width: cell - 16, lineGap: 4 });
+    doc.fillColor(COLORS.gold).font('ReportLatinBold').fontSize(8).text(SIGNS[i].toUpperCase(), px + 8, py + 8, { width: cell - 16 });
+    doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(10).text((bySign.get(SIGNS[i]) || []).join('  ') || '-', px + 8, py + 35, { width: cell - 16, lineGap: 4 });
   }
   doc.rect(x + cell, y + cell, cell * 2, cell * 2).fillAndStroke(COLORS.paleTeal, COLORS.gold);
-  doc.fillColor(COLORS.teal).font('Times-Bold').fontSize(21).text('Rasi', x + cell, y + cell + 73, { width: cell * 2, align: 'center' });
-  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text('South Indian format', x + cell, y + cell + 105, { width: cell * 2, align: 'center' });
+  doc.fillColor(COLORS.teal).font('ReportLatinBold').fontSize(21).text('Rasi', x + cell, y + cell + 73, { width: cell * 2, align: 'center' });
+  doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(8).text('South Indian format', x + cell, y + cell + 105, { width: cell * 2, align: 'center' });
   doc.y = y + cell * 4 + 12;
 }
 
 function dashaCard(doc, label, period, y) {
   doc.roundedRect(46, y, 503, 70, 7).fillAndStroke(COLORS.paleTeal, COLORS.line);
-  doc.fillColor(COLORS.teal).font('Helvetica-Bold').fontSize(8).text(label.toUpperCase(), 61, y + 13, { characterSpacing: 0.8 });
-  doc.fillColor(COLORS.ink).font('Times-Bold').fontSize(20).text(clean(period?.planet), 61, y + 29);
-  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(9).text(`${clean(period?.start, '?')} to ${clean(period?.end, '?')}`, 240, y + 34, { width: 290, align: 'right' });
+  doc.fillColor(COLORS.teal).font('ReportLatinBold').fontSize(8).text(label.toUpperCase(), 61, y + 13, { characterSpacing: 0.8 });
+  doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(20).text(clean(period?.planet), 61, y + 29);
+  doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(9).text(`${clean(period?.start, '?')} to ${clean(period?.end, '?')}`, 240, y + 34, { width: 290, align: 'right' });
 }
 
 function interpretation(doc, title, text) {
   const y = doc.y;
   const height = doc.heightOfString(text, { width: 475, lineGap: 4 }) + 46;
   doc.roundedRect(46, y, 503, height, 7).fillAndStroke(COLORS.paper, COLORS.line);
-  doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(10).text(title, 60, y + 13);
-  doc.fillColor(COLORS.ink).font('Helvetica').fontSize(9.5).text(text, 60, y + 31, { width: 475, lineGap: 4 });
+  doc.fillColor(COLORS.gold).font('ReportLatinBold').fontSize(10).text(title, 60, y + 13);
+  doc.fillColor(COLORS.ink).font('ReportLatin').fontSize(9.5).text(text, 60, y + 31, { width: 475, lineGap: 4 });
   doc.y = y + height + 12;
 }
 
@@ -143,7 +144,7 @@ function tablePage(doc, kicker, title, intro, headers, rows, widths) {
   doc.rect(x, y, totalWidth, 28).fillAndStroke(COLORS.paleGold, COLORS.gold);
   let cursor = x;
   headers.forEach((header, index) => {
-    doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(7).text(clean(header).toUpperCase(), cursor + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
+    doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(7).text(clean(header).toUpperCase(), cursor + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
     cursor += resolved[index];
   });
   y += 28;
@@ -153,7 +154,7 @@ function tablePage(doc, kicker, title, intro, headers, rows, widths) {
     doc.rect(x, y, totalWidth, 31).fill(rowIndex % 2 ? COLORS.paper : '#f5f7f6');
     let cellX = x;
     headers.forEach((_, index) => {
-      doc.fillColor(COLORS.ink).font(index === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8).text(clean(values[index]), cellX + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
+      doc.fillColor(COLORS.ink).font(index === 0 ? 'ReportLatinBold' : 'ReportLatin').fontSize(8).text(clean(values[index]), cellX + 7, y + 10, { width: resolved[index] - 12, ellipsis: true });
       cellX += resolved[index];
     });
     doc.moveTo(x, y + 31).lineTo(x + totalWidth, y + 31).strokeColor(COLORS.line).stroke();
@@ -219,6 +220,7 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
   const moon = planets.find(planet => clean(planet.name).toLowerCase() === 'moon') || {};
   const asc = planets.find(planet => clean(planet.name).toLowerCase() === 'ascendant') || {};
   const doc = new PDFDocument({ size: 'A4', margin: 46, bufferPages: true, info: { Title: `${name} - Kundli Report`, Author: 'Astrovaish', Subject: 'Vedic astrology calculation report' } });
+  registerReportBodyFonts(doc);
   const chunks = [];
   doc.on('data', chunk => chunks.push(chunk));
   const complete = new Promise((resolve, reject) => { doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject); });
@@ -227,16 +229,16 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
   doc.roundedRect(26, 25, 543, 792, 14).lineWidth(1).strokeColor(COLORS.gold).stroke();
   doc.circle(78, 72, 115).fill(COLORS.paleGold);
   doc.circle(535, 770, 125).fill(COLORS.paleTeal);
-  doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(12).text('ASTROVAISH', 46, 52, { characterSpacing: 3 });
-  doc.fillColor(COLORS.ink).font('Times-Bold').fontSize(45).text('Vedic Kundli', 46, 158);
-  doc.fillColor(COLORS.gold).font('Times-Italic').fontSize(28).text('Calculation Report', 46, 210);
+  doc.fillColor(COLORS.gold).font('ReportLatinBold').fontSize(12).text('ASTROVAISH', 46, 52, { characterSpacing: 3 });
+  doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(45).text('Vedic Kundli', 46, 158);
+  doc.fillColor(COLORS.gold).font('ReportLatinItalic').fontSize(28).text('Calculation Report', 46, 210);
   doc.image(GANESHA_ART, 272, 82, { fit: [270, 420], align: 'center', valign: 'center' });
   doc.moveTo(46, 286).lineTo(256, 286).lineWidth(1).strokeColor(COLORS.gold).stroke();
-  doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(18).text(clean(name), 46, 312, { width: 220 });
-  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(11).text(`${dateLabel(birth)}  |  ${timeLabel(birth)}  |  UTC${birth.tzone >= 0 ? '+' : ''}${birth.tzone}`, 46, 345, { width: 220 });
+  doc.fillColor(COLORS.ink).font('ReportLatinBold').fontSize(18).text(clean(name), 46, 312, { width: 220 });
+  doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(11).text(`${dateLabel(birth)}  |  ${timeLabel(birth)}  |  UTC${birth.tzone >= 0 ? '+' : ''}${birth.tzone}`, 46, 345, { width: 220 });
   doc.fillColor(COLORS.muted).fontSize(9).text(`Latitude ${birth.lat}  |  Longitude ${birth.lon}`, 46, 372, { width: 220 });
-  doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9).text('SIDEREAL  /  VEDIC  /  EXPERIMENTAL REPORT', 46, 726, { characterSpacing: 1.3 });
-  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text('Calculated with AstrologyAPI. Interpretive text is educational and should not replace professional, medical, legal or financial advice.', 46, 754, { width: 430, lineGap: 3 });
+  doc.fillColor(COLORS.gold).font('ReportLatinBold').fontSize(9).text('SIDEREAL  /  VEDIC  /  EXPERIMENTAL REPORT', 46, 726, { characterSpacing: 1.3 });
+  doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(8).text('Calculated with AstrologyAPI. Interpretive text is educational and should not replace professional, medical, legal or financial advice.', 46, 754, { width: 430, lineGap: 3 });
 
   addPage(doc, 'Report guide', 'Contents and calculation map', 'This expanded edition separates calculation tables from interpretive guidance so every conclusion can be traced back to a chart factor.');
   doc.image(SURYA_ART, 440, 635, { fit: [92, 92], align: 'center', valign: 'center' });
@@ -259,7 +261,7 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
 
   addPage(doc, '02 / Rasi chart', 'Planetary map', 'A South Indian sign-fixed view. Planet abbreviations are placed in their calculated signs; houses begin from the ascendant sign.');
   drawSouthIndianChart(doc, planets);
-  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text('ASC = Ascendant. RAH and KET are the lunar nodes. This diagram is a sign map; the following table is the authoritative numeric listing.', 83, doc.y, { width: 428, align: 'center', lineGap: 3 });
+  doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(8).text('ASC = Ascendant. RAH and KET are the lunar nodes. This diagram is a sign map; the following table is the authoritative numeric listing.', 83, doc.y, { width: 428, align: 'center', lineGap: 3 });
 
   addPage(doc, '03 / Graha', 'Planetary positions', 'Sidereal sign, house, degree and nakshatra values returned for this birth input.');
   drawPlanetTable(doc, planets);
@@ -302,7 +304,7 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
     addPage(doc, `06.${index + 1} / Divisional chart`, `${title} (${id})`, intro);
     const chartData = chartPlanets(dataOf(results, `horo_chart/${id}`));
     drawSouthIndianChart(doc, chartData);
-    doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8).text(chartData.length ? 'Calculated divisional placements returned by AstrologyAPI.' : 'This chart was not returned. The report remains usable with the sections that succeeded.', 83, doc.y, { width: 428, align: 'center' });
+    doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(8).text(chartData.length ? 'Calculated divisional placements returned by AstrologyAPI.' : 'This chart was not returned. The report remains usable with the sections that succeeded.', 83, doc.y, { width: 428, align: 'center' });
   });
 
   const majorDasha = dataOf(results, 'major_vdasha');
@@ -358,8 +360,8 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
   section(doc, 'Included in this edition');
   const bullets = ['Validated birth inputs, Panchang and headline chart factors', 'Rasi plus D2, D7, D9, D10 and D12 divisional charts', 'Planetary positions, Shadbala, Bhavabala and Sarvashtakvarga', 'KP planets and cusps, Vimshottari and Yogini dashas', 'Manglik and Kaal Sarp screening', 'Original Astrovaish planet and twelve-house guidance'];
   bullets.forEach(item => {
-    doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(11).text('•', 52, doc.y);
-    doc.fillColor(COLORS.ink).font('Helvetica').fontSize(10).text(item, 70, doc.y - 12, { width: 460 });
+    doc.fillColor(COLORS.gold).font('ReportLatinBold').fontSize(11).text('•', 52, doc.y);
+    doc.fillColor(COLORS.ink).font('ReportLatin').fontSize(10).text(item, 70, doc.y - 12, { width: 460 });
     doc.moveDown(0.75);
   });
   doc.moveDown(0.5);
@@ -372,7 +374,7 @@ export async function buildKundliPdf({ name = 'Astrovaish Client', birth, result
     doc.switchToPage(page);
     if (page === 0) continue;
     doc.moveTo(46, 758).lineTo(549, 758).strokeColor(COLORS.line).stroke();
-    doc.fillColor(COLORS.muted).font('Helvetica').fontSize(7.5).text('ASTROVAISH  |  VEDIC KUNDLI REPORT', 46, 768, { lineBreak: false });
+    doc.fillColor(COLORS.muted).font('ReportLatin').fontSize(7.5).text('ASTROVAISH  |  VEDIC KUNDLI REPORT', 46, 768, { lineBreak: false });
     doc.text(`${page + 1} / ${range.count}`, 479, 768, { width: 60, align: 'center', lineBreak: false });
   }
   doc.end();

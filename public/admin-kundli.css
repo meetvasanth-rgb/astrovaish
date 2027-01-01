@@ -1,6 +1,6 @@
 main.shell { max-width: 740px; padding-top: 32px; padding-bottom: 48px; }
 .brand, #test-download { color: var(--accent); }
-h1 { font: 500 clamp(2rem, 6vw, 2.75rem)/1.1 Georgia, serif; margin: 4px 0 14px; }
+h1 { font: 500 clamp(2rem, 6vw, 2.75rem)/1.1 var(--site-font); margin: 4px 0 14px; }
 fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
 .birthplace .hint { margin: 6px 0 0; }
 .birthplace-results { margin: 6px 0 0; padding: 0; list-style: none; }

@@ -1,3 +1,4 @@
+import {registerReportBodyFonts} from './report-body-fonts.mjs';
 import { makeVedicChartPages } from './vedic-chart-addon.mjs';
 import PDFKit from 'pdfkit';
 import { PDFDocument, PDFName } from 'pdf-lib';
@@ -12,6 +13,7 @@ export async function renderProkeralaPremium({profile,chart,details,schedule,mar
   const chapters=prokeralaTamilChapters(chart,schedule,details,marriage);
   const source=await PDFDocument.load(providerPdf);
   const doc=new PDFKit({size:'A4',margin:0,autoFirstPage:false,bufferPages:true,info:{Title:name+' · ஆஸ்ட்ரோவைஷ் விரிவான ஜாதகம்',Author:'Astrovaish'}});
+  registerReportBodyFonts(doc);
   const chunks=[];
   doc.on('data',chunk=>chunks.push(chunk));
   const finished=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});

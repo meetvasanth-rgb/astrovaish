@@ -1,0 +1,13 @@
+/* DM Sans is the shared website/report face. Native script companions are shared with the PDFs. */
+@font-face{font-family:'DM Sans';font-style:normal;font-weight:100 1000;font-display:swap;src:url('/fonts/DMSans.woff2') format('woff2')}
+@font-face{font-family:'DM Sans';font-style:italic;font-weight:100 1000;font-display:swap;src:url('/fonts/DMSans-Italic.woff2') format('woff2')}
+@font-face{font-family:'Noto Sans Tamil';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/NotoSansTamil-Regular.woff2') format('woff2')}
+@font-face{font-family:'Noto Sans Tamil';font-style:normal;font-weight:500 600;font-display:swap;src:url('/fonts/NotoSansTamil-Medium.woff2') format('woff2')}
+@font-face{font-family:'Noto Sans Tamil';font-style:normal;font-weight:700 1000;font-display:swap;src:url('/fonts/NotoSansTamil-Bold.woff2') format('woff2')}
+@font-face{font-family:'Noto Sans Devanagari';font-style:normal;font-weight:100 900;font-display:swap;src:url('/fonts/NotoSansDevanagari.woff2') format('woff2')}
+@font-face{font-family:'Manjari';font-style:normal;font-weight:400 600;font-display:swap;src:url('/fonts/Manjari-Regular.woff2') format('woff2')}
+@font-face{font-family:'Manjari';font-style:normal;font-weight:700 1000;font-display:swap;src:url('/fonts/Manjari-Bold.woff2') format('woff2')}
+@font-face{font-family:'Hind Guntur';font-style:normal;font-weight:400 600;font-display:swap;src:url('/fonts/HindGuntur-Medium.woff2') format('woff2')}
+@font-face{font-family:'Hind Guntur';font-style:normal;font-weight:700 1000;font-display:swap;src:url('/fonts/HindGuntur-Bold.woff2') format('woff2')}
+:root{--site-font:'DM Sans','Noto Sans Tamil','Noto Sans Devanagari','Manjari','Hind Guntur',Arial,sans-serif}
+body,button,input,select,textarea{font-family:var(--site-font)}

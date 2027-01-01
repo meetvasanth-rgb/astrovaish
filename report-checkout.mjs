@@ -1,7 +1,8 @@
+import {embedReportLatin} from './report-body-fonts.mjs';
 import {randomUUID} from 'node:crypto';
 import {reportPurchases} from './auth.mjs';
 import {createIllustratedReportSample} from './illustrated-reports.mjs';
-import {PDFDocument, StandardFonts, rgb} from 'pdf-lib';
+import {PDFDocument,  rgb} from 'pdf-lib';
 import {findOrderPayment, paymentMatches, recoverOrCreateOrder} from './razorpay.mjs';
 
 export async function openReportPurchase(config,details) {
@@ -37,7 +38,7 @@ export async function applyReportPayment(purchase,payment) {
 
 export async function checkoutSamplePdf(purchase,title) {
   const doc = await createIllustratedReportSample(purchase.report,purchase.language,purchase.chartLayout);
-  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const font = await embedReportLatin(doc,{bold:true});
   for (const page of doc.getPages()) {
     page.drawText('TEST MODE SAMPLE  |  No payment was collected',{
       x:52,y:page.getHeight()-29,size:8,font,color:rgb(.48,.31,.12)

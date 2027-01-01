@@ -1,5 +1,5 @@
 #predictions-page {
-  --prediction-font: system-ui, sans-serif;
+  --prediction-font: var(--site-font);
   --prediction-body-size: .9375rem;
   --prediction-label-size: .8125rem;
   --prediction-title-size: 1.25rem;

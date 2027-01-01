@@ -1,5 +1,5 @@
 {
-  "version": "consistent-full-samples-1",
+  "version": "consistent-full-samples-dm-sans-1",
   "reports": {
     "basic-horoscope": {
       "en": {
@@ -79,7 +79,7 @@
       "en": {
         "pdf": "/report-previews/full-horoscope-en.pdf",
         "image": "/report-previews/full-horoscope-en.png",
-        "pages": 40,
+        "pages": 39,
         "chapters": 14,
         "chartLayout": "south",
         "fictional": true

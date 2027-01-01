@@ -1,7 +1,7 @@
 import {fileURLToPath}from'node:url';
 import{setTimeout as delay}from'node:timers/promises';
-import PDFKit from'pdfkit';import{PDFDocument,PDFName,StandardFonts,rgb}from'pdf-lib';
-import{registerReportBodyFonts,reportBodyFonts,writeReportText}from'./report-body-fonts.mjs';
+import PDFKit from'pdfkit';import{PDFDocument,PDFName,rgb}from'pdf-lib';
+import{embedReportLatin,registerReportBodyFonts,reportBodyFonts,reportHeadingFonts,writeReportText}from'./report-body-fonts.mjs';
 import{drawReportBadge}from'./pdf-report-brand.mjs';
 import{readPages,verifyReportBranding}from'./divine-life-report.mjs';
 import{startDivineLife,startDivineWealth,startDivineMarriage,refreshDivineWealth,downloadDivineWealth}from'./wealth-report.mjs';
@@ -51,9 +51,9 @@ export async function renderConsistentVedicReport(type,profile,language,{chart,t
  const doc=new PDFKit({size:'A4',margin:52,autoFirstPage:false});registerReportBodyFonts(doc);
  doc.registerFont('ConsistentTamilBold',fileURLToPath(new URL('./assets/fonts/NotoSansTamil-Bold.ttf',import.meta.url)));
  const chunks=[],done=new Promise((resolve,reject)=>{doc.on('data',p=>chunks.push(p));doc.once('end',()=>resolve(Buffer.concat(chunks)));doc.once('error',reject);});
- const bold={ta:'ConsistentTamilBold',ml:'MalayalamBold',te:'TeluguBold'}[language]??reportBodyFonts[language];
+ const bold=reportHeadingFonts[language];
  let pageCount=0,current;const pieces=[];doc.on('pageAdded',()=>pageCount++);
- const face=(value,b=false)=>/^[\x20-\x7E]+$/.test(value)?(b?'Helvetica-Bold':reportBodyFonts.en):b?bold:reportBodyFonts[language];
+ const face=(value,b=false)=>/^[\x20-\x7E]+$/.test(value)?(b?'ReportLatinBold':reportBodyFonts.en):b?bold:reportBodyFonts[language];
  const leading=(value,size,gap=4)=>language==='te'&&/\p{Script=Telugu}/u.test(value)?gap-size*.4:gap;
  const height=(value,size=11,w=width,b=false)=>{doc.font(face(value,b)).fontSize(size);return doc.heightOfString(value,{width:w,lineGap:leading(value,size)});};
  function fresh(){signal?.throwIfAborted();doc.addPage();drawReportBadge(doc,52);doc.moveTo(52,88).lineTo(543,88).strokeColor(rule).stroke();doc.y=105;}
@@ -96,7 +96,7 @@ export async function renderConsistentVedicReport(type,profile,language,{chart,t
  });pieces.pop();pieces.find(p=>p.key==='contents').first=tocStart;
  doc.end();const generated=await PDFDocument.load(await done),output=await PDFDocument.create(),generatedPages=await output.copyPages(generated,generated.getPageIndices());
  for(const p of pieces){if(p.pdf){for(const chartPage of await output.copyPages(p.pdf,p.pdf.getPageIndices()))output.addPage(chartPage);}else for(let i=0;i<p.count;i++)output.addPage(generatedPages[p.first+i]);}
- const font=await output.embedFont(StandardFonts.Helvetica),count=output.getPageCount();output.getPages().forEach((p,i)=>p.drawText(`Astrovaish · ${i+1} / ${count}`,{x:52,y:27,size:8,font,color:rgb(.35,.39,.36)}));
+ const font=await embedReportLatin(output),count=output.getPageCount();output.getPages().forEach((p,i)=>p.drawText(`Astrovaish · ${i+1} / ${count}`,{x:52,y:27,size:8,font,color:rgb(.35,.39,.36)}));
  const contents=output.getPage(2);contents.node.set(PDFName.of('Annots'),output.context.obj(links.map(p=>output.context.register(output.context.obj({Type:'Annot',Subtype:'Link',Rect:[p.x,contents.getHeight()-p.end,p.x+p.w,contents.getHeight()-p.y],Border:[0,0,0],Dest:[output.getPage(p.page-1).ref,PDFName.of('Fit')]})))));
  output.setTitle('Astrovaish · '+t(titles[type]));output.setAuthor('Astrovaish');output.setCreator('Astrovaish');output.setProducer('Astrovaish');output.setSubject(reportEditions[type]);const pdf=Buffer.from(await output.save());await verifyReportBranding(pdf,signal);
  return{pdf,pages:count,formatVersion:reportEditions[type],sections:Object.fromEntries(sections),chapters:reading.chapters.length};

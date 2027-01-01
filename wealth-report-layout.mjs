@@ -1,6 +1,6 @@
-import { registerReportBodyFonts, reportBodyFonts } from './report-body-fonts.mjs';
+import { embedReportLatin,registerReportBodyFonts, reportBodyFonts } from './report-body-fonts.mjs';
 import PDFKit from 'pdfkit';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument,  rgb } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { nakshatraFromLongitude, prokeralaBirthParams, prokeralaGet, prokeralaPlanetRows } from './prokerala.mjs';
@@ -96,7 +96,7 @@ function addIllustration(doc,[filename,credit],height=120) {
   const scale = Math.min(420/image.width,height/image.height);
   const y = doc.y;
   doc.image(image,(doc.page.width-image.width*scale)/2,y,{width:image.width*scale,height:image.height*scale});
-  doc.font('Helvetica').fontSize(10).fillColor('#596460').text(credit,52,y+image.height*scale+8,{
+  doc.font('ReportLatin').fontSize(10).fillColor('#596460').text(credit,52,y+image.height*scale+8,{
     width:doc.page.width-104,align:'center'
   });
   doc.y+=17;
@@ -113,7 +113,7 @@ async function reflowChapter(rows, continuation, art) {
   });
   const width = doc.page.width-104;
   const [title,...body] = rows;
-  doc.font('Helvetica-Bold').fontSize(title.size+2).fillColor('#192e3b').text(title.text,{width});
+  doc.font('ReportLatinBold').fontSize(title.size+2).fillColor('#192e3b').text(title.text,{width});
   doc.moveDown(.7);
   if(art) addIllustration(doc,art);
   const paragraphs = [];
@@ -134,7 +134,7 @@ async function reflowChapter(rows, continuation, art) {
 }
 
 export async function appendWealthLayout(result, source, layout, language, replaced=new Set()) {
-  const footerFont = await result.embedFont(StandardFonts.Helvetica);
+  const footerFont = await embedReportLatin(result);
   const addPageNumber = page=>page.drawText('Astrovaish  ·  '+result.getPageCount(),{
     x:52,y:19,size:10,font:footerFont,color:rgb(.32,.38,.4)
   });

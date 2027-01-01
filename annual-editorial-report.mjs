@@ -1,13 +1,13 @@
 import {fileURLToPath} from 'node:url';
 import PDFKit from 'pdfkit';
-import {PDFDocument,StandardFonts,rgb,PDFName} from 'pdf-lib';
+import {PDFDocument,rgb,PDFName} from 'pdf-lib';
 import {loadDivineAnnualReading} from './divine-annual-report.mjs';
 import {annualHoroscopeCharts,annualChartReading,annualCopy} from './annual-horoscope.mjs';
 import {annualDashaTiming} from './annual-dasha-temples.mjs';
 import {loadVedicBirthCharts,divisionalCharts,makeVedicChartPages} from './vedic-chart-addon.mjs';
 import {writeAnnualEditorial,annualFormatVersion} from './annual-editorial.mjs';
 import {annualEditorialCopy,annualFactText,annualTerm} from './annual-editorial-copy.mjs';
-import {registerReportBodyFonts,reportBodyFonts,writeReportText} from './report-body-fonts.mjs';
+import {embedReportLatin,registerReportBodyFonts,reportBodyFonts,reportHeadingFonts,writeReportText} from './report-body-fonts.mjs';
 import {drawReportBadge} from './pdf-report-brand.mjs';
 import {translateKundliProse} from './kundli-translation.mjs';
 import {respectfulTamil,usableReportTranslation} from './report-language.mjs';
@@ -73,14 +73,14 @@ export async function renderAnnualEditorialReport({profile,language,source,chart
   const doc=new PDFKit({size:'A4',margin:52,autoFirstPage:false});
   registerReportBodyFonts(doc);
   doc.registerFont('AnnualTamilBold',fileURLToPath(new URL('./assets/fonts/NotoSansTamil-Bold.ttf',import.meta.url)));
-  const bold={ta:'AnnualTamilBold',ml:'MalayalamBold',te:'TeluguBold'}[language]??font;
+  const bold=reportHeadingFonts[language];
   const chunks=[];
   const ready=new Promise((resolve,reject)=>{doc.on('data',p=>chunks.push(p));doc.once('end',()=>resolve(Buffer.concat(chunks)));doc.once('error',reject);});
   let generatedCount=0;
   doc.on('pageAdded',()=>generatedCount++);
   const pieces=[];
   let current;
-  function face(text,b=false){return /^[\x20-\x7E]+$/.test(text)?'ReportLatin':b?bold:font;}
+  function face(text,b=false){return /^[\x20-\x7E]+$/.test(text)?(b?'ReportLatinBold':'ReportLatin'):b?bold:font;}
   function fresh(){
     signal?.throwIfAborted();doc.addPage();drawReportBadge(doc,52);
     doc.moveTo(52,88).lineTo(543,88).lineWidth(.7).strokeColor(rule).stroke();doc.y=105;
@@ -235,7 +235,7 @@ export async function renderAnnualEditorialReport({profile,language,source,chart
   }
   const count=output.getPageCount();
   if(map.get('summary').first!==2||map.get('contents').first!==3)throw new Error('The report opening pages could not be verified.');
-  const footer=await output.embedFont(StandardFonts.Helvetica);
+  const footer=await embedReportLatin(output);
   output.getPages().forEach((p,i)=>p.drawText(`Astrovaish · ${i+1} / ${count}`,{x:52,y:27,size:8,font:footer,color:rgb(.35,.39,.36)}));
   const contents=output.getPage(2);
   contents.node.set(PDFName.of('Annots'),output.context.obj(links.map(({x,w,y,end,page})=>output.context.register(output.context.obj({Type:'Annot',Subtype:'Link',Rect:[x,contents.getHeight()-end,x+w,contents.getHeight()-y],Border:[0,0,0],Dest:[output.getPage(page-1).ref,PDFName.of('Fit')]})))));

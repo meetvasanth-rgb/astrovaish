@@ -1,6 +1,6 @@
-import { registerReportBodyFonts, reportBodyFonts, writeReportText } from './report-body-fonts.mjs';
+import { embedReportLatin,registerReportBodyFonts, reportBodyFonts, writeReportText } from './report-body-fonts.mjs';
 import PDFKit from 'pdfkit';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument,  rgb } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startDivineDoshas, startDivineLife, startDivineMarriage, startDivineWealth, refreshDivineWealth, downloadDivineWealth } from './wealth-report.mjs';
@@ -94,7 +94,7 @@ function renderMatchingPages(doc,language,matching,{w,header,body,textHeight,add
     drawLine(y-4);
     body(title,y,12,ink,{width:titleWidth});
     body(status,y+1,11,tones[factor.status],{x:52+titleWidth+14,width:statusWidth});
-    doc.font('Helvetica-Bold').fontSize(11).fillColor(ink).text(score(factor),52+w-scoreWidth,y+1,{width:scoreWidth,align:'right'});
+    doc.font('ReportLatinBold').fontSize(11).fillColor(ink).text(score(factor),52+w-scoreWidth,y+1,{width:scoreWidth,align:'right'});
     doc.y = y+height;
   }
   drawLine(doc.y+4);
@@ -191,12 +191,11 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
       : matching && /\p{Script=Devanagari}/u.test(text) ? reportBodyFonts.hi : font;
     const textFont = (matching || annual || doshas || basic || regional) && /^[\x20-\x7E]+$/.test(text) ? reportBodyFonts.en : matchingFont;
     const headingFont = {
-      [reportBodyFonts.en]:'Helvetica-Bold',[reportBodyFonts.ta]:'TamilBold',
+      [reportBodyFonts.en]:'ReportLatinBold',[reportBodyFonts.ta]:'TamilBold',[reportBodyFonts.hi]:'ReportHindiBold',
       [reportBodyFonts.ml]:'MalayalamBold',[reportBodyFonts.te]:'TeluguBold'
     }[textFont];
     return doc.font(bold && headingFont ? headingFont : textFont).fontSize(size+fontIncrease);
   }
-  // Hind Guntur has a generous default line box which is larger than the printed type needs.
   const leading = (value,size,gap) => language==='te' && /\p{Script=Telugu}/u.test(value) ? gap-size*.4 : gap;
   function textHeight(value,size,{bold,width=w,lineGap=4}={}) {
     return bodyFont(value,size,bold).heightOfString(value,{width,lineGap:leading(value,size,lineGap)});
@@ -207,7 +206,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
   }
   function header(title) {
     if (basic || regional || annual) drawReportBadge(doc,52);
-    else doc.font('Helvetica-Bold').fontSize(11+fontIncrease).fillColor('#93632d').text('ASTROVAISH',52,55);
+    else doc.font('ReportLatinBold').fontSize(11+fontIncrease).fillColor('#93632d').text('ASTROVAISH',52,55);
     doc.moveTo(52,79).lineTo(52+w,79).strokeColor('#d9cebb').stroke();
     body(title,92,basic ? kundliType.pageTitle : 27,'#384a4e',{bold:Boolean(basic)});
   }
@@ -375,23 +374,33 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
   function addUpgradeButton(copy,title,link,price) {
     const effective = price?.offerPaise ?? price?.regularPaise;
     const hasPrice = effective>0;
-    const y = doc.y+12, height = hasPrice ? 60 : 38;
-    doc.roundedRect(52,y,w,height,7).fill('#10392f');
     const titleSize = basic?.chart ? kundliType.findingTitle : 13;
-    body(title,y+10,titleSize,'#ffffff',{align:'center',bold:Boolean(basic?.chart)});
+    const titleHeight=textHeight(title,titleSize,{width:w-24,lineGap:2,bold:Boolean(basic?.chart)});
+    const noteSize=basic?.chart ? kundliType.text : 9;
+    const noteHeight=hasPrice ? textHeight(copy.currentPrice,noteSize,{lineGap:4}) : 0;
+    doc.font('ReportLatinBold').fontSize(titleSize);
+    const priceHeight=hasPrice ? doc.currentLineHeight() : 0;
+    const height=Math.max(hasPrice ? 60 : 38,20+titleHeight+(hasPrice ? priceHeight+6 : 0));
+    // Keep the current price and its explanation together after font reflow.
+    if(doc.y+12+height+(hasPrice ? 5+noteHeight : 0)>doc.page.maxY()){
+      doc.addPage();header(title);
+    }
+    const y=doc.y+12,priceY=y+10+titleHeight+6;
+    doc.roundedRect(52,y,w,height,7).fill('#10392f');
+    body(title,y+10,titleSize,'#ffffff',{x:64,width:w-24,lineGap:2,align:'center',bold:Boolean(basic?.chart)});
     if (hasPrice) {
       const current = rupees.format(effective/100);
       const original = price.regularPaise>effective ? rupees.format(price.regularPaise/100) : '';
-      doc.font('Hindi').fontSize(titleSize);
+      doc.font('ReportLatinBold').fontSize(titleSize);
       const gap = original ? 13 : 0;
       const originalWidth = doc.widthOfString(original);
       const center = (doc.page.width-originalWidth-gap-doc.widthOfString(current))/2;
       if (original) {
-        doc.fillColor('#e2d5bf').text(original,center,y+33,{lineBreak:false});
-        doc.moveTo(center,y+41).lineTo(center+originalWidth,y+41).strokeColor('#e2d5bf').stroke();
+        doc.fillColor('#e2d5bf').text(original,center,priceY,{lineBreak:false});
+        doc.moveTo(center,priceY+titleSize*.6).lineTo(center+originalWidth,priceY+titleSize*.6).strokeColor('#e2d5bf').stroke();
       }
-      doc.fillColor('#ffffff').text(current,center+originalWidth+gap,y+33,{lineBreak:false});
-      body(copy.currentPrice,y+height+5,basic?.chart ? kundliType.text : 9,'#596460',{align:'center'});
+      doc.fillColor('#ffffff').text(current,center+originalWidth+gap,priceY,{lineBreak:false});
+      body(copy.currentPrice,y+height+5,noteSize,'#596460',{lineGap:4,align:'center'});
     }
     doc.link(52,y,w,height,link);
   }
@@ -440,7 +449,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
     if (matching) {
       const mark = fileURLToPath(new URL('./public/astrovaish-deepam-favicon.png',import.meta.url));
       doc.image(mark,52,48,{width:34,height:34});
-      doc.font('Times-Bold').fontSize(18).fillColor('#10392f').text('Astrovaish',91,56);
+      doc.font('ReportLatinBold').fontSize(18).fillColor('#10392f').text('Astrovaish',91,56);
       doc.moveTo(52,92).lineTo(52+w,92).strokeColor('#d9cebb').stroke();
       body(report.titles[lang],103,27);
       body(poruthamCopy[language].method,doc.y+9,12,'#93632d');
@@ -454,7 +463,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
     const x = (doc.page.width-image.width*scale)/2, y = doc.y + 20;
     doc.image(image,x,y,{width:image.width*scale,height});
     if (artCredits[art]) {
-      doc.font('Helvetica').fontSize(8+fontIncrease).fillColor('#596460')
+      doc.font('ReportLatin').fontSize(8+fontIncrease).fillColor('#596460')
         .text(artCredits[art],52,y+height+10,{width:w,align:'center'});
     } else {
       doc.y = y + height;
@@ -514,7 +523,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
         doc.moveTo(52,y-4).lineTo(52+w,y-4).strokeColor('#e6ddcd').stroke();
         body(factor.title,y,12,'#384a4e',{width:w-90});
         const labelBottom = doc.y;
-        doc.font('Helvetica-Bold').fontSize(12).fillColor('#285d58').text(points(factor),52+w-82,y,
+        doc.font('ReportLatinBold').fontSize(12).fillColor('#285d58').text(points(factor),52+w-82,y,
           {width:82,align:'right'});
         doc.y = Math.max(doc.y,labelBottom,y+22);
       }
@@ -633,7 +642,7 @@ async function illustratedPages(type, profile, language, {matching,moon,annual,d
       const caption = photo.caption[language];
       const centered = {width:photoColumn,align:'center',lineGap:1};
       body(caption,y+photoHeight+4,9,'#384a4e',{...centered,x:photoX});
-      doc.font('Helvetica').fontSize(8).fillColor('#596460')
+      doc.font('ReportLatin').fontSize(8).fillColor('#596460')
         .text(photo.photographer,photoX,doc.y+2,{...centered,link:photo.source})
         .text(photo.license,photoX,doc.y+1,{...centered,link:photo.licenseUrl});
       const resized = doshaLabels.resizedPhoto;
@@ -811,7 +820,7 @@ async function createMatchingReport(source,profile,layout,language,{signal,key,f
   for (const page of await output.copyPages(supporting,supporting.getPageIndices())) output.addPage(page);
   output.setCreator('Astrovaish');
   output.setProducer('Astrovaish');
-  const font = await output.embedFont(StandardFonts.Helvetica);
+  const font = await embedReportLatin(output);
   const pages = output.getPages();
   pages.forEach((page,index)=>{
     const text = `${index+1} / ${pages.length}`;

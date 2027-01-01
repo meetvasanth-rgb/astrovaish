@@ -1,3 +1,4 @@
+import {registerReportBodyFonts} from './report-body-fonts.mjs';
 import { makeVedicChartPages } from './vedic-chart-addon.mjs';
 import {hindiPlanets,hindiSigns} from './kundli-hindi.mjs';
 import PDFKit from 'pdfkit';
@@ -15,6 +16,7 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa,chapt
   const ta=language==='ta', hi=language==='hi';
   const local=(english,tamil,hindi)=>hi?hindi:ta?tamil:english;
   const doc=new PDFKit({size:'A4',margin:0,autoFirstPage:false,bufferPages:true,info:{Title:`${name} · Astrovaish`}});
+  registerReportBodyFonts(doc);
   const result=[];
   doc.on('data',chunk=>result.push(chunk));
   const completed=new Promise((resolve,reject)=>{
@@ -30,7 +32,7 @@ function drawPages({language,name,birth,chart,schedule,translation,navamsa,chapt
   }
   const margin=55, width=595.28-2*margin;
   const bodyGap=spacedLayout?5:3;
-  const normal=local('Helvetica','Tamil','Hindi'), bold=local('Helvetica-Bold','TamilBold','Hindi');
+  const normal=local('ReportLatin','Tamil','Hindi'), bold=local('ReportLatinBold','TamilBold','Hindi');
   const small=(text,x,y,opts={})=>doc.font(opts.bold?bold:normal).fontSize(opts.size||10)
     .fillColor(opts.color||ink).text(text,x,y,{width:opts.width||width,align:opts.align||'left',lineGap:opts.lineGap??3});
   const ruleAt=y=>doc.moveTo(margin,y).lineTo(margin+width,y).lineWidth(.65).stroke(rule);

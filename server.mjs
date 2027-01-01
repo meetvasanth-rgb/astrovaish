@@ -47,7 +47,8 @@ const endpointNames = [
   'current_vdasha', 'major_vdasha', 'shadbala', 'bhavabala', 'sarvashtak',
   'kp_planets', 'kp_house_cusps', 'major_yogini_dasha', 'simple_manglik', 'kalsarpa_details'
 ];
-const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.svg':'image/svg+xml', '.json':'application/json; charset=utf-8' };
+const assetTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.svg':'image/svg+xml', '.json':'application/json; charset=utf-8', '.woff2':'font/woff2' };
+const siteFonts = new Set(['DMSans','DMSans-Italic','NotoSansTamil-Regular','NotoSansTamil-Medium','NotoSansTamil-Bold','NotoSansDevanagari','Manjari-Regular','Manjari-Bold','HindGuntur-Medium','HindGuntur-Bold'].map(name=>`/fonts/${name}.woff2`));
 const siteArtwork = new Set(['/astrovaish-deepam-logo.webp','/astrovaish-deepam-favicon.png','/astrovaish-apple-touch-icon.png','/astrovaish-checkout-logo.png','/astrovaish-mark.svg','/site-celestial-atlas.webp','/site-sage.webp','/site-rishi-hero.webp','/site-ganesha.webp','/site-shiva.webp','/site-forecasts.webp','/site-tarot.webp','/site-rishi.webp','/site-meera.webp','/site-arjun.webp','/site-lakshmi.webp','/site-ananya.webp']);
 const sitePages = new Map([
   ...['/', '/index.html', '/onboarding', '/reports', '/chat', '/predictions', '/profile', '/settings'].map(route => [route, 'index.html']),
@@ -2504,11 +2505,11 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       }
     }
     const isArtwork = ['/audio/meera-ringback.wav','/audio/meera-hold.wav','/audio/meera-hold.mp3','/audio/astrovaish-call-hold.mp3'].includes(pathname) || siteArtwork.has(pathname) || /^\/mantras\/[0-6]\.mp3$/.test(pathname);
-    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/site-motion.js', '/site-motion.css', '/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !siteFonts.has(pathname) && !speechAssets.has(pathname) && !['/fonts.css', '/site-motion.js', '/site-motion.css', '/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
     const filename = sitePages.get(pathname) ?? pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
-      res.writeHead(200, { 'Content-Type': speechAssets.get(pathname) ?? assetTypes[path.extname(filename)], 'Cache-Control': isArtwork ? 'public, max-age=86400' : 'no-store' });
+      res.writeHead(200, { 'Content-Type': speechAssets.get(pathname) ?? assetTypes[path.extname(filename)], 'Cache-Control': isArtwork || siteFonts.has(pathname) ? 'public, max-age=86400' : 'no-store' });
       res.end(data);
     } catch { send(res, 404, { error: 'Not found.' }); }
   });

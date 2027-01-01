@@ -159,7 +159,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   const addText=(value,x,y,size=11,bold=false,w=bodyWidth)=>doc.font(bold?'Bold':reportBodyFonts.ta).fontSize(size).fillColor(bold?brown:ink).text(value,x,y,{width:w,lineGap:4});
   const footer=()=>{
     doc.moveTo(57,height-44).lineTo(width-57,height-44).lineWidth(.7).strokeColor('#000000').stroke();
-    doc.font('Times-Roman').fontSize(7).fillColor('#262626').text('Astrovaish',57,height-40);
+    doc.font('ReportLatin').fontSize(7).fillColor('#262626').text('Astrovaish',57,height-40);
   };
   const chapter=title=>{
     doc.addPage();
@@ -190,7 +190,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
     }
     const [credit,archiveFile]=artSources[file];
     const creditY=y+imageHeight+8;
-    const caption=doc.font('Times-Roman').fontSize(8).fillColor(brown);
+    const caption=doc.font('ReportLatin').fontSize(8).fillColor(brown);
     if(file==='temple-banner'){
       caption.text(credit,left,creditY,{
         width:bodyWidth,align:'center',link:'https://commons.wikimedia.org/wiki/File:'+archiveFile
@@ -247,7 +247,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   footer();
 
   doc.addPage();
-  doc.font('Times-Bold').fontSize(21).fillColor(brown).text('Astrovaish Full Horoscope',left,130,{width:bodyWidth,align:'center'});
+  doc.font('ReportLatinBold').fontSize(21).fillColor(brown).text('Astrovaish Full Horoscope',left,130,{width:bodyWidth,align:'center'});
   addText(profile.name,left,165,11,true);
   const {birth}=profile;
   addText(`${birth.day}/${birth.month}/${birth.year}  ·  ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}  ·  ${birth.place}`,left,195,9);
@@ -262,7 +262,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
     let y=280;
     const x=left+column*(bodyWidth/2+12);
     for(let i=start;i<end;i++){
-      doc.font('Times-Bold').fontSize(10).fillColor(gold).text(String(i+1).padStart(2,'0'),x,y+2,{width:23});
+      doc.font('ReportLatinBold').fontSize(10).fillColor(gold).text(String(i+1).padStart(2,'0'),x,y+2,{width:23});
       addText(contents[i],x+24,y,10,false,bodyWidth/2-37);
       y=doc.y+9;
     }
@@ -277,7 +277,7 @@ export async function reviseDivineLife(bytes,profile,{now=Date.now(),signal,veri
   doc.roundedRect(24,24,width-48,height-48,10).lineWidth(0.8).strokeColor('#E8DCCB').stroke();
   const bannerWidth=Math.min(334,bodyWidth-56);
   addArt('full-horoscope',56,bannerWidth,149);
-  doc.font('Times-Bold').fontSize(23).fillColor(brown).text('Astrovaish Full Horoscope',left,doc.y+18,{width:bodyWidth,align:'center'});
+  doc.font('ReportLatinBold').fontSize(23).fillColor(brown).text('Astrovaish Full Horoscope',left,doc.y+18,{width:bodyWidth,align:'center'});
   doc.font('Bold').fontSize(16).fillColor(brown).text(profile.name,left+18,doc.y+18,{width:bodyWidth-36,align:'center',lineGap:4});
   doc.font(reportBodyFonts.ta).fontSize(10).fillColor(ink)
     .text(`${label(Date.UTC(birth.year,birth.month-1,birth.day))} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')}`,

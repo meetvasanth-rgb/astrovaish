@@ -1,3 +1,4 @@
+import {registerReportBodyFonts} from './report-body-fonts.mjs';
 import PDFDocument from 'pdfkit/js/pdfkit.standalone.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -403,7 +404,7 @@ export function decisionReadings(analysis, language='en', claude=null) {
 
 function englishContentPage(doc){
   doc.addPage().rect(0,0,595.28,841.89).fill(C.white);
-  doc.fillColor(C.gold).font('Helvetica-Bold').fontSize(9).text('ASTROVAISH · RAHU–KETU TRANSIT',46,40,{characterSpacing:1.1});
+  doc.fillColor(C.gold).font('ReportLatinBold').fontSize(9).text('ASTROVAISH · RAHU–KETU TRANSIT',46,40,{characterSpacing:1.1});
   doc.moveTo(46,59).lineTo(549,59).strokeColor(C.line).stroke();
   doc.y=78;doc._englishContentStarted=true;
 }
@@ -411,20 +412,20 @@ const CHART_SIZE = 240;
 
 function page(doc,title,intro='',sectionBodyHeight=126){
   if(!doc._englishContentStarted)englishContentPage(doc);else doc.y+=14;
-  doc.font('Times-Bold').fontSize(23);
+  doc.font('ReportLatinBold').fontSize(23);
   const titleHeight=doc.heightOfString(title,{width:503});
-  doc.font('Helvetica').fontSize(10);
+  doc.font('ReportLatin').fontSize(10);
   const introHeight=intro?doc.heightOfString(intro,{width:503,lineGap:4}):0;
   if(doc.y+titleHeight+introHeight+sectionBodyHeight+30>735)englishContentPage(doc);
-  doc.fillColor(C.ink).font('Times-Bold').fontSize(23).text(title,46,doc.y,{width:503});
+  doc.fillColor(C.ink).font('ReportLatinBold').fontSize(23).text(title,46,doc.y,{width:503});
   doc.moveTo(46,doc.y+4).lineTo(549,doc.y+4).strokeColor(C.gold).stroke();
   doc.y+=14;
-  if(intro){doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(intro,46,doc.y,{width:503,lineGap:4});doc.y+=9;}
+  if(intro){doc.fillColor(C.muted).font('ReportLatin').fontSize(10).text(intro,46,doc.y,{width:503,lineGap:4});doc.y+=9;}
 }
 function measureCard(doc,title,text,language){
   const tamil=language==='ta';
-  const bodyFont=tamil?'Tamil':'Helvetica';
-  const titleFont=tamil?'TamilBold':'Helvetica-Bold';
+  const bodyFont=tamil?'Tamil':'ReportLatin';
+  const titleFont=tamil?'TamilBold':'ReportLatinBold';
   const bodySize=tamil?9.5:10;
   const titleSize=tamil?11:12;
   doc.font(titleFont).fontSize(titleSize);
@@ -443,12 +444,12 @@ function card(doc,title,text,tone=C.pale,link=null,language='en'){
   doc.y=y+h+8;
 }
 function factRow(doc,label,value){
-  doc.font('Helvetica').fontSize(10);
+  doc.font('ReportLatin').fontSize(10);
   const height=Math.max(32,doc.heightOfString(clean(value),{width:310})+12);
   if(doc.y+height>735)englishContentPage(doc);
   const y=doc.y;
-  doc.fillColor(C.muted).font('Helvetica-Bold').fontSize(9).text(label.toUpperCase(),54,y,{width:175});
-  doc.fillColor(C.ink).font('Helvetica').fontSize(10).text(clean(value),230,y,{width:310});
+  doc.fillColor(C.muted).font('ReportLatinBold').fontSize(9).text(label.toUpperCase(),54,y,{width:175});
+  doc.fillColor(C.ink).font('ReportLatin').fontSize(10).text(clean(value),230,y,{width:310});
   doc.moveTo(52,y+height-8).lineTo(540,y+height-8).strokeColor(C.line).stroke();doc.y=y+height;
 }
 function writeDecisionReadings(doc,analysis,language='en',claude=null){
@@ -475,8 +476,8 @@ function writeDecisionReadings(doc,analysis,language='en',claude=null){
 
 function writeClaudeAnswer(doc,title,[outlook,opportunity,practical],basis,tone,language){
   const tamil=language==='ta';
-  const bold=tamil?'TamilBold':'Helvetica-Bold';
-  const body=tamil?'Tamil':'Helvetica';
+  const bold=tamil?'TamilBold':'ReportLatinBold';
+  const body=tamil?'Tamil':'ReportLatin';
   const newPage=tamil?taContentPage:englishContentPage;
   const bodyOptions={width:465,lineGap:4};
   card(doc,title,[basis,outlook].filter(Boolean).join('\n\n'),tone,null,language);
@@ -504,7 +505,7 @@ function writeClaudeAnswer(doc,title,[outlook,opportunity,practical],basis,tone,
 }
 function chart(doc,placements,subtitle,x,y,language='en'){
   const tamil=language==='ta';
-  const bold=tamil?'TamilBold':'Helvetica-Bold';
+  const bold=tamil?'TamilBold':'ReportLatinBold';
   const size=CHART_SIZE/4;
   const cells=[['Pisces',0,0],['Aries',1,0],['Taurus',2,0],['Gemini',3,0],['Aquarius',0,1],['Cancer',3,1],['Capricorn',0,2],['Leo',3,2],['Sagittarius',0,3],['Scorpio',1,3],['Libra',2,3],['Virgo',3,3]];
   const occupants=new Map();
@@ -516,7 +517,7 @@ function chart(doc,placements,subtitle,x,y,language='en'){
     doc.fillColor(C.teal).font(bold).fontSize(8).text((occupants.get(sign)||[]).join(' · '),cx+4,cy+21,{width:size-8,align:'center',lineGap:2});
   }
   doc.rect(x+size,y+size,size*2,size*2).fillAndStroke(C.pale,C.gold);
-  doc.fillColor(C.ink).font(tamil?'TamilBold':'Times-Bold').fontSize(tamil?11:15).text(subtitle,x+size+5,y+size+48,{width:size*2-10,align:'center'});
+  doc.fillColor(C.ink).font(tamil?'TamilBold':'ReportLatinBold').fontSize(tamil?11:15).text(subtitle,x+size+5,y+size+48,{width:size*2-10,align:'center'});
 }
 function placementLine(label,p){return `${label} is in ${clean(p.sign)} at ${degreeText(p.degree)}, ${clean(p.nakshatra)} Nakshatra${p.pada?`, Pada ${p.pada}`:''}. It occupies House ${clean(p.moonHouse)} from the Moon and House ${clean(p.ascendantHouse)} from the Ascendant.`;}
 
@@ -608,10 +609,10 @@ function writeChartOpening(doc, name, birth, analysis, language){
   fact(doc,word('Ayanamsa','அயனாம்சம்'),word('Lahiri / Chitra Paksha','லஹிரி / சித்ர பக்ஷம்'));
   const birthY=doc.y+12;
   chart(doc,markers(birthPlanets),word('Natal chart','ஜென்ம ஜாதகம்'),46,birthY,language);
-  doc.fillColor(C.teal).font(tamil?'TamilBold':'Helvetica-Bold').fontSize(11)
+  doc.fillColor(C.teal).font(tamil?'TamilBold':'ReportLatinBold').fontSize(11)
     .text(word('Birth placements','பிறப்பின் கிரக நிலைகள்'),309,birthY+2,{width:235});
   const chartList=birthPlanets.map(({name,sign:placement})=>`${labels[name]} · ${name==='Ascendant'?word('Ascendant','லக்னம்'):planet(name)} – ${sign(placement)}`);
-  doc.fillColor(C.ink).font(tamil?'Tamil':'Helvetica').fontSize(9)
+  doc.fillColor(C.ink).font(tamil?'Tamil':'ReportLatin').fontSize(9)
     .text(chartList.join('\n'),309,doc.y+8,{width:235,lineGap:5});
   doc.image(GANESHA,462,doc.y+12,{fit:[72,72],align:'center'});
 
@@ -629,13 +630,13 @@ function writeChartOpening(doc, name, birth, analysis, language){
     `${planet(name)}: ${sign(node.sign)} · சந்திர ராசியிலிருந்து ${clean(node.moonHouse)}ஆம் பாவம், லக்னத்திலிருந்து ${clean(node.ascendantHouse)}ஆம் பாவம்`);
   const dasha=(analysis.dasha??[]).map((item,i)=>`${word(['Mahadasha','Antardasha','Pratyantardasha'][i],['மகாதசை','அந்தர்தசை','பிரத்யந்தர்தசை'][i])} · ${planet(item.name)}\n${date(item.start)} – ${date(item.end)}`);
   const x=309, textWidth=235;
-  doc.fillColor(C.teal).font(tamil?'TamilBold':'Helvetica-Bold').fontSize(11)
+  doc.fillColor(C.teal).font(tamil?'TamilBold':'ReportLatinBold').fontSize(11)
     .text(word('Transit placements','பெயர்ச்சி நிலைகள்'),x,transitY+2,{width:textWidth});
-  doc.fillColor(C.ink).font(tamil?'Tamil':'Helvetica').fontSize(9)
+  doc.fillColor(C.ink).font(tamil?'Tamil':'ReportLatin').fontSize(9)
     .text([nodeLine('Rahu',analysis.rahu),nodeLine('Ketu',analysis.ketu)].join('\n\n'),x,doc.y+6,{width:textWidth,lineGap:3});
-  doc.fillColor(C.teal).font(tamil?'TamilBold':'Helvetica-Bold').fontSize(11)
+  doc.fillColor(C.teal).font(tamil?'TamilBold':'ReportLatinBold').fontSize(11)
     .text(word('Dasha at the start of the cycle','பெயர்ச்சி தொடக்கத் தசைகள்'),x,doc.y+10,{width:textWidth});
-  doc.fillColor(C.ink).font(tamil?'Tamil':'Helvetica').fontSize(9)
+  doc.fillColor(C.ink).font(tamil?'Tamil':'ReportLatin').fontSize(9)
     .text(dasha.join('\n\n')||word('Details unavailable','விவரம் கிடைக்கவில்லை'),x,doc.y+6,{width:textWidth,lineGap:3});
   doc.y=Math.max(doc.y,transitY+CHART_SIZE)+12;
   if(period?.stages?.length){
@@ -651,6 +652,7 @@ function writeChartOpening(doc, name, birth, analysis, language){
 
 async function buildTamilRahuKetuPdf({name,birth,analysis,claude}){
   const doc=new PDFDocument({size:'A4',margin:46,bufferPages:true,autoFirstPage:false,info:{Title:`${name} - ராகு கேது பெயர்ச்சி அறிக்கை`,Author:'Astrovaish'}});
+  registerReportBodyFonts(doc);
   doc.registerFont('Tamil',TAMIL_REGULAR);doc.registerFont('TamilBold',TAMIL_BOLD);
   const chunks=[];doc.on('data',c=>chunks.push(c));const done=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
   const rh=taHouse(analysis.rahu.house),kh=taHouse(analysis.ketu.house),period=analysis.cycle?.selected;
@@ -720,18 +722,19 @@ async function buildTamilRahuKetuPdf({name,birth,analysis,claude}){
 export async function buildRahuKetuPdf({name,birth,analysis,language='en',claude=null}){
   if(language==='ta')return buildTamilRahuKetuPdf({name,birth,analysis,claude});
   const doc=new PDFDocument({size:'A4',margin:46,bufferPages:true,autoFirstPage:false,info:{Title:`${name} - Rahu Ketu Transit Report`,Author:'Astrovaish'}});
+  registerReportBodyFonts(doc);
   const chunks=[];doc.on('data',c=>chunks.push(c));const done=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
   const rh=houseText(analysis.rahu.house),kh=houseText(analysis.ketu.house),axis=axisText(analysis.rahu.house,analysis.ketu.house);
 
   if(claude)writeChartOpening(doc,name,birth,analysis,'en');
   else {
     doc.addPage().rect(0,0,595.28,841.89).fill(C.white);doc.roundedRect(25,25,545,792,14).strokeColor(C.gold).stroke();
-    doc.fillColor(C.gold).font('Helvetica-Bold').fontSize(12).text('ASTROVAISH',46,52,{characterSpacing:3});
-    doc.fillColor(C.ink).font('Times-Bold').fontSize(39).text('Rahu–Ketu',46,142);doc.fillColor(C.gold).font('Times-Italic').fontSize(28).text('Personal Transit Guide',46,194);
-    doc.image(GANESHA,304,82,{fit:[225,350]});doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(18).text(name,46,312,{width:245});
-    doc.fillColor(C.muted).font('Helvetica').fontSize(10).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,345,{width:245,lineGap:4});
-    doc.roundedRect(46,662,503,78,8).fill(C.mint);doc.fillColor(C.teal).font('Helvetica-Bold').fontSize(11).text(analysis.cycle?.selected?`${reportDate(analysis.cycle.selected.start).toUpperCase()} – ${reportDate(analysis.cycle.selected.end).toUpperCase()}`:`CALCULATED FOR ${analysis.asOf}`,62,680,{width:465});doc.fillColor(C.ink).font('Helvetica').fontSize(9).text('Verified Vedic calculations · original plain-language interpretation by Astrovaish',62,710,{width:465});
-    doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('Astrology is interpretive. Use this guide for reflection, never as medical, legal or financial advice.',46,766,{width:500});
+    doc.fillColor(C.gold).font('ReportLatinBold').fontSize(12).text('ASTROVAISH',46,52,{characterSpacing:3});
+    doc.fillColor(C.ink).font('ReportLatinBold').fontSize(39).text('Rahu–Ketu',46,142);doc.fillColor(C.gold).font('ReportLatinItalic').fontSize(28).text('Personal Transit Guide',46,194);
+    doc.image(GANESHA,304,82,{fit:[225,350]});doc.fillColor(C.ink).font('ReportLatinBold').fontSize(18).text(name,46,312,{width:245});
+    doc.fillColor(C.muted).font('ReportLatin').fontSize(10).text(`${birth.day}/${birth.month}/${birth.year} · ${String(birth.hour).padStart(2,'0')}:${String(birth.min).padStart(2,'0')} · ${clean(birth.place)}`,46,345,{width:245,lineGap:4});
+    doc.roundedRect(46,662,503,78,8).fill(C.mint);doc.fillColor(C.teal).font('ReportLatinBold').fontSize(11).text(analysis.cycle?.selected?`${reportDate(analysis.cycle.selected.start).toUpperCase()} – ${reportDate(analysis.cycle.selected.end).toUpperCase()}`:`CALCULATED FOR ${analysis.asOf}`,62,680,{width:465});doc.fillColor(C.ink).font('ReportLatin').fontSize(9).text('Verified Vedic calculations · original plain-language interpretation by Astrovaish',62,710,{width:465});
+    doc.fillColor(C.muted).font('ReportLatin').fontSize(8).text('Astrology is interpretive. Use this guide for reflection, never as medical, legal or financial advice.',46,766,{width:500});
   }
 
   writeDecisionReadings(doc,analysis,'en',claude);
@@ -791,6 +794,6 @@ export async function buildRahuKetuPdf({name,birth,analysis,language='en',claude
   card(doc,'Source and method',`Positions use the submitted birth data and Lahiri ayanamsa. Astrovaish counted whole-sign houses from the birth Moon and Ascendant. ${claude?'Claude wrote the question-by-question interpretations from those facts.':'Astrovaish wrote the interpretation from those facts.'}`);card(doc,'Consistency check',`Rahu and Ketu must be opposite. Their Moon houses here are ${clean(analysis.rahu.moonHouse)} and ${clean(analysis.ketu.moonHouse)}; their Ascendant houses are ${clean(analysis.rahu.ascendantHouse)} and ${clean(analysis.ketu.ascendantHouse)}. The report refuses to invent a missing placement.`);card(doc,'Nakshatra and pada','The zodiac is divided into 27 Nakshatras and each into four padas. Astrovaish derives these deterministically from verified sidereal longitude.');card(doc,'Limits','This report does not guarantee events, calculate personal wealth, diagnose health, replace professional advice or claim one transit overrides the complete horoscope.');
 
   const range=doc.bufferedPageRange();
-  for(let p=range.start;p<range.start+range.count;p++){doc.switchToPage(p);if(p===0&&!claude)continue;doc.moveTo(46,760).lineTo(549,760).strokeColor(C.line).stroke();doc.fillColor(C.muted).font('Helvetica').fontSize(8).text('ASTROVAISH · PERSONAL RAHU–KETU GUIDE',46,771);doc.text(`${p+1} / ${range.count}`,490,771,{width:50,align:'right'});}
+  for(let p=range.start;p<range.start+range.count;p++){doc.switchToPage(p);if(p===0&&!claude)continue;doc.moveTo(46,760).lineTo(549,760).strokeColor(C.line).stroke();doc.fillColor(C.muted).font('ReportLatin').fontSize(8).text('ASTROVAISH · PERSONAL RAHU–KETU GUIDE',46,771);doc.text(`${p+1} / ${range.count}`,490,771,{width:50,align:'right'});}
   doc.end();return done;
 }
