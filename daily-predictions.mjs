@@ -178,6 +178,20 @@ export async function predictionTimings(window, location, system = 'choghadiya')
   return timings.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
+export async function predictionPanchang(window,location,{env=process.env,fetchImpl=fetch}={}) {
+  const params=prokeralaBirthParams({...forecastTransitInput(window.start,window.timeZone),lat:location.lat,lon:location.lon});
+  const {data}=await prokeralaGet('astrology/panchang',params,env,fetchImpl);
+  const instant=Date.parse(params.datetime);
+  const select=rows=>{
+    const row=Array.isArray(rows)&&rows.find(row=>typeof row.name==='string'&&row.name.length<100&&Date.parse(row.start)<=instant&&instant<=Date.parse(row.end));
+    if(!row)throw new Error('The daily Panchang is temporarily unavailable.');
+    return{name:row.name,start:row.start,end:row.end,...(typeof row.paksha==='string'?{paksha:row.paksha}:{})};
+  };
+  const sunrise=data?.sunrise,sunset=data?.sunset;
+  if(!Number.isFinite(Date.parse(sunrise))||!(Date.parse(sunset)>Date.parse(sunrise)))throw new Error('The daily Panchang is temporarily unavailable.');
+  return{sunrise,sunset,reference:params.datetime,tithi:select(data.tithi),nakshatra:select(data.nakshatra)};
+}
+
 // Daylight eighths, indexed by the weekday of sunrise from Sunday to Saturday.
 const SOUTH_INDIAN_DAY_PERIODS = [
   ['rahu',[8,2,7,5,6,4,3]],

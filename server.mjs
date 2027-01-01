@@ -32,7 +32,7 @@ import { asksForDashaTiming, astrovaishAstrologers, isAiSpecialist, isAstrovaish
 import { prokeralaBirthParams, prokeralaConfigured, prokeralaGet, prokeralaNodeCycle, prokeralaPlanetRows, TransitProviderUnavailable } from './prokerala.mjs';
 import { dashaForRahuKetuStart, fallbackNatalRows, fallbackRahuKetuCycle } from './rahu-ketu-calculations.mjs';
 import { dashaDate, explainSavedReport, meeraCalendarDay, saveReportChatTurn } from './ai-chat.mjs';
-import { personalizedPredictionCopy, predictionDetails, predictionTimings, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
+import { personalizedPredictionCopy, predictionDetails, predictionTimings, predictionPanchang, predictionWindow, southIndianDayPeriods, timingsOnLocalDate } from './daily-predictions.mjs';
 import { buildChartForecast, checkedForecastSummary, completeAnnualSections, forecastInterpretationPrompt, forecastTransitInput, forecastWindow, numerologySummary } from './chart-forecast.mjs';
 import { divineWealthConfigured, downloadDivineWealth, refreshDivineWealth, startDivineWealth } from './wealth-report.mjs';
 import { divineMatchingConfigured, matchingPeople } from './divine-matching.mjs';
@@ -2208,9 +2208,10 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       }
     }
     if (req.method === 'POST' && pathname === '/api/predictions/timings') {
-      let window, location, system;
+      let window, location, system, includeSummary=false;
       try {
         const payload = await readJson(req,4096);
+        includeSummary=payload.summary===true;
         const profile = currentUser && !payload.location ? await loadBirthProfile(currentUser.id) : null;
         const preferences = currentUser ? await loadPreferences(currentUser.id) : null;
         const layout = currentUser ? preferences?.chartLayout : payload.chartLayout;
@@ -2247,7 +2248,8 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
         const periods = timingsOnLocalDate(window,earlier,timings);
         if (!periods.length) throw new Error('Local timings are temporarily unavailable.');
         const dayPeriods = system === 'gowri-nalla-neram' ? southIndianDayPeriods(window,timings) : undefined;
-        return send(res,200,{date,timeZone:window.timeZone,place:location.place || window.timeZone,timings:periods,system,dayPeriods});
+        const panchang=includeSummary?await cachedSavedForecast(JSON.stringify(['public-panchang',date,window.timeZone,location.lat,location.lon]),()=>predictionPanchang(window,location),gowriTimingCache).then(result=>result.data).catch(()=>null):undefined;
+        return send(res,200,{date,timeZone:window.timeZone,place:location.place || window.timeZone,timings:periods,system,dayPeriods,...(includeSummary?{panchang}: {})});
       } catch {
         return send(res,503,{error:'Local timings are temporarily unavailable.'});
       } finally {
