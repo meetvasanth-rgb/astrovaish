@@ -9,15 +9,15 @@
   <link rel="stylesheet" href="/otp.css?v=15">
   <link rel="stylesheet" href="/site.css?v=88">
   <link rel="stylesheet" href="/predictions.css?v=14">
-  <link rel="stylesheet" href="/site-motion.css?v=5">
+  <link rel="stylesheet" href="/site-motion.css?v=6">
   <link rel="stylesheet" href="/temple-gallery.css?v=2">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
   <script src="/site-loading.js?v=1" defer></script>
   <script src="/app-shell.js?v=2" defer></script>
-  <script src="/home-gallery.js?v=16" defer></script>
+  <script src="/home-gallery.js?v=17" defer></script>
   <script src="/reply-report.js" defer></script>
-  <script src="/app-language.js?v=31" defer></script>
+  <script src="/app-language.js?v=32" defer></script>
   <script src="/report-view.js?v=6" defer></script>
   <script src="/wallet.js?v=5" defer></script>
   <script src="/app-otp.js?v=99" defer></script>
@@ -26,9 +26,9 @@
   <script src="/predictions.js?v=19" defer></script>
   <script src="/site-motion.js?v=6" defer></script>
   <script src="/temple-gallery.js?v=2" defer></script>
-  <link rel="stylesheet" href="/launch-readiness.css?v=3">
+  <link rel="stylesheet" href="/launch-readiness.css?v=4">
   <script src="/launch-readiness.js?v=1" defer></script>
-  <script src="/birth-reports-redesign.js?v=3" defer></script>
+  <script src="/birth-reports-redesign.js?v=4" defer></script>
   <script src="/family-charts.js?v=1" defer></script>
 </head>
 <body class="product-site motion-site">
@@ -76,31 +76,24 @@
             <div class="hero-chart-sticker" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none"><rect x="2" y="2" width="92" height="92" rx="5"/><path d="M25 2v92M71 2v92M2 25h92M2 71h92M48 2v23M48 71v23M2 48h23M71 48h23"/></svg><span>ॐ</span></div>
             <div id="home-hero-slides" role="group" aria-label="Devotional artwork" tabindex="0">
               <figure class="home-devotional-slide home-devotional-perumal" data-hero-slide>
-                <img src="/devotional/perumal.webp" width="960" height="1280" data-devotional-art="perumal" fetchpriority="high" alt="">
+                <img src="/site-perumal-portrait.webp" width="768" height="960" fetchpriority="high" alt="">
                 <figcaption>
                   <span id="devotional-perumal">Perumal</span>
                   <a class="home-slide-action" href="/reports?report=vedic-life"><span>View full horoscope</span><span aria-hidden="true">→</span></a>
                 </figcaption>
               </figure>
               <figure class="home-devotional-slide home-devotional-shiva" data-hero-slide hidden>
-                <img src="/devotional/arunachaleswarar.webp" width="960" height="1280" data-devotional-art="arunachaleswarar" loading="lazy" decoding="async" alt="">
+                <img src="/site-arunachaleswarar.webp" width="768" height="960" alt="">
                 <figcaption>
                   <span id="devotional-shiva">Arunachaleswarar</span>
                   <a class="home-slide-action" href="/chat?astrologer=meera"><span>Chat with Meera</span><span aria-hidden="true">→</span></a>
                 </figcaption>
               </figure>
               <figure class="home-devotional-slide home-devotional-ganesha" data-hero-slide hidden>
-                <img src="/site-ganesha.webp" width="1536" height="1024" data-devotional-art="vinayagar" loading="lazy" decoding="async" fetchpriority="low" alt="">
+                <img src="/site-ganesha-colour.webp?v=2" width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low" alt="">
                 <figcaption>
                   <span id="devotional-ganesha">Vinayagar</span>
                   <a class="home-slide-action" href="/reports?report=horoscope-2027"><span>Explore 2027 horoscope</span><span aria-hidden="true">→</span></a>
-                </figcaption>
-              </figure>
-              <figure class="home-devotional-slide" data-hero-slide hidden>
-                <img src="/devotional/guruvayur-kannan.webp" width="960" height="1280" data-devotional-art="guruvayur" loading="lazy" decoding="async" fetchpriority="low" alt="">
-                <figcaption>
-                  <span id="devotional-kannan">Guruvayur Kannan</span>
-                  <a class="home-slide-action" href="#devotional-gallery-title"><span>Explore temples</span><span aria-hidden="true">→</span></a>
                 </figcaption>
               </figure>
             </div>
@@ -109,7 +102,6 @@
               <button type="button" data-hero-dot aria-controls="home-hero-slides" aria-labelledby="devotional-perumal" aria-current="true"></button>
               <button type="button" data-hero-dot aria-controls="home-hero-slides" aria-labelledby="devotional-shiva"></button>
               <button type="button" data-hero-dot aria-controls="home-hero-slides" aria-labelledby="devotional-ganesha"></button>
-              <button type="button" data-hero-dot aria-controls="home-hero-slides" aria-labelledby="devotional-kannan"></button>
             </div>
             <div class="hero-report-sticker"><span class="sticker-star" aria-hidden="true">✦</span><span data-motion-text="personalYear">A year of possibilities</span><a href="/reports?report=horoscope-2027">2027 <span aria-hidden="true">↗</span></a></div>
           </div>
@@ -123,35 +115,35 @@
           <p class="section-intro" data-motion-text="reportsIntro">A little clarity. A deeper understanding of you.</p>
           <div class="home-report-grid">
             <article class="motion-report-card annual-featured" data-motion-reveal>
-              <a class="home-report" href="/reports?report=horoscope-2027"><div class="report-artwork"><img src="/site-forecasts.webp" width="960" height="640" alt="" loading="lazy"><span class="report-new-badge" data-motion-text="newYear">New Year</span></div><div class="home-report-text"><strong>2027 Horoscope</strong><small>Your year ahead</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="horoscope-2027" hidden></span><span data-home-sample-pages="horoscope-2027"></span></span></div></a>
+              <a class="home-report" href="/reports?report=horoscope-2027"><div class="report-artwork"><img src="/site-ganesha-colour.webp?v=2" width="640" height="420" alt="" loading="lazy"><span class="report-new-badge" data-motion-text="newYear">New Year</span></div><div class="home-report-text"><strong>2027 Horoscope</strong><small>Your year ahead</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="horoscope-2027" hidden></span><span data-home-sample-pages="horoscope-2027"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="horoscope-2027" href="/report-previews/horoscope-2027-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=vedic-life"><div class="report-artwork"><img src="/site-full-horoscope.webp" width="1200" height="800" alt="" loading="lazy"></div><div class="home-report-text"><strong>Full Horoscope</strong><small>Birth chart and dashas</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="vedic-life" hidden></span><span data-home-sample-pages="vedic-life"></span></span></div></a>
+              <a class="home-report" href="/reports?report=vedic-life"><div class="report-artwork"><img src="/site-full-horoscope.webp" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Full Horoscope</strong><small>Birth chart and dashas</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="vedic-life" hidden></span><span data-home-sample-pages="vedic-life"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="vedic-life" href="/report-previews/full-horoscope-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=basic-horoscope"><div class="report-artwork"><img src="/devotional/ganesha-medallion.webp" width="720" height="500" alt="" loading="lazy"></div><div class="home-report-text"><strong>Basic Horoscope</strong><small>Birth chart and birth star</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="basic-horoscope">Free</span><span data-home-sample-pages="basic-horoscope"></span></span></div></a>
+              <a class="home-report" href="/reports?report=basic-horoscope"><div class="report-artwork"><img src="/site-ganesha-colour.webp?v=2" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Basic Horoscope</strong><small>Birth chart and birth star</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="basic-horoscope">Free</span><span data-home-sample-pages="basic-horoscope"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="basic-horoscope" href="/report-previews/basic-horoscope-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=wealth"><div class="report-artwork"><img src="/report-art/wealth.jpg" width="683" height="1250" alt="" loading="lazy"></div><div class="home-report-text"><strong>Wealth &amp; Finance</strong><small>Income and savings</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="wealth" hidden></span><span data-home-sample-pages="wealth"></span></span></div></a>
+              <a class="home-report" href="/reports?report=wealth"><div class="report-artwork"><img src="/site-wealth-perumal.webp" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Wealth &amp; Finance</strong><small>Income and savings</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="wealth" hidden></span><span data-home-sample-pages="wealth"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="wealth" href="/report-previews/wealth-finance-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=marriage"><div class="report-artwork"><img src="/report-art/relationships.jpg" width="614" height="768" alt="" loading="lazy"></div><div class="home-report-text"><strong>Marriage &amp; Family</strong><small>Relationships and home life</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="marriage" hidden></span><span data-home-sample-pages="marriage"></span></span></div></a>
+              <a class="home-report" href="/reports?report=marriage"><div class="report-artwork"><img src="/site-kundli-matching.webp" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Marriage &amp; Family</strong><small>Relationships and home life</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="marriage" hidden></span><span data-home-sample-pages="marriage"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="marriage" href="/report-previews/marriage-family-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=matching"><div class="report-artwork"><img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Detailed Kundli Matching</strong><small>Compare two charts</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="matching" hidden></span><span data-home-sample-pages="matching"></span></span></div></a>
+              <a class="home-report" href="/reports?report=matching"><div class="report-artwork"><img src="/site-kundli-matching.webp" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Detailed Kundli Matching</strong><small>Compare two charts</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="matching" hidden></span><span data-home-sample-pages="matching"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="matching" href="/report-previews/detailed-kundli-matching-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=basic-matching"><div class="report-artwork"><img src="/report-art/vishnu-lakshmi-thirukalyanam.jpg" width="1920" height="1280" alt="" loading="lazy"></div><div class="home-report-text"><strong>Basic Horoscope Matching</strong><small>Dashakoot compatibility score</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="basic-matching">Free</span><span data-home-sample-pages="basic-matching"></span></span></div></a>
+              <a class="home-report" href="/reports?report=basic-matching"><div class="report-artwork"><img src="/site-full-horoscope.webp" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Basic Horoscope Matching</strong><small>Dashakoot compatibility score</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="basic-matching">Free</span><span data-home-sample-pages="basic-matching"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="basic-matching" href="/report-previews/basic-horoscope-matching-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
             <article class="motion-report-card" data-motion-reveal>
-              <a class="home-report" href="/reports?report=doshas-remedies"><div class="report-artwork"><img src="/report-art/temple-banner.jpg" width="1250" height="993" alt="" loading="lazy"></div><div class="home-report-text"><strong>Doshas &amp; Remedies</strong><small>Traditional remedies</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="doshas-remedies" hidden></span><span data-home-sample-pages="doshas-remedies"></span></span></div></a>
+              <a class="home-report" href="/reports?report=doshas-remedies"><div class="report-artwork"><img src="/site-arunachaleswarar.webp" width="640" height="420" alt="" loading="lazy"></div><div class="home-report-text"><strong>Doshas &amp; Remedies</strong><small>Traditional remedies</small><span class="motion-card-meta"><span class="home-report-price" data-home-report-price="doshas-remedies" hidden></span><span data-home-sample-pages="doshas-remedies"></span></span></div></a>
               <a class="home-sample-link preview-download" data-home-sample="doshas-remedies" href="/report-previews/doshas-remedies-en.pdf" download><span data-motion-text="seeSample">See full sample</span><span aria-hidden="true">↗</span></a>
             </article>
           </div>
@@ -202,7 +194,7 @@
             <figure><a class="temple-card" data-temple-id="arunachala" href="https://tiruvannamalai.nic.in/tourism/arulmigu-arunchalaeswarar-temple/"><img src="/temples/arunachala.jpg" width="1000" height="750" loading="lazy" alt="Arunachaleswarar"><span class="temple-card-caption"><span class="temple-name">Arunachaleswarar</span><span aria-hidden="true">&#8599;</span></span></a></figure>
             <figure><a class="temple-card" data-temple-id="mookambika" href="https://karnatakatourism.org/en/attractions/sri-mookambika-temple/"><img src="/temples/mookambika.jpg" width="1000" height="750" loading="lazy" alt="Kollur Mookambika"><span class="temple-card-caption"><span class="temple-name">Kollur Mookambika</span><span aria-hidden="true">&#8599;</span></span></a></figure>
             <figure><a class="temple-card" data-temple-id="rameswaram" href="https://ramanathapuram.nic.in/tourist-place/ramanathaswamy-temple/"><img src="/temples/rameswaram.jpg" width="1000" height="750" loading="lazy" alt="Ramanathaswamy"><span class="temple-card-caption"><span class="temple-name">Ramanathaswamy</span><span aria-hidden="true">&#8599;</span></span></a></figure>
-            <figure><a class="temple-card" data-temple-id="guruvayur" href="https://www.keralatourism.org/destination/guruvayoor/74/"><img src="/devotional/guruvayur-kannan-banner.webp" width="1200" height="680" data-devotional-art="guruvayur-banner" loading="lazy" alt="Guruvayur Sri Krishna"><span class="temple-card-caption"><span class="temple-name">Guruvayur Sri Krishna</span><span aria-hidden="true">&#8599;</span></span></a></figure>
+            <figure><a class="temple-card" data-temple-id="guruvayur" href="https://www.keralatourism.org/destination/guruvayoor/74/"><img src="/temples/guruvayur.jpg" width="1000" height="750" loading="lazy" alt="Guruvayur Sri Krishna"><span class="temple-card-caption"><span class="temple-name">Guruvayur Sri Krishna</span><span aria-hidden="true">&#8599;</span></span></a></figure>
             <figure><a class="temple-card" data-temple-id="kashi" href="https://shrikashivishwanath.org/mythology"><img src="/temples/kashi.jpg" width="1000" height="750" loading="lazy" alt="Kashi Vishwanath"><span class="temple-card-caption"><span class="temple-name">Kashi Vishwanath</span><span aria-hidden="true">&#8599;</span></span></a></figure>
             <figure><a class="temple-card" data-temple-id="ayodhya" href="https://www.upitims.in/temple/details/shri-ram-janmabhoomi-temple"><img src="/temples/ayodhya.jpg" width="1000" height="750" loading="lazy" alt="Ayodhya Ram Mandir"><span class="temple-card-caption"><span class="temple-name">Ayodhya Ram Mandir</span><span aria-hidden="true">&#8599;</span></span></a></figure>
             <figure><a class="temple-card" data-temple-id="kedarnath" href="https://www.uttarakhandtourism.gov.in/destination/kedarnath"><img src="/temples/kedarnath.jpg" width="1000" height="750" loading="lazy" alt="Kedarnath"><span class="temple-card-caption"><span class="temple-name">Kedarnath</span><span aria-hidden="true">&#8599;</span></span></a></figure>
@@ -395,49 +387,49 @@
         </section>
         <section id="report-catalog" class="report-catalog" data-scroll-reveal="artwork" aria-label="Choose a report" hidden>
           <button type="button" class="report-card" data-panel="horoscope-2027-panel" aria-controls="horoscope-2027-panel" aria-pressed="false" data-report-type="horoscope-2027">
-            <img src="/devotional/surya-medallion.webp" width="720" height="500" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-ganesha-colour.webp?v=2" alt="" loading="lazy"><span class="report-card-body">
               <strong>2027 Horoscope</strong>
               <span class="report-card-price" data-report-price></span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="full-horoscope-panel" aria-controls="full-horoscope-panel" aria-pressed="false" data-report-type="vedic-life">
-            <img src="/site-home-armillary.webp" width="1440" height="960" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-full-horoscope.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
               <strong>Full Horoscope</strong>
               <span class="report-card-price" data-report-price>Paid</span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="basic-horoscope-panel" aria-controls="basic-horoscope-panel" aria-pressed="true" data-report-type="basic-horoscope">
-            <img src="/basic-vedic-chart.svg" width="800" height="500" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-full-horoscope.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
               <strong>Basic Horoscope</strong>
               <span class="report-card-price" data-report-price>Free</span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="wealth-panel" aria-controls="wealth-panel" aria-pressed="false" data-report-type="wealth">
-            <img src="/report-art/career-wealth.jpg" width="712" height="678" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-wealth-perumal.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
               <strong>Wealth &amp; Finance</strong>
               <span class="report-card-price" data-report-price></span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="marriage-panel" aria-controls="marriage-panel" aria-pressed="false" data-report-type="marriage">
-            <img src="/report-art/ishta-deivam-gemstone.jpg" width="1001" height="1250" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/report-art/relationships.jpg" alt="" loading="lazy"><span class="report-card-body">
               <strong>Marriage &amp; Family</strong>
               <span class="report-card-price" data-report-price></span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="matching-panel" aria-controls="matching-panel" aria-pressed="false" data-report-type="matching">
-            <img src="/report-art/lakshmi-vishnu-matching.jpg" width="920" height="613" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"><span class="report-card-body">
               <strong>Detailed Kundli Matching</strong>
               <span class="report-card-price" data-report-price>Paid</span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="basic-matching-panel" aria-controls="basic-matching-panel" aria-pressed="false" data-report-type="basic-matching">
-            <img src="/basic-matching-charts.svg" width="800" height="500" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"><span class="report-card-body">
               <strong>Basic Horoscope Matching</strong>
               <span class="report-card-price" data-report-price>Free</span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="doshas-remedies-panel" aria-controls="doshas-remedies-panel" aria-pressed="false" data-report-type="doshas-remedies">
-            <img src="/site-shiva.webp" width="960" height="640" alt="" loading="lazy"><span class="report-card-body">
+            <img src="/site-arunachaleswarar.webp" alt="" loading="lazy"><span class="report-card-body">
               <strong>Doshas &amp; Remedies</strong>
               <span class="report-card-price" data-report-price></span>
             <small class="report-card-sample-length" data-report-sample-pages></small></span>

@@ -71,10 +71,7 @@ const publicReportPreviews = new Set([
 for(const entries of Object.values(JSON.parse(await readFile(path.join(root,'public/responsive/manifest.json'),'utf8'))))for(const image of entries)siteArtwork.add(image.src);
 for(const language of ['en','ta','hi','ml','te'])for(const page of [2,3,25])publicReportPreviews.add(`/report-previews/horoscope-2027-${language}-page-${page}.webp`);
 for (const asset of ['/site-home-armillary.webp', '/site-perumal-banner.webp', '/site-perumal-portrait.webp', '/site-rishi-avatar.webp',
-  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp', '/site-kundli-matching.webp',
-  '/devotional/perumal.webp', '/devotional/arunachaleswarar.webp', '/devotional/vinayagar.webp',
-  '/devotional/guruvayur-kannan.webp', '/devotional/guruvayur-kannan-banner.webp',
-  '/devotional/ganesha-medallion.webp', '/devotional/surya-medallion.webp']) {
+  '/site-ganesha-colour.webp', '/site-arunachaleswarar.webp', '/site-full-horoscope.webp', '/site-wealth-perumal.webp', '/site-kundli-matching.webp']) {
   siteArtwork.add(asset);
 }
 const speechAssets = new Map([['/vendor/fvad.js','text/javascript; charset=utf-8'],['/vendor/fvad.wasm','application/wasm'],['/vendor/fvad-LICENSE.txt','text/plain; charset=utf-8']]);
@@ -2538,7 +2535,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       } catch { send(res, 404, { error: 'Not found.' }); }
       return;
     }
-    const reportArtwork = pathname.match(/^\/report-art\/(temple-banner|wealth|wealth-stars|relationships|career-wealth|ishta-deivam-gemstone|lakshmi-vishnu-matching|vishnu-lakshmi-thirukalyanam)\.jpg$/);
+    const reportArtwork = pathname.match(/^\/report-art\/(temple-banner|wealth|wealth-stars|relationships|career-wealth)\.jpg$/);
     if (req.method==='GET' && reportArtwork) {
       try {
         const data=await readFile(path.join(root,'assets','report','vedic-life',reportArtwork[1]+'.jpg'));
