@@ -94,7 +94,7 @@
  document.addEventListener('astrovaish-display-language',sampleLinks);
 
  const track=document.querySelector('.devotional-track'),gallery=track?.closest('.devotional-gallery'),surface=gallery?.querySelector('.devotional-window'),galleryToggle=gallery?.querySelector('button');
- if(track&&surface){const group=track.firstElementChild;for(let i=0;i<2;i++){const clone=group.cloneNode(true);clone.setAttribute('aria-hidden','true');track.append(clone);}let paused=false,drag,offset=0,visible=false;
+ if(track&&surface){surface.dataset.galleryMotion='';const group=track.firstElementChild;for(let i=0;i<2;i++){const clone=group.cloneNode(true);clone.setAttribute('aria-hidden','true');track.append(clone);}let paused=false,drag,offset=0,visible=false;
   function normalize(value){const width=group.offsetWidth||1;return-(((-value%width)+width)%width);}
   function place(value){offset=normalize(value);track.style.setProperty('--devotional-from',offset+'px');}
   function playback(){track.dataset.auto=String(visible&&!reduced.matches&&!manuallyPaused);track.dataset.paused=String(paused||!!drag||document.hidden);galleryToggle.textContent=t(paused?'playGallery':'pauseGallery');galleryToggle.setAttribute('aria-pressed',String(paused));track.style.setProperty('--devotional-distance',group.offsetWidth+'px');}
@@ -104,6 +104,7 @@
   surface.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>10){surface.setPointerCapture(e.pointerId);track.style.animation='none';place(drag.start+dx);}});
   function end(e){if(drag?.id!==e.pointerId)return;drag=null;track.style.removeProperty('animation');playback();}
   for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,end);
+  surface.addEventListener('pointerleave',e=>{if(!surface.hasPointerCapture(e.pointerId))end(e);});
   surface.addEventListener('dragstart',e=>e.preventDefault());surface.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=currentOffset()+(e.key==='ArrowLeft'?230:-230);track.style.animation='none';place(next);requestAnimationFrame(()=>{track.style.removeProperty('animation');playback();});});
   new ResizeObserver(playback).observe(group);if('IntersectionObserver'in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback();}).observe(surface);else{visible=true;playback();}
   document.addEventListener('astrovaish-motion-change',playback);document.addEventListener('visibilitychange',playback);document.addEventListener('astrovaish-display-language',playback);

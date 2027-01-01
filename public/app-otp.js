@@ -1449,10 +1449,20 @@ window.addEventListener('astrovaish-chat-foreground', async () => {
 });
 
 function navigateTo(path) {
-  if (location.pathname + location.search === path && !location.hash) return;
+  if (location.pathname + location.search + location.hash === path) return;
   history.pushState(null, '', path);
   window.scrollTo(0, 0);
   renderSitePage();
+  if (location.hash) {
+    let anchor;
+    try { anchor=document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* Keep the route usable with a malformed fragment. */ }
+    if(anchor&&!anchor.closest('[hidden]')){
+      anchor.setAttribute('tabindex','-1');
+      anchor.focus({preventScroll:true});
+      anchor.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.hasAttribute('data-motion-paused')?'instant':'smooth'});
+      return;
+    }
+  }
   if (location.pathname === '/profile' && profileSections.has(new URLSearchParams(location.search).get('section')) && !profileDetails.hidden) return;
   if (location.pathname === '/reports' && new URLSearchParams(location.search).get('edit') === 'birth-details') return;
   const heading = location.pathname === '/predictions' ? document.querySelector('#predictions-title')
@@ -1485,10 +1495,11 @@ chatReportSignIn.addEventListener('click',()=>withVerifiedAccount(renderSitePage
 
 for (const link of document.querySelectorAll('.site-brand, .site-links a, .site-bottom-nav a, .site-settings, .chat-mobile-site-settings, #chat-back, #settings-profile a, #profile-edit, #site-home a, .prediction-profile-link')) {
   link.addEventListener('click', event => {
-    if (androidApp ||
+    if (androidApp || event.defaultPrevented || link.hasAttribute('download') || link.origin!==location.origin ||
         event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.hash && link.pathname===location.pathname && link.search===location.search) return;
     event.preventDefault();
-    navigateTo(link.pathname + link.search);
+    navigateTo(link.pathname + link.search + link.hash);
   });
 }
 window.addEventListener('popstate', renderSitePage);
