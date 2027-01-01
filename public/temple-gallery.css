@@ -1,0 +1,25 @@
+.devotional-group .temple-card{display:flex;flex-direction:column;width:100%;height:100%;color:#f4e3bb;background:#11392d;text-decoration:none;border-radius:15px;overflow:hidden;user-select:none;-webkit-user-drag:none}
+.devotional-group .temple-card img{height:190px;padding:0;object-fit:contain;background:#e9eee8;animation:none!important}
+.temple-card-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:78px;padding:14px 16px;font-size:1rem;line-height:1.5}
+.temple-name{min-width:0;overflow-wrap:anywhere}
+.temple-card-caption>span:last-child{font-size:1.25rem;flex:none}
+.temple-card:focus-visible{outline:3px solid #c5a557;outline-offset:-4px}
+html[data-temple-open] .devotional-track{animation-play-state:paused!important}
+.temple-dialog{box-sizing:border-box;width:min(760px,calc(100% - 32px));max-height:calc(100dvh - 40px);padding:0;border:1px solid #c9cdbf;border-radius:22px;background:#fff;color:#163f32;box-shadow:0 30px 100px #001e1b55;font-family:var(--site-font);overscroll-behavior:contain}
+.temple-dialog::backdrop{background:#052f26aa;backdrop-filter:blur(4px)}
+.temple-dialog-heading{position:sticky;z-index:1;top:0;display:flex;align-items:start;gap:16px;padding:20px 24px;background:#fff;border-bottom:1px solid #dce3d8}
+.temple-dialog-heading>div{flex:1;min-width:0}
+.motion-site .temple-dialog h2{font:600 1.5rem/1.4 var(--site-font);margin:0;color:#083830;overflow-wrap:anywhere}
+.temple-dialog-heading p{margin:5px 0 0;color:#596358;font-size:.9rem;line-height:1.6}
+.motion-site #temple-dialog-close{flex:none;display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:1px solid #b2bcae;border-radius:50%;background:#fff;color:#163f32;font-size:1.7rem;line-height:1}
+.temple-dialog-photo{padding:18px 24px 0}
+.temple-dialog-photo img{display:block;width:100%;height:clamp(180px,38vh,330px);object-fit:contain;border-radius:12px;background:#e9eee8}
+.temple-dialog-body{padding:4px 24px 24px}
+.motion-site .temple-dialog h3{font:600 1.05rem/1.5 var(--site-font);margin:22px 0 8px;color:#083830}
+.temple-dialog-body p{font-size:1rem;line-height:1.8;color:#445143;margin:0}
+.temple-dialog-sources{display:flex;gap:8px 20px;flex-wrap:wrap;list-style:none;padding:0;margin:0}
+.temple-dialog a{color:#52602d;text-underline-offset:3px;overflow-wrap:anywhere}
+.temple-dialog-sources a{display:inline-flex;align-items:center;min-height:44px;font-size:.85rem}
+.temple-dialog-body .temple-photo-credit{font-size:.75rem;line-height:1.7;margin-top:20px;padding-top:16px;border-top:1px solid #e3e6dd;color:#667061}
+@media(max-width:600px){.devotional-group .temple-card img{height:165px}.temple-card-caption{padding:12px;min-height:76px;font-size:.93rem}.temple-dialog{width:calc(100% - 24px);max-height:calc(100dvh - 24px);border-radius:18px}.temple-dialog-heading{padding:16px}.motion-site .temple-dialog h2{font-size:1.2rem}.temple-dialog-photo{padding:16px 16px 0}.temple-dialog-body{padding:0 16px 20px}.temple-dialog-body p{font-size:.95rem}.temple-dialog-heading p{font-size:.82rem}}
+@media(prefers-reduced-motion:no-preference){.devotional-track[data-auto="true"]{animation-duration:120s}}

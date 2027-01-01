@@ -58,8 +58,6 @@
   document.querySelectorAll('[data-motion-text]').forEach(node=>{node.textContent=t(node.dataset.motionText);});
   const tickerText={en:['Free Basic Horoscope','2027 Horoscope','Daily Panchang','AI chat in your language','Temple suggestions'],ta:['இலவச அடிப்படை ஜாதகம்','2027 ஜாதகம்','தினசரிப் பஞ்சாங்கம்','உங்கள் மொழியில் AI உரையாடல்','கோயில் பரிந்துரைகள்'],hi:['मुफ़्त मूल कुंडली','2027 राशिफल','दैनिक पंचांग','आपकी भाषा में AI चैट','मंदिर सुझाव'],ml:['സൗജന്യ അടിസ്ഥാന ജാതകം','2027 ജാതകം','ദൈനംദിന പഞ്ചാംഗം','നിങ്ങളുടെ ഭാഷയിൽ AI ചാറ്റ്','ക്ഷേത്ര നിർദേശങ്ങൾ'],te:['ఉచిత ప్రాథమిక జాతకం','2027 జాతకం','రోజువారీ పంచాంగం','మీ భాషలో AI చాట్','ఆలయ సూచనలు']}[language()];
   document.querySelectorAll('.wisdom-ticker-track>div').forEach(group=>group.querySelectorAll('span').forEach((node,i)=>node.textContent=tickerText[i]));
-  const names={en:['Perumal','Vinayagar','Shiva–Parvati','Arunachaleswarar','Venkateswara'],ta:['பெருமாள்','விநாயகர்','சிவன்–பார்வதி','அருணாசலேஸ்வரர்','வெங்கடேஸ்வரர்'],hi:['पेरुमाल','विनायक','शिव–पार्वती','अरुणाचलेश्वर','वेंकटेश्वर'],ml:['പെരുമാൾ','വിനായകൻ','ശിവൻ–പാർവതി','അരുണാചലേശ്വരൻ','വെങ്കടേശ്വരൻ'],te:['పెరుమాళ్','వినాయకుడు','శివ–పార్వతి','అరుణాచలేశ్వరుడు','వేంకటేశ్వరుడు']}[language()];
-  document.querySelectorAll('.devotional-group').forEach(group=>group.querySelectorAll('figcaption').forEach((node,i)=>node.textContent=names[i]));
   const title=document.getElementById('home-title');
   if(title){const lines={en:['What does your','birth chart','say?'],ta:['உங்கள் பிறந்த','ஜாதகம் என்ன','சொல்கிறது?'],hi:['आपकी जन्म','कुंडली क्या','कहती है?'],ml:['നിങ്ങളുടെ ജനന','ജാതകം എന്തു','പറയുന്നു?'],te:['మీ జన్మ','చక్రం ఏమి','చెబుతోంది?']}[language()];title.setAttribute('aria-label',lines.join(' '));title.replaceChildren(...lines.flatMap((text,index)=>{const span=document.createElement('span');span.className='hero-line';span.style.setProperty('--line-index',index);span.setAttribute('aria-hidden','true');span.textContent=text;return index?[document.createTextNode(' '),span]:[span];}));}
  }
@@ -93,18 +91,20 @@
  if(document.getElementById('site-home'))fetch('/report-previews/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{sampleManifest=data;sampleLinks();}).catch(()=>{});
  document.addEventListener('astrovaish-display-language',sampleLinks);
 
- const track=document.querySelector('.devotional-track'),gallery=track?.closest('.devotional-gallery'),surface=gallery?.querySelector('.devotional-window'),galleryToggle=gallery?.querySelector('button');
- if(track&&surface){surface.dataset.galleryMotion='';const group=track.firstElementChild;for(let i=0;i<2;i++){const clone=group.cloneNode(true);clone.setAttribute('aria-hidden','true');track.append(clone);}let paused=false,drag,offset=0,visible=false;
+ const track=document.querySelector('.devotional-track'),gallery=track?.closest('.devotional-gallery'),surface=gallery?.querySelector('.devotional-window'),galleryToggle=gallery?.querySelector('.gallery-motion-toggle');
+ if(track&&surface){surface.dataset.galleryMotion='';const group=track.firstElementChild;for(let i=0;i<2;i++){const clone=group.cloneNode(true);clone.setAttribute('aria-hidden','true');clone.querySelectorAll('a,button,[tabindex]').forEach(node=>node.setAttribute('tabindex','-1'));track.append(clone);}let paused=false,drag,offset=0,visible=false,suppressClick=false;
   function normalize(value){const width=group.offsetWidth||1;return-(((-value%width)+width)%width);}
   function place(value){offset=normalize(value);track.style.setProperty('--devotional-from',offset+'px');}
   function playback(){track.dataset.auto=String(visible&&!reduced.matches&&!manuallyPaused);track.dataset.paused=String(paused||!!drag||document.hidden);galleryToggle.textContent=t(paused?'playGallery':'pauseGallery');galleryToggle.setAttribute('aria-pressed',String(paused));track.style.setProperty('--devotional-distance',group.offsetWidth+'px');}
   galleryToggle.hidden=false;galleryToggle.addEventListener('click',()=>{paused=!paused;playback();});
   function currentOffset(){const matrix=new DOMMatrixReadOnly(getComputedStyle(track).transform);return matrix.m41;}
-  surface.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;drag={id:e.pointerId,x:e.clientX,start:currentOffset()};playback();});
-  surface.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>10){surface.setPointerCapture(e.pointerId);track.style.animation='none';place(drag.start+dx);}});
+  surface.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;suppressClick=false;drag={id:e.pointerId,x:e.clientX,start:currentOffset()};playback();});
+  surface.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>10){suppressClick=true;surface.setPointerCapture(e.pointerId);track.style.animation='none';place(drag.start+dx);}});
   function end(e){if(drag?.id!==e.pointerId)return;drag=null;track.style.removeProperty('animation');playback();}
   for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,end);
   surface.addEventListener('pointerleave',e=>{if(!surface.hasPointerCapture(e.pointerId))end(e);});
+  surface.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
+  surface.addEventListener('focusin',e=>{const card=e.target.closest('[data-temple-id]');if(!card)return;const rect=card.getBoundingClientRect(),viewport=surface.getBoundingClientRect();if(rect.left<viewport.left||rect.right>viewport.right){const next=currentOffset()-(rect.left-viewport.left);track.style.animation='none';place(next);requestAnimationFrame(()=>{track.style.removeProperty('animation');playback();});}});
   surface.addEventListener('dragstart',e=>e.preventDefault());surface.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=currentOffset()+(e.key==='ArrowLeft'?230:-230);track.style.animation='none';place(next);requestAnimationFrame(()=>{track.style.removeProperty('animation');playback();});});
   new ResizeObserver(playback).observe(group);if('IntersectionObserver'in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback();}).observe(surface);else{visible=true;playback();}
   document.addEventListener('astrovaish-motion-change',playback);document.addEventListener('visibilitychange',playback);document.addEventListener('astrovaish-display-language',playback);

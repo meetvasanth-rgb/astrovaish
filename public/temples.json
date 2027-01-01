@@ -1,0 +1,471 @@
+{
+  "version": 1,
+  "languages": [
+    "en",
+    "ta",
+    "hi",
+    "ml",
+    "te"
+  ],
+  "temples": [
+    {
+      "id": "tirumala",
+      "region": "south",
+      "names": [
+        "Tirumala Venkateswara",
+        "திருமலை வெங்கடேஸ்வரர்",
+        "तिरुमला वेंकटेश्वर",
+        "തിരുമല വെങ്കടേശ്വരൻ",
+        "తిరుమల వేంకటేశ్వరుడు"
+      ],
+      "place": [
+        "Tirumala, Andhra Pradesh",
+        "திருமலை, ஆந்திரப் பிரதேசம்",
+        "तिरुमला, आंध्र प्रदेश",
+        "തിരുമല, ആന്ധ്രാപ്രദേശ്",
+        "తిరుమల, ఆంధ్రప్రదేశ్"
+      ],
+      "history": [
+        "This hill shrine honours Venkateswara, a form of Vishnu. Inscriptions record centuries of royal patronage, including the Vijayanagara period.",
+        "விஷ்ணுவின் வடிவமான வெங்கடேஸ்வரரைப் போற்றும் மலைத் திருத்தலம் இது. விஜயநகரக் காலம் உள்ளிட்ட பல நூற்றாண்டுகளின் அரச ஆதரவை இங்குள்ள கல்வெட்டுகள் பதிவு செய்கின்றன.",
+        "यह पर्वतीय मंदिर विष्णु के स्वरूप वेंकटेश्वर को समर्पित है। शिलालेख विजयनगर काल सहित सदियों के राजकीय संरक्षण का प्रमाण देते हैं।",
+        "വിഷ്ണുവിന്റെ രൂപമായ വെങ്കടേശ്വരനെ ആരാധിക്കുന്ന മലക്ഷേത്രമാണിത്. വിജയനഗര കാലം ഉൾപ്പെടെ നൂറ്റാണ്ടുകളിലെ രാജകീയ പിന്തുണ ശിലാലിഖിതങ്ങളിൽ രേഖപ്പെടുത്തിയിട്ടുണ്ട്.",
+        "విష్ణుమూర్తి రూపమైన వేంకటేశ్వరుడిని ఆరాధించే కొండపై ఆలయం ఇది. విజయనగర కాలంతో సహా అనేక శతాబ్దాల రాజపోషణను శాసనాలు తెలియజేస్తాయి."
+      ],
+      "visit": [
+        "Devotees offer gratitude, honour vows and reflect on surrender to the divine.",
+        "நன்றியுணர்வை வெளிப்படுத்தவும் நேர்த்திக்கடன்களை நிறைவேற்றவும் இறைவனிடம் சரணாகதியைச் சிந்திக்கவும் பக்தர்கள் வருகிறார்கள்.",
+        "भक्त कृतज्ञता व्यक्त करने, संकल्प पूरे करने और ईश्वर के प्रति समर्पण का भाव जगाने आते हैं।",
+        "നന്ദി അറിയിക്കാനും നേർച്ചകൾ നിറവേറ്റാനും ദൈവസമർപ്പണത്തെക്കുറിച്ച് ചിന്തിക്കാനും ഭക്തർ എത്തുന്നു.",
+        "కృతజ్ఞతలు తెలియజేయడానికి, మొక్కులు చెల్లించడానికి, దైవానికి శరణాగతి భావాన్ని పెంపొందించుకోవడానికి భక్తులు వస్తారు."
+      ],
+      "sources": [
+        "https://www.tirumala.org/TTDTempleHistory.aspx",
+        "https://www.tirumala.org/PlacesatTirumala.aspx"
+      ],
+      "photo": {
+        "id": "tirumala",
+        "image": "/temples/tirumala.jpg",
+        "creator": "Nikhilb239",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tirumala_090615.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Tirumala_090615.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "arunachala",
+      "region": "south",
+      "names": [
+        "Arunachaleswarar",
+        "அருணாசலேஸ்வரர்",
+        "अरुणाचलेश्वर",
+        "അരുണാചലേശ്വരൻ",
+        "అరుణాచలేశ్వరుడు"
+      ],
+      "place": [
+        "Tiruvannamalai, Tamil Nadu",
+        "திருவண்ணாமலை, தமிழ்நாடு",
+        "तिरुवन्नामलै, तमिलनाडु",
+        "തിരുവണ്ണാമല, തമിഴ്നാട്",
+        "తిరువణ్ణామలై, తమిళనాడు"
+      ],
+      "history": [
+        "This Shiva shrine at Arunachala represents fire among the five elemental temples. Karthigai Deepam celebrates its sacred-light tradition.",
+        "அருணாசல மலையடிவாரத்தில் உள்ள இச்சிவத்தலம் பஞ்சபூதத் தலங்களில் அக்னியைப் பிரதிபலிக்கிறது. கார்த்திகை தீபம் இத்தலத்தின் ஜோதி மரபைக் கொண்டாடுகிறது.",
+        "अरुणाचल का यह शिव मंदिर पंचतत्त्व स्थलों में अग्नि का प्रतिनिधित्व करता है। कार्तिक दीपम यहाँ की दिव्य ज्योति परंपरा का उत्सव है।",
+        "അരുണാചലത്തിലെ ഈ ശിവക്ഷേത്രം പഞ്ചഭൂത ക്ഷേത്രങ്ങളിൽ അഗ്നിയെ പ്രതിനിധീകരിക്കുന്നു. കാർത്തിക ദീപം ഇവിടത്തെ ജ്യോതി പാരമ്പര്യത്തിന്റെ ആഘോഷമാണ്.",
+        "అరుణాచలంలోని ఈ శివాలయం పంచభూత స్థలాల్లో అగ్నికి ప్రతీక. కార్తిక దీపోత్సవం ఇక్కడి జ్యోతి సంప్రదాయాన్ని చాటుతుంది."
+      ],
+      "visit": [
+        "Prayer and the traditional Girivalam walk offer a setting for quiet reflection and devotion.",
+        "வழிபாடும் பாரம்பரிய கிரிவலமும் அமைதியான சிந்தனைக்கும் பக்திக்கும் இடமளிக்கின்றன.",
+        "पूजा और पारंपरिक गिरिवलम परिक्रमा शांत चिंतन और भक्ति का अवसर देती हैं।",
+        "പ്രാർത്ഥനയും പരമ്പരാഗത ഗിരിവലവും ശാന്തമായ ചിന്തയ്ക്കും ഭക്തിക്കും അവസരം നൽകുന്നു.",
+        "పూజ, సంప్రదాయ గిరివల ప్రదక్షిణ ప్రశాంతమైన ఆలోచనకు, భక్తికి అవకాశం కల్పిస్తాయి."
+      ],
+      "sources": [
+        "https://tiruvannamalai.nic.in/tourism/arulmigu-arunchalaeswarar-temple/",
+        "https://en.wikipedia.org/wiki/Arunachalesvara_Temple"
+      ],
+      "photo": {
+        "id": "arunachala",
+        "image": "/temples/arunachala.jpg",
+        "creator": "Adarsh Pidugu",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Arunachalam_temple_from_a_nearby_hill.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/2/26/Arunachalam_temple_from_a_nearby_hill.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "mookambika",
+      "region": "south",
+      "names": [
+        "Kollur Mookambika",
+        "கொல்லூர் மூகாம்பிகை",
+        "कोल्लूर मूकाम्बिका",
+        "കൊല്ലൂർ മൂകാംബിക",
+        "కొల్లూరు మూకాంబిక"
+      ],
+      "place": [
+        "Kollur, Karnataka",
+        "கொல்லூர், கர்நாடகா",
+        "कोल्लूर, कर्नाटक",
+        "കൊല്ലൂർ, കർണാടക",
+        "కొల్లూరు, కర్ణాటక"
+      ],
+      "history": [
+        "This centuries-old Shakti shrine stands at Kollur near the Kodachadri hills. Its traditions connect the goddess with sage Kola and Adi Shankaracharya.",
+        "கொடசாத்ரி மலைகளுக்கு அருகில் கொல்லூரில் அமைந்துள்ள பல நூற்றாண்டுகள் பழமையான சக்தித் தலம் இது. இத்தல மரபுகள் தேவியை கோல மகரிஷி, ஆதி சங்கரருடன் இணைக்கின்றன.",
+        "कोडचाद्रि पहाड़ियों के निकट कोल्लूर का यह शक्ति मंदिर सदियों पुराना है। यहाँ की परंपराएँ देवी को कोल महर्षि और आदि शंकराचार्य से जोड़ती हैं।",
+        "കൊടചാദ്രി മലകൾക്കരികിലെ കൊല്ലൂരിൽ സ്ഥിതിചെയ്യുന്ന നൂറ്റാണ്ടുകൾ പഴക്കമുള്ള ശക്തിക്ഷേത്രമാണിത്. ക്ഷേത്ര ഐതിഹ്യങ്ങൾ ദേവിയെ കോലമഹർഷിയുമായും ആദിശങ്കരാചാര്യരുമായും ബന്ധിപ്പിക്കുന്നു.",
+        "కొడచాద్రి కొండల సమీపంలోని కొల్లూరులో ఉన్న శతాబ్దాల నాటి శక్తి క్షేత్రమిది. ఇక్కడి సంప్రదాయాలు దేవిని కోల మహర్షి, ఆదిశంకరాచార్యులతో అనుసంధానిస్తాయి."
+      ],
+      "visit": [
+        "Families pray for learning, wisdom and artistic growth. Vidyarambham, a child’s ceremonial start to learning, is an important temple tradition.",
+        "கல்வி, ஞானம், கலை வளர்ச்சிக்காக குடும்பத்தினர் பிரார்த்திக்கிறார்கள். குழந்தைகளின் கல்வித் தொடக்கச் சடங்கான வித்யாரம்பம் இத்தலத்தின் முக்கிய மரபாகும்.",
+        "परिवार शिक्षा, ज्ञान और कला में प्रगति की प्रार्थना करते हैं। बच्चों की शिक्षा की शुरुआत का संस्कार विद्यारंभ यहाँ की महत्वपूर्ण परंपरा है।",
+        "വിദ്യ, ജ്ഞാനം, കലാവളർച്ച എന്നിവയ്ക്കായി കുടുംബങ്ങൾ പ്രാർത്ഥിക്കുന്നു. കുട്ടികളെ ആദ്യാക്ഷരം പഠിപ്പിക്കുന്ന വിദ്യാരംഭം ക്ഷേത്രത്തിലെ പ്രധാന ആചാരമാണ്.",
+        "విద్య, జ్ఞానం, కళల్లో అభివృద్ధి కోసం కుటుంబాలు ప్రార్థిస్తాయి. పిల్లల విద్యాభ్యాస ప్రారంభమైన విద్యారంభం ఇక్కడి ముఖ్య సంప్రదాయం."
+      ],
+      "sources": [
+        "https://karnatakatourism.org/en/attractions/sri-mookambika-temple/",
+        "https://udupi.nic.in/en/tourist-place/sri-mookambika-devi-temple/"
+      ],
+      "photo": {
+        "id": "mookambika",
+        "image": "/temples/mookambika.jpg",
+        "creator": "Ashok Prabhakaran from Chennai, India",
+        "license": "CC BY-SA 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Kollur_Sri_Mookambika_Temple_(4465798056).jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/9/98/Kollur_Sri_Mookambika_Temple_%284465798056%29.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "rameswaram",
+      "region": "south",
+      "names": [
+        "Ramanathaswamy",
+        "இராமநாதசுவாமி",
+        "रामनाथस्वामी",
+        "രാമനാഥസ്വാമി",
+        "రామనాథస్వామి"
+      ],
+      "place": [
+        "Rameswaram, Tamil Nadu",
+        "இராமேஸ்வரம், தமிழ்நாடு",
+        "रामेश्वरम, तमिलनाडु",
+        "രാമേശ്വരം, തമിഴ്നാട്",
+        "రామేశ్వరం, తమిళనాడు"
+      ],
+      "history": [
+        "This island Jyotirlinga shrine is associated with Rama’s worship of Shiva. Its celebrated corridors developed through centuries of royal patronage.",
+        "இத்தீவிலுள்ள ஜோதிர்லிங்கத் தலம் இராமர் சிவனை வழிபட்ட மரபுடன் தொடர்புடையது. புகழ்பெற்ற பிரகாரங்கள் பல நூற்றாண்டுகளின் அரச ஆதரவால் உருவாயின.",
+        "द्वीप पर स्थित यह ज्योतिर्लिंग राम द्वारा शिव की पूजा की परंपरा से जुड़ा है। इसके प्रसिद्ध गलियारे सदियों के राजकीय संरक्षण से विकसित हुए।",
+        "ഈ ദ്വീപിലെ ജ്യോതിർലിംഗ ക്ഷേത്രം രാമന്റെ ശിവാരാധനാ പാരമ്പര്യവുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു. പ്രശസ്തമായ ഇടനാഴികൾ നൂറ്റാണ്ടുകളിലെ രാജപിന്തുണയിലൂടെ വികസിച്ചു.",
+        "ద్వీపంలోని ఈ జ్యోతిర్లింగ క్షేత్రం రాముడు శివుడిని పూజించిన సంప్రదాయంతో ముడిపడి ఉంది. ప్రసిద్ధ ప్రాకారాలు శతాబ్దాల రాజపోషణతో నిర్మితమయ్యాయి."
+      ],
+      "visit": [
+        "Worship, remembrance of ancestors and the traditional theertham visits provide a devotional space for gratitude and reflection.",
+        "வழிபாடு, முன்னோர் நினைவு, பாரம்பரிய தீர்த்த வழிபாடு ஆகியவை நன்றியுணர்வுக்கும் சிந்தனைக்கும் பக்திசார் இடமளிக்கின்றன.",
+        "पूजा, पूर्वजों का स्मरण और पारंपरिक तीर्थ दर्शन कृतज्ञता व आत्मचिंतन का अवसर देते हैं।",
+        "ആരാധനയും പിതൃസ്മരണയും പരമ്പരാഗത തീർത്ഥദർശനവും നന്ദിക്കും ആത്മപരിശോധനയ്ക്കും അവസരം നൽകുന്നു.",
+        "పూజ, పూర్వీకుల స్మరణ, సంప్రదాయ తీర్థ దర్శనం కృతజ్ఞతకు, ఆత్మపరిశీలనకు అవకాశం ఇస్తాయి."
+      ],
+      "sources": [
+        "https://ramanathapuram.nic.in/tourist-place/ramanathaswamy-temple/",
+        "https://rameswaramramanathar.hrce.tn.gov.in/"
+      ],
+      "photo": {
+        "id": "rameswaram",
+        "image": "/temples/rameswaram.jpg",
+        "creator": "Ssriram mt",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Ramanathaswamy_temple7.JPG",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/8/84/Ramanathaswamy_temple7.JPG",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "guruvayur",
+      "region": "south",
+      "names": [
+        "Guruvayur Sri Krishna",
+        "குருவாயூர் ஸ்ரீ கிருஷ்ணர்",
+        "गुरुवायूर श्रीकृष्ण",
+        "ഗുരുവായൂർ ശ്രീകൃഷ്ണൻ",
+        "గురువాయూర్ శ్రీకృష్ణుడు"
+      ],
+      "place": [
+        "Guruvayur, Kerala",
+        "குருவாயூர், கேரளா",
+        "गुरुवायूर, केरल",
+        "ഗുരുവായൂർ, കേരളം",
+        "గురുവాయూర్, కేరళ"
+      ],
+      "history": [
+        "This Krishna shrine is known for Kerala-style architecture and enduring devotional traditions. Temple tradition connects its name with Guru and Vayu.",
+        "கேரளக் கட்டிடக்கலைக்கும் நீடித்த பக்தி மரபுகளுக்கும் பெயர் பெற்ற கிருஷ்ணர் திருத்தலம் இது. இத்தலப் பெயரைக் குரு, வாயுவுடன் கோயில் மரபு இணைக்கிறது.",
+        "यह कृष्ण मंदिर केरल की वास्तुकला और जीवंत भक्ति परंपराओं के लिए प्रसिद्ध है। मंदिर परंपरा इसका नाम गुरु और वायु से जोड़ती है।",
+        "കേരളീയ വാസ്തുശൈലിക്കും ഭക്തിപാരമ്പര്യത്തിനും പേരുകേട്ട കൃഷ്ണക്ഷേത്രമാണിത്. ക്ഷേത്രത്തിന്റെ പേരിനെ ഗുരുവും വായുവുമായി ഐതിഹ്യം ബന്ധിപ്പിക്കുന്നു.",
+        "కేరళ వాస్తుశైలి, చిరకాల భక్తి సంప్రదాయాలకు ఈ కృష్ణాలయం ప్రసిద్ధి. ఆలయ సంప్రదాయం ఈ పేరును గురువు, వాయువుతో అనుసంధానిస్తుంది."
+      ],
+      "visit": [
+        "Devotees give thanks to Guruvayurappan and pray for family harmony and a steady devotional life.",
+        "குருவாயூரப்பனுக்கு நன்றி செலுத்தவும் குடும்ப நல்லிணக்கத்திற்கும் நிலையான பக்தி வாழ்விற்கும் பிரார்த்திக்கவும் பக்தர்கள் வருகிறார்கள்.",
+        "भक्त गुरुवायूरप्पन का आभार मानते हैं और पारिवारिक सद्भाव व निरंतर भक्ति की प्रार्थना करते हैं।",
+        "ഗുരുവായൂരപ്പനോട് നന്ദി അറിയിക്കാനും കുടുംബ ഐക്യത്തിനും സ്ഥിരമായ ഭക്തിജീവിതത്തിനുമായി പ്രാർത്ഥിക്കാനും ഭക്തർ എത്തുന്നു.",
+        "భక్తులు గురువాయూరప్పనికి కృతజ్ఞతలు తెలిపి కుటుంబ సామరస్యం, స్థిరమైన భక్తి జీవితం కోసం ప్రార్థిస్తారు."
+      ],
+      "sources": [
+        "https://www.keralatourism.org/destination/guruvayoor/74/",
+        "https://guruvayurkrishnatemple.com/article/id/147/background-of-temple"
+      ],
+      "photo": {
+        "id": "guruvayur",
+        "image": "/temples/guruvayur.jpg",
+        "creator": "Susmitanair",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Guruvayoor_Temple_1.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/1/17/Guruvayoor_Temple_1.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "kashi",
+      "region": "north",
+      "names": [
+        "Kashi Vishwanath",
+        "காசி விஸ்வநாதர்",
+        "काशी विश्वनाथ",
+        "കാശി വിശ്വനാഥൻ",
+        "కాశీ విశ్వనాథుడు"
+      ],
+      "place": [
+        "Varanasi, Uttar Pradesh",
+        "வாரணாசி, உத்தரப் பிரதேசம்",
+        "वाराणसी, उत्तर प्रदेश",
+        "വാരണാസി, ഉത്തർപ്രദേശ്",
+        "వారణాసి, ఉత్తరప్రదేశ్"
+      ],
+      "history": [
+        "Varanasi’s Jyotirlinga shrine honours Shiva as Vishwanath. Ahilyabai Holkar commissioned the present temple in 1780.",
+        "வாரணாசியின் இஜ்ஜோதிர்லிங்கத் தலம் சிவனை விஸ்வநாதராகப் போற்றுகிறது. தற்போதைய கோயிலை அகல்யாபாய் ஹோல்கர் 1780-ல் கட்டுவித்தார்.",
+        "वाराणसी का यह ज्योतिर्लिंग शिव को विश्वनाथ रूप में पूजता है। वर्तमान मंदिर अहिल्याबाई होलकर ने 1780 में बनवाया।",
+        "വാരണാസിയിലെ ഈ ജ്യോതിർലിംഗ ക്ഷേത്രത്തിൽ ശിവനെ വിശ്വനാഥനായി ആരാധിക്കുന്നു. ഇന്നത്തെ ക്ഷേത്രം അഹല്യാബായി ഹോൾക്കർ 1780ൽ പണികഴിപ്പിച്ചു.",
+        "వారణాసిలోని ఈ జ్యోతిర్లింగ క్షేత్రంలో శివుడిని విశ్వనాథుడిగా పూజిస్తారు. ప్రస్తుత ఆలయాన్ని అహల్యాబాయి హోల్కర్ 1780లో నిర్మించారు."
+      ],
+      "visit": [
+        "Darshan is traditionally associated with spiritual liberation, contemplation and renewed devotion to Shiva.",
+        "இத்தல தரிசனம் ஆன்ம விடுதலை, சிந்தனை, புதுப்பித்த சிவபக்தியுடன் மரபில் தொடர்புபடுத்தப்படுகிறது.",
+        "परंपरा में यहाँ के दर्शन को आध्यात्मिक मुक्ति, चिंतन और नई शिवभक्ति से जोड़ा जाता है।",
+        "ആത്മീയ മോക്ഷം, ആത്മപരിശോധന, പുതുക്കിയ ശിവഭക്തി എന്നിവയുമായി ദർശനത്തെ പാരമ്പര്യം ബന്ധിപ്പിക്കുന്നു.",
+        "ఇక్కడి దర్శనాన్ని ఆధ్యాత్మిక ముక్తి, ఆత్మపరిశీలన, శివభక్తి పునరుద్ధరణతో సంప్రదాయం అనుసంధానిస్తుంది."
+      ],
+      "sources": [
+        "https://shrikashivishwanath.org/mythology"
+      ],
+      "photo": {
+        "id": "kashi",
+        "image": "/temples/kashi.jpg",
+        "creator": "Architkumar1234",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Kashi_Vishwanath.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/f/ff/Kashi_Vishwanath.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "ayodhya",
+      "region": "north",
+      "names": [
+        "Ayodhya Ram Mandir",
+        "அயோத்தி இராமர் கோயில்",
+        "अयोध्या राम मंदिर",
+        "അയോധ്യ രാമക്ഷേത്രം",
+        "అయోధ్య రామ మందిరం"
+      ],
+      "place": [
+        "Ayodhya, Uttar Pradesh",
+        "அயோத்தி, உத்தரப் பிரதேசம்",
+        "अयोध्या, उत्तर प्रदेश",
+        "അയോധ്യ, ഉത്തർപ്രദേശ്",
+        "అయోధ్య, ఉత్తరప్రదేశ్"
+      ],
+      "history": [
+        "Ayodhya’s present Ram Lalla shrine was consecrated in January 2024. The city is deeply associated with Rama in Hindu tradition.",
+        "அயோத்தியின் தற்போதைய இராமலல்லா கோயில் ஜனவரி 2024-ல் பிரதிஷ்டை செய்யப்பட்டது. இந்து மரபில் இந்நகரம் இராமருடன் ஆழமாகத் தொடர்புடையது.",
+        "अयोध्या के वर्तमान रामलला मंदिर की प्राण-प्रतिष्ठा जनवरी 2024 में हुई। हिंदू परंपरा में यह नगर राम से गहराई से जुड़ा है।",
+        "അയോധ്യയിലെ ഇന്നത്തെ രാംലല്ല ക്ഷേത്രത്തിന്റെ പ്രാണപ്രതിഷ്ഠ 2024 ജനുവരിയിൽ നടന്നു. ഹിന്ദു പാരമ്പര്യത്തിൽ ഈ നഗരം രാമനുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു.",
+        "అయోధ్యలోని ప్రస్తుత రామ్‌లల్లా ఆలయ ప్రాణప్రతిష్ఠ జనవరి 2024లో జరిగింది. హిందూ సంప్రదాయంలో ఈ నగరానికి రాముడితో గాఢమైన అనుబంధం ఉంది."
+      ],
+      "visit": [
+        "Devotees reflect on Rama’s ideals of duty, compassion and integrity, and pray for strength to follow them.",
+        "இராமரின் கடமை, கருணை, நேர்மை ஆகிய நெறிகளைச் சிந்தித்து அவற்றைப் பின்பற்றும் வலிமைக்காக பக்தர்கள் பிரார்த்திக்கிறார்கள்.",
+        "भक्त राम के कर्तव्य, करुणा और सत्यनिष्ठा के आदर्शों पर चिंतन कर उनका पालन करने की शक्ति माँगते हैं।",
+        "രാമന്റെ കടമ, കരുണ, സത്യനിഷ്ഠ എന്നീ ആദർശങ്ങളെക്കുറിച്ച് ചിന്തിച്ച് അവ പിന്തുടരാൻ ഭക്തർ ശക്തി തേടുന്നു.",
+        "భక్తులు రాముడి కర్తవ్యనిష్ఠ, కరుణ, నిజాయితీ ఆదర్శాలను స్మరించి వాటిని అనుసరించే శక్తి కోసం ప్రార్థిస్తారు."
+      ],
+      "sources": [
+        "https://www.upitims.in/temple/details/shri-ram-janmabhoomi-temple",
+        "https://postagestamps.gov.in/Pdf/2024/Shri%20Ram%20Janmbhoomi%20Temple_Brochure.pdf"
+      ],
+      "photo": {
+        "id": "ayodhya",
+        "image": "/temples/ayodhya.jpg",
+        "creator": "Prime Minister's Office",
+        "license": "GODL-India",
+        "licenseUrl": "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf",
+        "source": "https://commons.wikimedia.org/wiki/File:Shri_Ram_Janambhoomi_Mandir,_Ayodhya_Dham.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/d/de/Shri_Ram_Janambhoomi_Mandir%2C_Ayodhya_Dham.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "kedarnath",
+      "region": "north",
+      "names": [
+        "Kedarnath",
+        "கேதார்நாத்",
+        "केदारनाथ",
+        "കേദാർനാഥ്",
+        "కేదార్‌నాథ్"
+      ],
+      "place": [
+        "Rudraprayag, Uttarakhand",
+        "ருத்ரபிரயாக், உத்தராகண்ட்",
+        "रुद्रप्रयाग, उत्तराखंड",
+        "രുദ്രപ്രയാഗ്, ഉത്തരാഖണ്ഡ്",
+        "రుద్రప్రయాగ్, ఉత్తరాఖండ్"
+      ],
+      "history": [
+        "Pandava traditions connect this Himalayan Jyotirlinga shrine with Shiva. It belongs to the Char Dham and Panch Kedar pilgrimage circuits.",
+        "பாண்டவர் மரபுகள் இமயமலையின் இஜ்ஜோதிர்லிங்கத் தலத்தைச் சிவனுடன் இணைக்கின்றன. இது சார்தாம், பஞ்ச கேதார் யாத்திரைத் தலங்களில் ஒன்று.",
+        "पांडव परंपराएँ हिमालय के इस ज्योतिर्लिंग को शिव से जोड़ती हैं। यह चार धाम और पंच केदार यात्राओं का अंग है।",
+        "പാണ്ഡവ ഐതിഹ്യങ്ങൾ ഈ ഹിമാലയ ജ്യോതിർലിംഗ ക്ഷേത്രത്തെ ശിവനുമായി ബന്ധിപ്പിക്കുന്നു. ചാർധാം, പഞ്ചകേദാർ തീർത്ഥയാത്രകളിലെ ഒരു സ്ഥാനമാണിത്.",
+        "పాండవుల సంప్రదాయ కథలు ఈ హిమాలయ జ్యోతిర్లింగ క్షేత్రాన్ని శివుడితో అనుసంధానిస్తాయి. ఇది చార్‌ధామ్, పంచకేదార్ యాత్రల్లో భాగం."
+      ],
+      "visit": [
+        "Pilgrims come for Shiva worship, inner reflection and the traditional ideal of spiritual renewal.",
+        "சிவ வழிபாடு, அகச்சிந்தனை, ஆன்மிகப் புதுப்பித்தல் ஆகிய மரபுசார் நோக்கங்களுடன் பக்தர்கள் வருகிறார்கள்.",
+        "तीर्थयात्री शिव आराधना, आत्मचिंतन और आध्यात्मिक नवीनीकरण की पारंपरिक भावना लेकर आते हैं।",
+        "ശിവാരാധനയ്ക്കും ആത്മപരിശോധനയ്ക്കും ആത്മീയ നവീകരണത്തിന്റെ പാരമ്പര്യ ആശയവുമായി തീർത്ഥാടകർ എത്തുന്നു.",
+        "శివారాధన, ఆత్మపరిశీలన, ఆధ్యాత్మిక పునరుద్ధరణ అనే సంప్రదాయ భావనతో యాత్రికులు వస్తారు."
+      ],
+      "sources": [
+        "https://www.uttarakhandtourism.gov.in/destination/kedarnath",
+        "https://uttarakhandtourism.gov.in/experiences/panch-kedar"
+      ],
+      "photo": {
+        "id": "kedarnath",
+        "image": "/temples/kedarnath.jpg",
+        "creator": "Shivam Kumar 766",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Kedarnath_Temple_in_Rainy_season.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/5/56/Kedarnath_Temple_in_Rainy_season.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "siddhivinayak",
+      "region": "west",
+      "names": [
+        "Siddhivinayak",
+        "சித்தி விநாயகர்",
+        "सिद्धिविनायक",
+        "സിദ്ധിവിനായകൻ",
+        "సిద్ధివినాయకుడు"
+      ],
+      "place": [
+        "Mumbai, Maharashtra",
+        "மும்பை, மகாராஷ்டிரா",
+        "मुंबई, महाराष्ट्र",
+        "മുംബൈ, മഹാരാഷ്ട്ര",
+        "ముంబై, మహారాష్ట్ర"
+      ],
+      "history": [
+        "This Ganesha temple in Prabhadevi was first consecrated on 19 November 1801. Its four-armed idol has a distinctive right-curving trunk.",
+        "பிரபாதேவியில் உள்ள இவ்விநாயகர் கோயில் 19 நவம்பர் 1801 அன்று முதன்முதலில் பிரதிஷ்டை செய்யப்பட்டது. நான்கு கரங்களுடைய திருவுருவத்தின் வலம்புரித் துதிக்கை தனிச்சிறப்பாகும்.",
+        "प्रभादेवी के इस गणेश मंदिर की पहली प्राण-प्रतिष्ठा 19 नवंबर 1801 को हुई। चार भुजाओं वाली मूर्ति की सूँड़ दाईं ओर मुड़ी है।",
+        "പ്രഭാദേവിയിലെ ഈ ഗണേശക്ഷേത്രത്തിന്റെ ആദ്യ പ്രതിഷ്ഠ 1801 നവംബർ 19ന് നടന്നു. നാലു കൈകളുള്ള വിഗ്രഹത്തിന്റെ വലത്തേക്ക് വളഞ്ഞ തുമ്പിക്കൈ പ്രത്യേകതയാണ്.",
+        "ప్రభాదేవిలోని ఈ గణేశాలయాన్ని 19 నవంబర్ 1801న తొలిసారి ప్రతిష్ఠించారు. నాలుగు చేతుల విగ్రహానికి కుడివైపు తిరిగిన తొండం ప్రత్యేకత."
+      ],
+      "visit": [
+        "Devotees seek Ganesha’s blessings for wisdom, new beginnings and the strength to overcome obstacles.",
+        "ஞானம், புதிய தொடக்கங்கள், தடைகளை எதிர்கொள்ளும் வலிமை ஆகியவற்றிற்காக விநாயகரின் அருளைப் பக்தர்கள் நாடுகிறார்கள்.",
+        "भक्त बुद्धि, नए आरंभ और बाधाओं का सामना करने की शक्ति के लिए गणेश का आशीर्वाद माँगते हैं।",
+        "ജ്ഞാനം, പുതിയ തുടക്കങ്ങൾ, തടസ്സങ്ങളെ നേരിടാനുള്ള ശക്തി എന്നിവയ്ക്കായി ഭക്തർ ഗണേശന്റെ അനുഗ്രഹം തേടുന്നു.",
+        "జ్ఞానం, కొత్త ప్రారంభాలు, ఆటంకాలను ఎదుర్కొనే శక్తి కోసం భక్తులు గణేశుడి ఆశీస్సులు కోరుకుంటారు."
+      ],
+      "sources": [
+        "https://www.siddhivinayak.org/about-the-temple/",
+        "https://mumbaicity.gov.in/en/tourist-place/siddhivinayak-temple/"
+      ],
+      "photo": {
+        "id": "siddhivinayak",
+        "image": "/temples/siddhivinayak.jpg",
+        "creator": "Darwininan",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Shree_Siddhivinayak_Temple_Mumbai.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Shree_Siddhivinayak_Temple_Mumbai.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    },
+    {
+      "id": "vaishnodevi",
+      "region": "north",
+      "names": [
+        "Mata Vaishno Devi",
+        "மாதா வைஷ்ணோ தேவி",
+        "माता वैष्णो देवी",
+        "മാതാ വൈഷ്ണോ ദേവി",
+        "మాతా వైష్ణోదేవి"
+      ],
+      "place": [
+        "Katra, Jammu & Kashmir",
+        "கட்ரா, ஜம்மு–காஷ்மீர்",
+        "कटरा, जम्मू और कश्मीर",
+        "കത്ര, ജമ്മു കശ്മീർ",
+        "కత్రా, జమ్మూ కశ్మీర్"
+      ],
+      "history": [
+        "The shrine is set in a holy cave in the Trikuta hills near Katra. The Mother Goddess is worshipped here.",
+        "கட்ரா அருகிலுள்ள திரிகூட மலைகளின் புனிதக் குகையில் இத்தலம் அமைந்துள்ளது. இங்கு அன்னை தேவியைப் பக்தர்கள் வழிபடுகிறார்கள்.",
+        "यह तीर्थ कटरा के पास त्रिकुटा पहाड़ियों की पवित्र गुफा में स्थित है। यहाँ माँ देवी की आराधना होती है।",
+        "കത്രയ്ക്കടുത്തുള്ള ത്രികൂട മലകളിലെ പുണ്യഗുഹയിലാണ് ഈ തീർത്ഥം. ഇവിടെ മാതൃദേവിയെ ആരാധിക്കുന്നു.",
+        "కత్రా సమీపంలోని త్రికూట పర్వతాల పవిత్ర గుహలో ఈ క్షేత్రం ఉంది. ఇక్కడ మాతా దేవిని ఆరాధిస్తారు."
+      ],
+      "visit": [
+        "Devotees undertake the yatra as an act of faith, seeking the Mother’s blessings, courage and spiritual reassurance.",
+        "அன்னையின் ஆசி, துணிவு, ஆன்மிக ஆறுதலை நாடி நம்பிக்கையுடன் பக்தர்கள் யாத்திரை மேற்கொள்கிறார்கள்.",
+        "भक्त आस्था के साथ यात्रा कर माँ का आशीर्वाद, साहस और आध्यात्मिक संबल माँगते हैं।",
+        "അമ്മയുടെ അനുഗ്രഹവും ധൈര്യവും ആത്മീയ ആശ്വാസവും തേടി വിശ്വാസത്തോടെ ഭക്തർ യാത്ര ചെയ്യുന്നു.",
+        "భక్తులు విశ్వాసంతో యాత్ర చేసి అమ్మవారి ఆశీస్సులు, ధైర్యం, ఆధ్యాత్మిక భరోసా కోరుకుంటారు."
+      ],
+      "sources": [
+        "https://www.maavaishnodevi.org/blog/introduction",
+        "https://maavaishnodevi.org/blog/history"
+      ],
+      "photo": {
+        "id": "vaishnodevi",
+        "image": "/temples/vaishnodevi.jpg",
+        "creator": "Yatin. 123",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Snowfall_in_Vaishno_Devi.jpg",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Snowfall_in_Vaishno_Devi.jpg",
+        "changes": "Displayed at a smaller size; original photo unchanged."
+      }
+    }
+  ]
+}

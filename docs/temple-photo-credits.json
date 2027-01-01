@@ -1,0 +1,102 @@
+[
+  {
+    "id": "tirumala",
+    "image": "/temples/tirumala.jpg",
+    "creator": "Nikhilb239",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tirumala_090615.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Tirumala_090615.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "arunachala",
+    "image": "/temples/arunachala.jpg",
+    "creator": "Adarsh Pidugu",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Arunachalam_temple_from_a_nearby_hill.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/2/26/Arunachalam_temple_from_a_nearby_hill.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "rameswaram",
+    "image": "/temples/rameswaram.jpg",
+    "creator": "Ssriram mt",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ramanathaswamy_temple7.JPG",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/8/84/Ramanathaswamy_temple7.JPG",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "guruvayur",
+    "image": "/temples/guruvayur.jpg",
+    "creator": "Susmitanair",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Guruvayoor_Temple_1.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/17/Guruvayoor_Temple_1.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "kashi",
+    "image": "/temples/kashi.jpg",
+    "creator": "Architkumar1234",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kashi_Vishwanath.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/f/ff/Kashi_Vishwanath.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "ayodhya",
+    "image": "/temples/ayodhya.jpg",
+    "creator": "Prime Minister's Office",
+    "license": "GODL-India",
+    "licenseUrl": "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf",
+    "source": "https://commons.wikimedia.org/wiki/File:Shri_Ram_Janambhoomi_Mandir,_Ayodhya_Dham.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/d/de/Shri_Ram_Janambhoomi_Mandir%2C_Ayodhya_Dham.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "kedarnath",
+    "image": "/temples/kedarnath.jpg",
+    "creator": "Shivam Kumar 766",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kedarnath_Temple_in_Rainy_season.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/56/Kedarnath_Temple_in_Rainy_season.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "vaishnodevi",
+    "image": "/temples/vaishnodevi.jpg",
+    "creator": "Yatin. 123",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Snowfall_in_Vaishno_Devi.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Snowfall_in_Vaishno_Devi.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "siddhivinayak",
+    "image": "/temples/siddhivinayak.jpg",
+    "creator": "Darwininan",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Shree_Siddhivinayak_Temple_Mumbai.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Shree_Siddhivinayak_Temple_Mumbai.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  },
+  {
+    "id": "mookambika",
+    "image": "/temples/mookambika.jpg",
+    "creator": "Ashok Prabhakaran from Chennai, India",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kollur_Sri_Mookambika_Temple_(4465798056).jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/9/98/Kollur_Sri_Mookambika_Temple_%284465798056%29.jpg",
+    "changes": "Displayed at a smaller size; original photo unchanged."
+  }
+]
