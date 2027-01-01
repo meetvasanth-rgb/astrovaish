@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/otp.css?v=15">
   <link rel="stylesheet" href="/site.css?v=87">
   <link rel="stylesheet" href="/predictions.css?v=13">
+  <link rel="stylesheet" href="/site-motion.css?v=1">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
   <script src="/app-shell.js?v=2" defer></script>
@@ -21,8 +22,10 @@
   <script src="/report-samples.js?v=1" defer></script>
   <script src="/meera-voice.js?v=41" defer></script>
   <script src="/predictions.js?v=18" defer></script>
+  <script src="/site-motion.js?v=1" defer></script>
 </head>
-<body class="product-site">
+<body class="product-site motion-site">
+  <a class="motion-skip" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <div class="site-nav">
       <a href="/" class="site-brand astrovaish-wordmark" aria-label="Astrovaish"></a>
@@ -44,16 +47,27 @@
   <div class="shell">
     <main id="main-content">
       <div id="site-home">
+        <aside class="year-announcement" aria-label="2027 Horoscope">
+          <a href="/reports?report=horoscope-2027"><span aria-hidden="true">✦</span><span data-motion-text="announcement">Your 2027, made personal.</span><strong data-home-report-price="horoscope-2027" hidden></strong><span class="announcement-sample" data-motion-text="sampleFirst">See a full sample first</span><span aria-hidden="true">↗</span></a>
+          <button class="announcement-dismiss" type="button" aria-label="Dismiss announcement" hidden>×</button>
+        </aside>
         <section class="site-hero" aria-labelledby="home-title">
+          <svg class="hero-mandala" viewBox="0 0 640 640" aria-hidden="true"><defs><path id="mandala-petal" d="M320 92Q386 210 320 280Q254 210 320 92Z"/></defs><g fill="none" stroke="currentColor"><circle cx="320" cy="320" r="302"/><circle cx="320" cy="320" r="286"/><circle cx="320" cy="320" r="244"/><circle cx="320" cy="320" r="150"/><use href="#mandala-petal"/><use href="#mandala-petal" transform="rotate(30 320 320)"/><use href="#mandala-petal" transform="rotate(60 320 320)"/><use href="#mandala-petal" transform="rotate(90 320 320)"/><use href="#mandala-petal" transform="rotate(120 320 320)"/><use href="#mandala-petal" transform="rotate(150 320 320)"/><use href="#mandala-petal" transform="rotate(180 320 320)"/><use href="#mandala-petal" transform="rotate(210 320 320)"/><use href="#mandala-petal" transform="rotate(240 320 320)"/><use href="#mandala-petal" transform="rotate(270 320 320)"/><use href="#mandala-petal" transform="rotate(300 320 320)"/><use href="#mandala-petal" transform="rotate(330 320 320)"/></g></svg>
+          <div class="hero-stars" aria-hidden="true"><i>✦</i><i>✧</i><i>✦</i><i>✧</i></div>
           <div class="home-intro">
+            <p class="motion-eyebrow"><span class="deepam-flame" aria-hidden="true">✧</span><span data-motion-text="eyebrow">Rooted in tradition. Made for you.</span></p>
             <h1 id="home-title" tabindex="-1">What does your birth chart say?</h1>
             <p>Explore career, relationships and key dates in your Vedic birth chart.</p>
             <div class="home-intro-actions">
-              <a class="home-primary" href="/reports?report=basic-horoscope"><span>Get my free birth report</span><span aria-hidden="true">↗</span></a>
+              <a class="home-primary" href="/reports?report=basic-horoscope"><span data-motion-text="freeAction">Get my free horoscope</span><span aria-hidden="true">↗</span></a>
               <a class="home-secondary" href="/chat?astrologer=meera"><span>Ask Meera AI</span><span aria-hidden="true">→</span></a>
             </div>
+            <p class="hero-trust" data-motion-text="trust">Lahiri ayanamsa · English, Tamil, Hindi, Malayalam &amp; Telugu · Free sample PDFs</p>
+            <a class="hero-discover" href="#home-reports-title"><span data-motion-text="explore">Explore your possibilities</span><span aria-hidden="true">↓</span></a>
           </div>
           <div class="home-devotional">
+            <div class="hero-chart-sticker" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none"><rect x="2" y="2" width="92" height="92" rx="5"/><path d="M25 2v92M71 2v92M2 25h92M2 71h92M48 2v23M48 71v23M2 48h23M71 48h23"/></svg><span>ॐ</span></div>
+            <div class="hero-report-sticker"><span class="sticker-star" aria-hidden="true">✦</span><span data-motion-text="personalYear">A year of possibilities</span><a href="/reports?report=horoscope-2027">2027 <span aria-hidden="true">↗</span></a></div>
             <div id="home-hero-slides" role="group" aria-label="Devotional artwork" tabindex="0">
               <figure class="home-devotional-slide home-devotional-perumal" data-hero-slide>
                 <img src="/site-perumal-portrait.webp" width="768" height="960" fetchpriority="high" alt="">
@@ -85,6 +99,7 @@
             </div>
           </div>
         </section>
+        <div class="wisdom-ticker" aria-label="Explore Astrovaish"><div class="wisdom-ticker-track"><div><span>Free Basic Horoscope</span><b aria-hidden="true">✦</b><span>2027 Horoscope</span><b aria-hidden="true">✦</b><span>Daily Panchang</span><b aria-hidden="true">✦</b><span>AI chat in your language</span><b aria-hidden="true">✦</b><span>Temple suggestions</span><b aria-hidden="true">✦</b></div></div></div>
         <section class="home-astrologers" aria-labelledby="home-astrologers-title">
           <div class="home-section-heading">
             <h2 id="home-astrologers-title">AI Astrologers</h2>

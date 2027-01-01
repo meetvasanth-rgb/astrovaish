@@ -2502,7 +2502,7 @@ export function createServer({liveConfig=()=>usingPersistentAccounts() ? razorpa
       }
     }
     const isArtwork = ['/audio/meera-ringback.wav','/audio/meera-hold.wav','/audio/meera-hold.mp3','/audio/astrovaish-call-hold.mp3'].includes(pathname) || siteArtwork.has(pathname) || /^\/mantras\/[0-6]\.mp3$/.test(pathname);
-    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
+    if (req.method !== 'GET' || (!sitePages.has(pathname) && !isArtwork && !speechAssets.has(pathname) && !['/site-motion.js', '/site-motion.css', '/report-samples.js', '/app-language.js', '/report-view.js', '/predictions.js', '/predictions.css', '/reply-report.js', '/app-shell.js', '/home-gallery.js', '/app.js', '/app-otp.js', '/wallet.js', '/meera-voice.js', '/meera-interruption.js', '/styles.css', '/otp.css', '/site.css'].includes(pathname))) return send(res, 404, { error: 'Not found.' });
     const filename = sitePages.get(pathname) ?? pathname.slice(1);
     try {
       const data = await readFile(path.join(root, 'public', filename));
