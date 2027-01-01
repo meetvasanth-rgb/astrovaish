@@ -23,14 +23,14 @@ test('every report has a complete, publicly packaged sample in all five language
 test('native sample downloads follow the selected language and use the existing PDF bridge',async()=>{
  for(const agent of ['AstrovaishAndroid/5','AstrovaishIOS/1']){
   const handlers={},fields={'.preview-download':{},'[data-full-sample-details]':{},'div > p':{},'.preview-page img':{},'.preview-page summary':{}};
-  const link=fields['.preview-download'];link.closest=()=>link;
+  const link=fields['.preview-download'];link.closest=()=>link;link.dataset={};link.setAttribute=()=>{};link.removeAttribute=()=>{};
   const panel={dataset:{previewReport:'vedic-life'},querySelector:key=>fields[key]};
   let downloaded,assigned,fetches=0;
   const picker={value:'ta',addEventListener:(name,listener)=>handlers.picker=listener};
   const document={documentElement:{lang:'ta'},querySelectorAll:()=>[panel],getElementById:()=>picker,addEventListener:(name,listener)=>handlers[name]=listener,body:{append(){}},createElement:()=>({click(){downloaded={href:this.href,name:this.download};},remove(){}})};
   class SampleURL extends URL{}SampleURL.createObjectURL=()=> 'blob:https://astrovaish.com/sample';SampleURL.revokeObjectURL=()=>{};
   const sample=language=>({pdf:'/report-previews/full-horoscope-'+language+'.pdf',image:'/report-previews/full-horoscope-'+language+'.png',pages:40});
-  vm.runInNewContext(source,{window:{},document,navigator:{userAgent:agent},location:{origin:'https://astrovaish.com',href:'https://astrovaish.com/reports',assign:value=>assigned=value},URL:SampleURL,setTimeout:()=>{},fetch:async url=>{
+  vm.runInNewContext(source,{window:{},document,navigator:{userAgent:agent},location:{origin:'https://astrovaish.com',href:'https://astrovaish.com/reports',assign:value=>assigned=value},URL:SampleURL,setTimeout:()=>{},clearTimeout:()=>{},fetch:async url=>{
    if(String(url).endsWith('manifest.json'))return{ok:true,json:async()=>({reports:{'vedic-life':{en:sample('en'),ta:sample('ta')}}})};
    fetches++;assert.equal(url,'https://astrovaish.com/report-previews/full-horoscope-ta.pdf');return{ok:true,blob:async()=>({type:'application/pdf',size:1200000})};
   }});

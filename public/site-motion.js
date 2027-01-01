@@ -3,7 +3,7 @@
  const root=document.documentElement, reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const languages=['en','ta','hi','ml','te'];
  const copy={
-  announcement:['Your 2027, made personal.','உங்களுக்கான 2027 ஜாதகம்.','आपके लिए व्यक्तिगत 2027 राशिफल।','നിങ്ങൾക്കായുള്ള 2027 ജാതകം.','మీ కోసం వ్యక్తిగత 2027 జాతకం.'],
+  announcement:['Your personal 2027 Horoscope.','உங்களுக்கான 2027 ஜாதகம்.','आपके लिए व्यक्तिगत 2027 राशिफल।','നിങ്ങൾക്കായുള്ള 2027 ജാതകം.','మీ కోసం వ్యక్తిగత 2027 జాతకం.'],
   sampleFirst:['See a full sample first','முதலில் முழு மாதிரியைக் காணுங்கள்','पहले पूरा नमूना देखें','ആദ്യം പൂർണ്ണ മാതൃക കാണുക','ముందుగా పూర్తి నమూనా చూడండి'],
   eyebrow:['Rooted in tradition. Made for you.','மரபின் வழியில். உங்களுக்காக.','परंपरा से जुड़ा। आपके लिए।','പാരമ്പര്യത്തിൽ നിന്ന്. നിങ്ങൾക്കായി.','సంప్రదాయం నుంచి. మీ కోసం.'],
   freeAction:['Get my free horoscope','என் இலவச ஜாதகத்தைப் பெற','मेरी मुफ़्त कुंडली बनाएँ','എന്റെ സൗജന്യ ജാതകം നേടൂ','నా ఉచిత జాతకం పొందండి'],
@@ -56,6 +56,10 @@
  function t(key){return copy[key]?.[languages.indexOf(language())]??key;}
  function localize(){
   document.querySelectorAll('[data-motion-text]').forEach(node=>{node.textContent=t(node.dataset.motionText);});
+  const tickerText={en:['Free Basic Horoscope','2027 Horoscope','Daily Panchang','AI chat in your language','Temple suggestions'],ta:['இலவச அடிப்படை ஜாதகம்','2027 ஜாதகம்','தினசரிப் பஞ்சாங்கம்','உங்கள் மொழியில் AI உரையாடல்','கோயில் பரிந்துரைகள்'],hi:['मुफ़्त मूल कुंडली','2027 राशिफल','दैनिक पंचांग','आपकी भाषा में AI चैट','मंदिर सुझाव'],ml:['സൗജന്യ അടിസ്ഥാന ജാതകം','2027 ജാതകം','ദൈനംദിന പഞ്ചാംഗം','നിങ്ങളുടെ ഭാഷയിൽ AI ചാറ്റ്','ക്ഷേത്ര നിർദേശങ്ങൾ'],te:['ఉచిత ప్రాథమిక జాతకం','2027 జాతకం','రోజువారీ పంచాంగం','మీ భాషలో AI చాట్','ఆలయ సూచనలు']}[language()];
+  document.querySelectorAll('.wisdom-ticker-track>div').forEach(group=>group.querySelectorAll('span').forEach((node,i)=>node.textContent=tickerText[i]));
+  const names={en:['Perumal','Vinayagar','Shiva–Parvati','Arunachaleswarar','Venkateswara'],ta:['பெருமாள்','விநாயகர்','சிவன்–பார்வதி','அருணாசலேஸ்வரர்','வெங்கடேஸ்வரர்'],hi:['पेरुमाल','विनायक','शिव–पार्वती','अरुणाचलेश्वर','वेंकटेश्वर'],ml:['പെരുമാൾ','വിനായകൻ','ശിവൻ–പാർവതി','അരുണാചലേശ്വരൻ','വെങ്കടേശ്വരൻ'],te:['పెరుమాళ్','వినాయకుడు','శివ–పార్వతి','అరుణాచలేశ్వరుడు','వేంకటేశ్వరుడు']}[language()];
+  document.querySelectorAll('.devotional-group').forEach(group=>group.querySelectorAll('figcaption').forEach((node,i)=>node.textContent=names[i]));
   const title=document.getElementById('home-title');
   if(title){const lines={en:['What does your','birth chart','say?'],ta:['உங்கள் பிறந்த','ஜாதகம் என்ன','சொல்கிறது?'],hi:['आपकी जन्म','कुंडली क्या','कहती है?'],ml:['നിങ്ങളുടെ ജനന','ജാതകം എന്തു','പറയുന്നു?'],te:['మీ జన్మ','చక్రం ఏమి','చెబుతోంది?']}[language()];title.setAttribute('aria-label',lines.join(' '));title.replaceChildren(...lines.flatMap((text,index)=>{const span=document.createElement('span');span.className='hero-line';span.style.setProperty('--line-index',index);span.setAttribute('aria-hidden','true');span.textContent=text;return index?[document.createTextNode(' '),span]:[span];}));}
  }
@@ -80,6 +84,8 @@
  if(main)new MutationObserver(records=>{for(const record of records){const node=record.target;if(record.attributeName==='hidden'&&!node.hidden&&node.offsetHeight>0&&!reduced.matches&&!manuallyPaused){node.classList.remove('motion-page-enter');requestAnimationFrame(()=>node.classList.add('motion-page-enter'));}}}).observe(main,{subtree:true,attributes:true,attributeFilter:['hidden']});
  const log=document.getElementById('ai-chat-log');
  if(log)new MutationObserver(records=>{if(reduced.matches||manuallyPaused)return;for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1&&node.classList.contains('ai-bubble'))node.classList.add('motion-new-message');}).observe(log,{childList:true});
+ const avatar=document.querySelector('.chat-current-avatar');
+ if(avatar)new MutationObserver(()=>{if(reduced.matches||manuallyPaused)return;avatar.classList.remove('motion-identity');requestAnimationFrame(()=>avatar.classList.add('motion-identity'));}).observe(avatar,{attributes:true,attributeFilter:['src']});
  for(const id of ['wallet-balance','chat-wallet-balance']){const node=document.getElementById(id);if(node)new MutationObserver(()=>{if(reduced.matches||manuallyPaused)return;node.classList.remove('motion-money-updated');requestAnimationFrame(()=>node.classList.add('motion-money-updated'));}).observe(node,{childList:true,characterData:true,subtree:true});}
 
  let sampleManifest;

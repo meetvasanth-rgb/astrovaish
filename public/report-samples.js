@@ -21,16 +21,23 @@
   }
   document.addEventListener('astrovaish-display-language',()=>{selected=window.AppLanguage?.current??document.documentElement.lang;update();});
   picker?.addEventListener('change',()=>{selected=languages.includes(picker.value)?picker.value:'en';update();});
-  // Existing mobile builds already save blob PDFs through their report bridge.
-  if(/Astrovaish(?:Android|IOS)\//i.test(navigator.userAgent)){
+  // Browser and mobile downloads share size checks and real byte progress.
+  {
    let downloading=false;
+   const feedback=document.getElementById('sample-download-feedback');
+   const messages={en:['Preparing sample PDF…','PDF ready. Your download is starting.','Couldn’t download the sample. Please try again.'],ta:['மாதிரி PDF தயாராகிறது…','PDF தயார். பதிவிறக்கம் தொடங்குகிறது.','மாதிரியைப் பதிவிறக்க முடியவில்லை. மீண்டும் முயலுங்கள்.'],hi:['नमूना PDF तैयार हो रहा है…','PDF तैयार है। डाउनलोड शुरू हो रहा है।','नमूना डाउनलोड नहीं हुआ। फिर कोशिश करें।'],ml:['മാതൃകാ PDF തയ്യാറാക്കുന്നു…','PDF തയ്യാറാണ്. ഡൗൺലോഡ് തുടങ്ങുന്നു.','മാതൃക ഡൗൺലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.'],te:['నమూనా PDF సిద్ధమవుతోంది…','PDF సిద్ధంగా ఉంది. డౌన్‌లోడ్ ప్రారంభమవుతోంది.','నమూనా డౌన్‌లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.']};
+   let feedbackTimer;
+   function notify(index){if(feedback){clearTimeout(feedbackTimer);feedback.textContent=(messages[document.documentElement.lang]??messages.en)[index];feedback.hidden=false;if(index)feedbackTimer=setTimeout(()=>{feedback.hidden=true;},7000);}}
    document.addEventListener('click',async event=>{
     const link=event.target.closest?.('a.preview-download');if(!link)return;
     const source=new URL(link.href,location.href);
     if(source.origin!==location.origin||!/^\/report-previews\/[a-z0-9-]+-(?:en|ta|hi|ml|te)\.pdf$/.test(source.pathname))return;
-    event.preventDefault();if(downloading)return;downloading=true;
-    try{const response=await fetch(source.href,{redirect:'error'});if(!response.ok)throw new Error('sample');const blob=await response.blob();if(blob.type!=='application/pdf'||!blob.size||blob.size>16*1024*1024)throw new Error('sample');const url=URL.createObjectURL(blob),download=document.createElement('a');download.href=url;download.download=source.pathname.split('/').pop();document.body.append(download);download.click();download.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-    catch{location.assign(source.href);}finally{downloading=false;}
+    event.preventDefault();if(downloading)return;downloading=true;link.dataset.downloading='';link.setAttribute('aria-busy','true');notify(0);
+    try{const response=await fetch(source.href,{redirect:'error'});if(!response.ok)throw new Error('sample');let blob;
+     if(response.body?.getReader){const size=Number(response.headers.get('content-length')),reader=response.body.getReader(),parts=[];let received=0;for(;;){const{done,value}=await reader.read();if(done)break;received+=value.length;if(received>16*1024*1024){await reader.cancel();throw new Error('size');}parts.push(value);if(size>0)link.dataset.downloadProgress=Math.min(100,Math.floor(received/size*100))+'%';}blob=new Blob(parts,{type:response.headers.get('content-type')?.split(';')[0]});}
+     else blob=await response.blob();
+     if(blob.type!=='application/pdf'||!blob.size||blob.size>16*1024*1024)throw new Error('sample');const url=URL.createObjectURL(blob),download=document.createElement('a');download.href=url;download.download=source.pathname.split('/').pop();document.body.append(download);download.click();download.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notify(1);}
+    catch{notify(2);}finally{downloading=false;delete link.dataset.downloading;delete link.dataset.downloadProgress;link.removeAttribute('aria-busy');}
    });
   }
   fetch('/report-previews/manifest.json',{cache:'no-cache'}).then(response=>response.ok?response.json():Promise.reject()).then(data=>{manifest=data;update();}).catch(()=>{});
