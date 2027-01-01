@@ -10,3 +10,24 @@
 .reports-compare,.reports-proof{content-visibility:auto;contain-intrinsic-size:auto 600px}img[data-lazy-src]{background:#edf1e8}.motion-site .site-header .site-nav,.motion-site .site-header.is-scrolled .site-nav{padding-block:14px}.site-account-actions{min-width:107px}@media(max-width:767px){.motion-site .site-header .site-nav,.motion-site .site-header.is-scrolled .site-nav{padding-block:10px;min-height:73px}.site-account-actions{min-width:107px}.site-brand{flex-shrink:1;min-width:0;max-width:calc(100vw - 150px)}.site-bottom-nav{min-height:83px}}
 .reports-goal-hero h1>span{display:block}.site-account-actions{justify-content:flex-end}@media(max-width:767px){.motion-site #home-title{font-size:clamp(2.6rem,11.8vw,4rem);line-height:1.08}.motion-site #home-title .hero-line{display:block;white-space:nowrap}}
 .announcement-pages{display:inline-flex;align-items:center;min-width:7em}@media(max-width:767px){.reports-goal-hero h1:lang(en){font-size:clamp(1.6rem,7.2vw,2rem);line-height:1.2}.reports-goal-hero h1:lang(en)>span{white-space:nowrap}.motion-site .home-intro-actions{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}.motion-site .home-intro-actions a{width:100%;min-width:0;min-height:56px;font-size:.75rem;line-height:1.4;padding:10px 13px;justify-content:center;white-space:normal}}
+
+/* Show each illustration’s setting across the full devotional banner. */
+.motion-site .home-devotional-slide img[data-devotional-art] {
+  height: 100%;
+  object-fit: cover;
+  object-position: center 8%;
+}
+.motion-site .home-devotional-slide img[data-devotional-art="arunachaleswarar"] {
+  object-position: center 52%;
+}
+.motion-site .home-devotional-slide::after {
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #102821 98%);
+}
+.motion-site .temple-card img[data-devotional-art="guruvayur-banner"] {
+  object-fit: cover;
+  object-position: 76% center;
+}
+.motion-site .reports-featured > img {
+  object-position: center 8%;
+}
