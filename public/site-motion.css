@@ -45,3 +45,4 @@ html[data-motion-paused] .motion-site *,html[data-motion-paused] .motion-site *:
 @media(prefers-reduced-motion:no-preference){.motion-site .prediction-card.motion-arrived{animation-name:timing-flip}.motion-identity{animation:message-enter .24s var(--motion-ease)}.devotional-track[data-auto="true"] .devotional-group img{animation:art-breathe 15s ease-in-out infinite alternate}.devotional-track[data-paused="true"] img,.devotional-window:is(:hover,:focus-within) img{animation-play-state:paused!important}}@keyframes timing-flip{from{opacity:.4;transform:perspective(700px) rotateX(8deg) translateY(10px)}to{opacity:1;transform:none}}@keyframes art-breathe{to{transform:scale(1.025)}}
 
 .motion-site :is(main,h1,h2,section,article)[id]{scroll-margin-top:110px}
+.motion-site .account-button{min-height:44px}.motion-site .site-links a{display:inline-flex;align-items:center;min-height:44px}
