@@ -58,7 +58,7 @@ function handleCarouselSwipes(surface, move, setInteracting) {
 
   function schedule() {
     clearTimeout(timer);
-    if (manuallySelected || motion.matches || !visible || document.hidden || hovering ||
+    if (manuallySelected || motion.matches || document.documentElement.hasAttribute('data-motion-paused') || !visible || document.hidden || hovering ||
         interacting || frame.contains(document.activeElement)) return;
     timer = setTimeout(() => move(1), galleryRotationDelay);
   }
@@ -103,6 +103,7 @@ function handleCarouselSwipes(surface, move, setInteracting) {
   frame.addEventListener('focusin', schedule);
   frame.addEventListener('focusout', () => queueMicrotask(schedule));
   document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('astrovaish-motion-change', schedule);
   motion.addEventListener('change', schedule);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -124,7 +125,7 @@ function handleCarouselSwipes(surface, move, setInteracting) {
 
   function schedule() {
     clearTimeout(timer);
-    if (paused || !visible || document.hidden || hovering || touching || track.scrollWidth <= track.clientWidth || track.contains(document.activeElement)) return;
+    if (paused || document.documentElement.hasAttribute('data-motion-paused') || !visible || document.hidden || hovering || touching || track.scrollWidth <= track.clientWidth || track.contains(document.activeElement)) return;
     timer = setTimeout(() => move(1), galleryRotationDelay);
   }
 
@@ -175,83 +176,10 @@ function handleCarouselSwipes(surface, move, setInteracting) {
   });
   track.addEventListener('focusout', () => queueMicrotask(schedule));
   document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('astrovaish-motion-change', schedule);
   motion.addEventListener('change', event => { paused = event.matches; updatePlayback(); });
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     schedule();
   }, {threshold:.4}).observe(track);
-}
-
-{
-  const mobileMotion = matchMedia('(max-width: 720px) and (prefers-reduced-motion: no-preference)');
-  const sections = [...document.querySelectorAll('[data-scroll-reveal]')];
-  const cards = sections.flatMap(section=>[...section.querySelectorAll(':scope > :is(a,button)')]);
-  const bottomNav = document.querySelector('.site-bottom-nav');
-  const viewport = window.visualViewport;
-  const previousProgress = new WeakMap();
-  let frame;
-
-  function updateCardMotion() {
-    frame = undefined;
-    if (!mobileMotion.matches) return;
-
-    const top = viewport?.offsetTop ?? 0;
-    const viewportBottom = top + (viewport?.height ?? innerHeight);
-    const bottom = bottomNav.offsetHeight
-      ? Math.min(viewportBottom,bottomNav.getBoundingClientRect().top)
-      : viewportBottom;
-    const revealDistance = Math.min(220,(bottom-top)*.45);
-    if (revealDistance<=0) return;
-
-    const sectionTops = new Map(sections.map(section=>[section,section.getBoundingClientRect().top]));
-    const progress = cards.map(card => {
-      const height = card.offsetHeight;
-      if (!height) return {value:1,direction:1};
-      // The positioned parent and layout offset give the card bounds before its visual transform.
-      const cardTop = sectionTops.get(card.parentElement)+card.offsetTop;
-      const fromBottom = bottom-cardTop;
-      const fromTop = cardTop+height-top;
-      const depth = Math.min(fromBottom,fromTop);
-      const fraction = Math.max(0,Math.min(1,depth/revealDistance));
-      const value = Number((fraction*fraction*(3-2*fraction)).toFixed(2));
-      const artworkOnly = card.parentElement.dataset.scrollReveal==='artwork';
-      return {value,direction:artworkOnly ? 0 : fromBottom<=fromTop ? 1 : -1};
-    });
-    cards.forEach((card,index) => {
-      const {value,direction} = progress[index];
-      const previous = previousProgress.get(card);
-      if (previous?.value===value && (value===1 || previous.direction===direction)) return;
-      previousProgress.set(card,progress[index]);
-      if (value===1) {
-        card.style.removeProperty('--scroll-art-opacity');
-        card.style.removeProperty('--scroll-card-transform');
-        return;
-      }
-      if (direction===0) {
-        card.style.setProperty('--scroll-art-opacity',(0.76+0.24*value).toFixed(3));
-        card.style.setProperty('--scroll-card-transform',`scale(${(0.97+0.03*value).toFixed(3)})`);
-      } else {
-        const offset = ((1-value)*direction*22).toFixed(1);
-        const scale = (0.95+0.05*value).toFixed(3);
-        card.style.setProperty('--scroll-art-opacity',(0.64+0.36*value).toFixed(3));
-        card.style.setProperty('--scroll-card-transform',`translateY(${offset}px) scale(${scale})`);
-      }
-    });
-  }
-
-  function scheduleCardMotion() {
-    if (mobileMotion.matches && frame===undefined) frame = requestAnimationFrame(updateCardMotion);
-  }
-
-  window.addEventListener('scroll',scheduleCardMotion,{passive:true});
-  window.addEventListener('resize',scheduleCardMotion);
-  viewport?.addEventListener('resize',scheduleCardMotion);
-  viewport?.addEventListener('scroll',scheduleCardMotion,{passive:true});
-  mobileMotion.addEventListener('change',scheduleCardMotion);
-  if (typeof ResizeObserver === 'function') {
-    const sectionObserver = new ResizeObserver(scheduleCardMotion);
-    sections.forEach(section=>sectionObserver.observe(section));
-    sectionObserver.observe(bottomNav);
-  }
-  scheduleCardMotion();
 }
