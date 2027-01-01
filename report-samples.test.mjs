@@ -25,21 +25,22 @@ test('native sample downloads follow the selected language and use the existing 
   const handlers={},fields={'.preview-download':{},'[data-full-sample-details]':{},'div > p':{},'.preview-page img':{},'.preview-page summary':{}};
   const link=fields['.preview-download'];link.closest=()=>link;link.dataset={};link.setAttribute=()=>{};link.removeAttribute=()=>{};
   const panel={dataset:{previewReport:'vedic-life'},querySelector:key=>fields[key]};
+  const sampleLabel={closest:()=>({dataset:{reportType:'vedic-life'}})};
   let downloaded,assigned,fetches=0;
   const picker={value:'ta',addEventListener:(name,listener)=>handlers.picker=listener};
-  const document={documentElement:{lang:'ta'},querySelectorAll:()=>[panel],getElementById:()=>picker,addEventListener:(name,listener)=>handlers[name]=listener,body:{append(){}},createElement:()=>({click(){downloaded={href:this.href,name:this.download};},remove(){}})};
+  const document={documentElement:{lang:'ta'},querySelectorAll:selector=>selector==='[data-report-sample-pages]'?[sampleLabel]:[panel],getElementById:()=>picker,addEventListener:(name,listener)=>handlers[name]=listener,body:{append(){}},createElement:()=>({click(){downloaded={href:this.href,name:this.download};},remove(){}})};
   class SampleURL extends URL{}SampleURL.createObjectURL=()=> 'blob:https://astrovaish.com/sample';SampleURL.revokeObjectURL=()=>{};
-  const sample=language=>({pdf:'/report-previews/full-horoscope-'+language+'.pdf',image:'/report-previews/full-horoscope-'+language+'.png',pages:40});
+  const sample=language=>({pdf:'/report-previews/full-horoscope-'+language+'.pdf',image:'/report-previews/full-horoscope-'+language+'.png',pages:language==='en'?41:40});
   vm.runInNewContext(source,{window:{},document,navigator:{userAgent:agent},location:{origin:'https://astrovaish.com',href:'https://astrovaish.com/reports',assign:value=>assigned=value},URL:SampleURL,setTimeout:()=>{},clearTimeout:()=>{},fetch:async url=>{
    if(String(url).endsWith('manifest.json'))return{ok:true,json:async()=>({reports:{'vedic-life':{en:sample('en'),ta:sample('ta')}}})};
    fetches++;assert.equal(url,'https://astrovaish.com/report-previews/full-horoscope-ta.pdf');return{ok:true,blob:async()=>({type:'application/pdf',size:1200000})};
   }});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(link.href,sample('ta').pdf);assert.equal(link.hreflang,'ta');
+  assert.equal(link.href,sample('ta').pdf);assert.equal(link.hreflang,'ta');assert.match(sampleLabel.textContent,/40/);
   let prevented=false;
   await handlers.click({target:{closest:()=>({...link,href:'https://astrovaish.com'+link.href})},preventDefault(){prevented=true;}});
   assert(prevented);assert.equal(fetches,1);assert.equal(downloaded.name,'full-horoscope-ta.pdf');assert.match(downloaded.href,/^blob:/);assert.equal(assigned,undefined);
-  picker.value='en';handlers.picker();assert.equal(link.href,sample('en').pdf);
+  picker.value='en';handlers.picker();assert.equal(link.href,sample('en').pdf);assert.match(sampleLabel.textContent,/41/);
   await handlers.click({target:{closest:()=>({href:'https://other.example/report-previews/full-horoscope-ta.pdf'})},preventDefault(){throw new Error('Must not intercept foreign links');}});
   assert.equal(fetches,1);
  }

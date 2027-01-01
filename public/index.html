@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/otp.css?v=15">
   <link rel="stylesheet" href="/site.css?v=88">
   <link rel="stylesheet" href="/predictions.css?v=14">
-  <link rel="stylesheet" href="/site-motion.css?v=2">
+  <link rel="stylesheet" href="/site-motion.css?v=3">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
   <script src="/app-shell.js?v=2" defer></script>
@@ -19,10 +19,10 @@
   <script src="/report-view.js?v=6" defer></script>
   <script src="/wallet.js?v=4" defer></script>
   <script src="/app-otp.js?v=97" defer></script>
-  <script src="/report-samples.js?v=2" defer></script>
+  <script src="/report-samples.js?v=3" defer></script>
   <script src="/meera-voice.js?v=41" defer></script>
-  <script src="/predictions.js?v=18" defer></script>
-  <script src="/site-motion.js?v=2" defer></script>
+  <script src="/predictions.js?v=19" defer></script>
+  <script src="/site-motion.js?v=3" defer></script>
 </head>
 <body class="product-site motion-site">
   <a class="motion-skip" href="#main-content">Skip to main content</a>
@@ -67,7 +67,6 @@
           </div>
           <div class="home-devotional">
             <div class="hero-chart-sticker" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none"><rect x="2" y="2" width="92" height="92" rx="5"/><path d="M25 2v92M71 2v92M2 25h92M2 71h92M48 2v23M48 71v23M2 48h23M71 48h23"/></svg><span>ॐ</span></div>
-            <div class="hero-report-sticker"><span class="sticker-star" aria-hidden="true">✦</span><span data-motion-text="personalYear">A year of possibilities</span><a href="/reports?report=horoscope-2027">2027 <span aria-hidden="true">↗</span></a></div>
             <div id="home-hero-slides" role="group" aria-label="Devotional artwork" tabindex="0">
               <figure class="home-devotional-slide home-devotional-perumal" data-hero-slide>
                 <img src="/site-perumal-portrait.webp" width="768" height="960" fetchpriority="high" alt="">
@@ -97,6 +96,7 @@
               <button type="button" data-hero-dot aria-controls="home-hero-slides" aria-labelledby="devotional-shiva"></button>
               <button type="button" data-hero-dot aria-controls="home-hero-slides" aria-labelledby="devotional-ganesha"></button>
             </div>
+            <div class="hero-report-sticker"><span class="sticker-star" aria-hidden="true">✦</span><span data-motion-text="personalYear">A year of possibilities</span><a href="/reports?report=horoscope-2027">2027 <span aria-hidden="true">↗</span></a></div>
           </div>
         </section>
         <div class="wisdom-ticker" aria-label="Explore Astrovaish"><div class="wisdom-ticker-track"><div><span>Free Basic Horoscope</span><b aria-hidden="true">✦</b><span>2027 Horoscope</span><b aria-hidden="true">✦</b><span>Daily Panchang</span><b aria-hidden="true">✦</b><span>AI chat in your language</span><b aria-hidden="true">✦</b><span>Temple suggestions</span><b aria-hidden="true">✦</b></div></div></div>
@@ -181,8 +181,8 @@
           <div class="panchang-intro"><p class="motion-eyebrow" data-motion-text="dailyRhythm">Find your daily rhythm</p><h2 id="home-panchang-title" data-motion-text="panchangTitle">A moment for today.</h2><p data-motion-text="panchangIntro">Local Panchang timings, a little space to pause. Open to everyone.</p><a class="home-secondary" href="/predictions"><span data-motion-text="openPanchang">Open today’s Panchang</span> ↗</a></div>
           <div class="panchang-preview" id="home-panchang-widget" aria-busy="false"><div class="panchang-preview-heading"><span data-motion-text="todayLabel">Today</span><span id="home-panchang-city">Chennai, India</span><a href="/predictions#prediction-timing" data-motion-text="changeCity">Change city</a></div>
             <div class="sun-journey" aria-hidden="true"><svg viewBox="0 0 360 150"><path d="M24 128Q180 -90 336 128" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5"/><path d="M24 129H336" fill="none" stroke="currentColor" stroke-width="1"/><g class="sun-orbit"><circle cx="0" cy="0" r="11" fill="currentColor"/><circle cx="0" cy="0" r="18" fill="none" stroke="currentColor" stroke-width="1"/></g></svg></div>
-            <div class="sun-times"><span><small data-motion-text="sunrise">Sunrise</small><time id="home-sunrise">—</time></span><span><small data-motion-text="sunset">Sunset</small><time id="home-sunset">—</time></span></div>
-            <div class="panchang-chips"><div><small data-motion-text="tithi">Tithi</small><strong id="home-tithi">—</strong></div><div><small data-motion-text="nakshatra">Nakshatra</small><strong id="home-nakshatra">—</strong></div><div><small data-motion-text="rahuKalam">Rahu Kalam</small><strong id="home-rahu">—</strong></div></div><p id="home-panchang-status" role="status" data-motion-text="timingWaiting">Today’s local timings appear here.</p><button id="home-panchang-retry" type="button" data-motion-text="retry" hidden>Try again</button>
+            <div class="sun-times"><span><small data-motion-text="sunrise">Sunrise</small><time id="home-sunrise" class="timing-skeleton-slot"></time></span><span><small data-motion-text="sunset">Sunset</small><time id="home-sunset" class="timing-skeleton-slot"></time></span></div>
+            <div class="panchang-chips"><div><small data-motion-text="tithi">Tithi</small><strong id="home-tithi" class="timing-skeleton-slot"></strong></div><div><small data-motion-text="nakshatra">Nakshatra</small><strong id="home-nakshatra" class="timing-skeleton-slot"></strong></div><div><small data-motion-text="rahuKalam">Rahu Kalam</small><strong id="home-rahu" class="timing-skeleton-slot"></strong></div></div><p id="home-panchang-status" role="status" data-motion-text="timingWaiting">Today’s local timings appear here.</p><button id="home-panchang-retry" type="button" data-motion-text="retry" hidden>Try again</button>
           </div>
         </section>
         <section class="devotional-gallery" aria-labelledby="devotional-gallery-title" data-motion-reveal>
@@ -218,6 +218,7 @@
             </label>
           </div>
           <p id="prediction-timing-status" role="status"></p>
+          <div id="prediction-timing-skeleton" class="prediction-timing-skeleton" aria-hidden="true" hidden><div><i></i><b></b><i></i></div><div><i></i><b></b><i></i></div><div class="timing-skeleton-wide"><i></i><b></b></div></div>
           <button id="prediction-timing-retry" type="button" hidden>Try again</button>
           <div id="prediction-timing-body" hidden>
             <label class="prediction-timing-language">
@@ -378,53 +379,53 @@
           <img src="/site-full-horoscope.webp" width="1200" height="800" alt="">
         </section>
         <section id="report-catalog" class="report-catalog" data-scroll-reveal="artwork" aria-label="Choose a report" hidden>
-          <button type="button" class="report-card" data-panel="basic-horoscope-panel" aria-controls="basic-horoscope-panel" aria-pressed="true" data-report-type="basic-horoscope">
-            <img src="/site-full-horoscope.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
-              <strong>Basic Horoscope</strong>
-              <span class="report-card-price" data-report-price>Free</span>
-            </span>
+          <button type="button" class="report-card" data-panel="horoscope-2027-panel" aria-controls="horoscope-2027-panel" aria-pressed="false" data-report-type="horoscope-2027">
+            <img src="/site-ganesha-colour.webp?v=2" alt="" loading="lazy"><span class="report-card-body">
+              <strong>2027 Horoscope</strong>
+              <span class="report-card-price" data-report-price></span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="full-horoscope-panel" aria-controls="full-horoscope-panel" aria-pressed="false" data-report-type="vedic-life">
             <img src="/site-full-horoscope.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
               <strong>Full Horoscope</strong>
               <span class="report-card-price" data-report-price>Paid</span>
-            </span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
-          <button type="button" class="report-card" data-panel="basic-matching-panel" aria-controls="basic-matching-panel" aria-pressed="false" data-report-type="basic-matching">
-            <img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"><span class="report-card-body">
-              <strong>Basic Horoscope Matching</strong>
+          <button type="button" class="report-card" data-panel="basic-horoscope-panel" aria-controls="basic-horoscope-panel" aria-pressed="true" data-report-type="basic-horoscope">
+            <img src="/site-full-horoscope.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
+              <strong>Basic Horoscope</strong>
               <span class="report-card-price" data-report-price>Free</span>
-            </span>
-          </button>
-          <button type="button" class="report-card" data-panel="matching-panel" aria-controls="matching-panel" aria-pressed="false" data-report-type="matching">
-            <img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"><span class="report-card-body">
-              <strong>Detailed Kundli Matching</strong>
-              <span class="report-card-price" data-report-price>Paid</span>
-            </span>
-          </button>
-          <button type="button" class="report-card" data-panel="horoscope-2027-panel" aria-controls="horoscope-2027-panel" aria-pressed="false" data-report-type="horoscope-2027">
-            <img src="/site-ganesha-colour.webp?v=2" alt="" loading="lazy"><span class="report-card-body">
-              <strong>2027 Horoscope</strong>
-              <span class="report-card-price" data-report-price></span>
-            </span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="wealth-panel" aria-controls="wealth-panel" aria-pressed="false" data-report-type="wealth">
             <img src="/site-wealth-perumal.webp" width="1200" height="800" alt="" loading="lazy"><span class="report-card-body">
               <strong>Wealth &amp; Finance</strong>
               <span class="report-card-price" data-report-price></span>
-            </span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="marriage-panel" aria-controls="marriage-panel" aria-pressed="false" data-report-type="marriage">
             <img src="/report-art/relationships.jpg" alt="" loading="lazy"><span class="report-card-body">
               <strong>Marriage &amp; Family</strong>
               <span class="report-card-price" data-report-price></span>
-            </span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
+          </button>
+          <button type="button" class="report-card" data-panel="matching-panel" aria-controls="matching-panel" aria-pressed="false" data-report-type="matching">
+            <img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"><span class="report-card-body">
+              <strong>Detailed Kundli Matching</strong>
+              <span class="report-card-price" data-report-price>Paid</span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
+          </button>
+          <button type="button" class="report-card" data-panel="basic-matching-panel" aria-controls="basic-matching-panel" aria-pressed="false" data-report-type="basic-matching">
+            <img src="/site-kundli-matching.webp" width="800" height="420" alt="" loading="lazy"><span class="report-card-body">
+              <strong>Basic Horoscope Matching</strong>
+              <span class="report-card-price" data-report-price>Free</span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
           <button type="button" class="report-card" data-panel="doshas-remedies-panel" aria-controls="doshas-remedies-panel" aria-pressed="false" data-report-type="doshas-remedies">
             <img src="/site-arunachaleswarar.webp" alt="" loading="lazy"><span class="report-card-body">
               <strong>Doshas &amp; Remedies</strong>
               <span class="report-card-price" data-report-price></span>
-            </span>
+            <small class="report-card-sample-length" data-report-sample-pages></small></span>
           </button>
         </section>
         <div class="report-previews">

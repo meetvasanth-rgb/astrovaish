@@ -288,6 +288,10 @@
     element('timing-tradition').hidden = !system;
     write('location',caption);
     write('timing-status',timingState ? copy(timingState) : '');
+    const loading=timingState==='loading'&&!data;
+    const skeleton=element('timing-skeleton');if(skeleton)skeleton.hidden=!loading;
+    element('timing-status').classList.toggle('visually-hidden',loading);
+    element('timing').setAttribute('aria-busy',String(loading));
     element('timing-retry').hidden = timingState !== 'unavailable';
     element('timing-body').hidden = false;
     element('reset-city').hidden = !selectedCity;
