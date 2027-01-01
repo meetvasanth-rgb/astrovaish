@@ -32,3 +32,24 @@ img[data-lazy-src]{background:#edf1e8}.motion-site .site-header .site-nav,.motio
 #report-generator-sheet :is(input,select){inline-size:100%;box-sizing:border-box}
 #report-order:not([data-generating]) .report-generation-feedback:has(.form-message:empty),#report-order .report-action-row:not(:has(>:not([hidden]))){display:none}
 @media(max-width:767px){.birth-report-mode .reports-browser-layout>.workspace-grid{display:none}.birth-report-mode #report-catalog{margin-bottom:16px}.birth-report-mode .report-intent-group h2{margin:16px 0 12px}.birth-report-mode .reports-proof,.birth-report-mode .reports-compare{margin:24px 0}}
+
+/* Show each illustration’s setting across the full devotional banner. */
+.motion-site .home-devotional-slide img[data-devotional-art] {
+  height: 100%;
+  object-fit: cover;
+  object-position: center 8%;
+}
+.motion-site .home-devotional-slide img[data-devotional-art="arunachaleswarar"] {
+  object-position: center 52%;
+}
+.motion-site .home-devotional-slide::after {
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #102821 98%);
+}
+.motion-site .temple-card img[data-devotional-art="guruvayur-banner"] {
+  object-fit: cover;
+  object-position: 76% center;
+}
+.motion-site .reports-featured > img {
+  object-position: center 8%;
+}

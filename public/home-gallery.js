@@ -163,6 +163,7 @@ function handleCarouselSwipes(surface, move, setInteracting) {
     dots[current].removeAttribute('aria-current');
     current = index;
     slides[current].hidden = false;
+    window.AstrovaishImages?.load(slides[current].querySelector('img'));
     slides[current].dataset.currentSlide = '';
     dots[current].setAttribute('aria-current', 'true');
     schedule();

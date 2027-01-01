@@ -184,5 +184,243 @@
       "src": "/responsive/site-rishi-640.webp",
       "bytes": 42834
     }
+  ],
+  "/devotional/perumal.webp": [
+    {
+      "width": 480,
+      "height": 640,
+      "src": "/responsive/devotional-perumal-480.webp",
+      "bytes": 93316
+    },
+    {
+      "width": 800,
+      "height": 1067,
+      "src": "/responsive/devotional-perumal-800.webp",
+      "bytes": 196030
+    }
+  ],
+  "/devotional/arunachaleswarar.webp": [
+    {
+      "width": 480,
+      "height": 640,
+      "src": "/responsive/devotional-arunachaleswarar-480.webp",
+      "bytes": 77350
+    },
+    {
+      "width": 800,
+      "height": 1067,
+      "src": "/responsive/devotional-arunachaleswarar-800.webp",
+      "bytes": 166630
+    }
+  ],
+  "/devotional/vinayagar.webp": [
+    {
+      "width": 480,
+      "height": 640,
+      "src": "/responsive/devotional-vinayagar-480.webp",
+      "bytes": 94968
+    },
+    {
+      "width": 800,
+      "height": 1067,
+      "src": "/responsive/devotional-vinayagar-800.webp",
+      "bytes": 201418
+    }
+  ],
+  "/devotional/guruvayur-kannan.webp": [
+    {
+      "width": 480,
+      "height": 640,
+      "src": "/responsive/devotional-guruvayur-kannan-480.webp",
+      "bytes": 90072
+    },
+    {
+      "width": 800,
+      "height": 1067,
+      "src": "/responsive/devotional-guruvayur-kannan-800.webp",
+      "bytes": 189902
+    }
+  ],
+  "/devotional/guruvayur-kannan-banner.webp": [
+    {
+      "width": 480,
+      "height": 272,
+      "src": "/responsive/devotional-guruvayur-kannan-banner-480.webp",
+      "bytes": 28032
+    },
+    {
+      "width": 800,
+      "height": 453,
+      "src": "/responsive/devotional-guruvayur-kannan-banner-800.webp",
+      "bytes": 73142
+    }
+  ],
+  "/devotional/ganesha-medallion.webp": [
+    {
+      "width": 480,
+      "height": 333,
+      "src": "/responsive/devotional-ganesha-medallion-480.webp",
+      "bytes": 14754
+    },
+    {
+      "width": 720,
+      "height": 500,
+      "src": "/responsive/devotional-ganesha-medallion-720.webp",
+      "bytes": 33294
+    }
+  ],
+  "/devotional/surya-medallion.webp": [
+    {
+      "width": 480,
+      "height": 333,
+      "src": "/responsive/devotional-surya-medallion-480.webp",
+      "bytes": 13710
+    },
+    {
+      "width": 720,
+      "height": 500,
+      "src": "/responsive/devotional-surya-medallion-720.webp",
+      "bytes": 27334
+    }
+  ],
+  "/site-ganesha.webp": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/site-ganesha-480.webp",
+      "bytes": 11760
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/site-ganesha-800.webp",
+      "bytes": 29820
+    }
+  ],
+  "/site-forecasts.webp": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/site-forecasts-480.webp",
+      "bytes": 16036
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/site-forecasts-800.webp",
+      "bytes": 30956
+    }
+  ],
+  "/site-home-armillary.webp": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/site-home-armillary-480.webp",
+      "bytes": 13060
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/site-home-armillary-800.webp",
+      "bytes": 32550
+    }
+  ],
+  "/site-shiva.webp": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/site-shiva-480.webp",
+      "bytes": 23594
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/site-shiva-800.webp",
+      "bytes": 47414
+    }
+  ],
+  "/report-art/wealth.jpg": [
+    {
+      "width": 480,
+      "height": 878,
+      "src": "/responsive/report-art-wealth-480.webp",
+      "bytes": 47832
+    },
+    {
+      "width": 683,
+      "height": 1250,
+      "src": "/responsive/report-art-wealth-683.webp",
+      "bytes": 83574
+    }
+  ],
+  "/report-art/career-wealth.jpg": [
+    {
+      "width": 480,
+      "height": 457,
+      "src": "/responsive/report-art-career-wealth-480.webp",
+      "bytes": 68588
+    },
+    {
+      "width": 712,
+      "height": 678,
+      "src": "/responsive/report-art-career-wealth-712.webp",
+      "bytes": 175992
+    }
+  ],
+  "/report-art/temple-banner.jpg": [
+    {
+      "width": 480,
+      "height": 381,
+      "src": "/responsive/report-art-temple-banner-480.webp",
+      "bytes": 49184
+    },
+    {
+      "width": 800,
+      "height": 636,
+      "src": "/responsive/report-art-temple-banner-800.webp",
+      "bytes": 158886
+    }
+  ],
+  "/report-art/ishta-deivam-gemstone.jpg": [
+    {
+      "width": 480,
+      "height": 599,
+      "src": "/responsive/report-art-ishta-deivam-gemstone-480.webp",
+      "bytes": 57726
+    },
+    {
+      "width": 800,
+      "height": 999,
+      "src": "/responsive/report-art-ishta-deivam-gemstone-800.webp",
+      "bytes": 173384
+    }
+  ],
+  "/report-art/lakshmi-vishnu-matching.jpg": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/report-art-lakshmi-vishnu-matching-480.webp",
+      "bytes": 41374
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/report-art-lakshmi-vishnu-matching-800.webp",
+      "bytes": 86074
+    }
+  ],
+  "/report-art/vishnu-lakshmi-thirukalyanam.jpg": [
+    {
+      "width": 480,
+      "height": 320,
+      "src": "/responsive/report-art-vishnu-lakshmi-thirukalyanam-480.webp",
+      "bytes": 53380
+    },
+    {
+      "width": 800,
+      "height": 533,
+      "src": "/responsive/report-art-vishnu-lakshmi-thirukalyanam-800.webp",
+      "bytes": 124952
+    }
   ]
 }

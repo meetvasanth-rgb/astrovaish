@@ -42,9 +42,23 @@ test('Android galleries preserve direct touch scrolling and accessible automatic
   assert.match(gallery,/ACTION_UP[\s\S]*?refreshRotation\(\)/);
   assert.match(scrolling,/Keep native touch scrolling and momentum/);
   assert.match(scrolling,/data-user-motion|dataset\.userMotion/);
-  assert.equal((website.match(/\/site-kundli-matching\.webp/g) ?? []).length,4);
+  assert.match(website, /class="home-report" href="\/reports\?report=matching">[^<]*<div class="report-artwork"><img src="\/site-kundli-matching\.webp"/);
   const [webArt,androidArt]=await Promise.all(['./public/site-kundli-matching.webp','./android/app/src/main/res/drawable-nodpi/home_report_matching.webp'].map(p=>readFile(new URL(p,import.meta.url))));
   assert.ok(webArt.equals(androidArt),'Website and Android matching artwork must be identical.');
+});
+
+test('home and Birth Reports give different artwork to each thumbnail', async () => {
+  const [html, seo] = await Promise.all(['./public/index.html', './launch-seo.mjs']
+    .map(file => readFile(new URL(file, import.meta.url), 'utf8')));
+  const slots = [
+    ...html.matchAll(/class="home-devotional-slide[^"]*"[^>]*>\s*<img src="([^"]+)"/g),
+    ...html.matchAll(/class="home-report"[^>]*><div class="report-artwork"><img src="([^"]+)"/g),
+    ...html.matchAll(/class="temple-card"[^>]*><img src="([^"]+)"/g),
+    ...html.matchAll(/class="report-card"[^>]*>\s*<img src="([^"]+)"/g),
+    ...seo.matchAll(/id="reports-featured"[^>]*><img src="([^"]+)"/g),
+  ].map(([, source]) => source.split('?')[0]);
+  assert.equal(slots.length, 31);
+  assert.equal(new Set(slots).size, slots.length, 'Each thumbnail should have its own image');
 });
 
 test('report summary opens the selected report chat directly from both download actions', async () => {
