@@ -1,5 +1,99 @@
 const galleryRotationDelay = 4000;
 
+// Native scrolling stays available while automatic browsing is enabled.
+// A gesture takes priority; automatic scrolling resumes after six quiet seconds.
+function enableThumbnailScrolling(surface, cards) {
+  if (!surface || cards.length < 2) return;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let timer, autoEndTimer, gesture;
+  let visible = false, programmatic = false, suppressClick = false, resumeAt = 0;
+  const keyboardFocus = () => surface.matches(':focus-visible') || !!surface.querySelector(':focus-visible');
+  const step = () => cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
+  function canRotate() {
+    return !motion.matches && !document.hidden && visible && !gesture && !keyboardFocus() &&
+      !document.documentElement.hasAttribute('data-temple-open') && surface.scrollWidth > surface.clientWidth + 2;
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (canRotate() && !programmatic) timer = setTimeout(advance, Math.max(galleryRotationDelay, resumeAt - Date.now()));
+  }
+  function finishAutomaticScroll() {
+    clearTimeout(autoEndTimer); programmatic = false; schedule();
+  }
+  function advance() {
+    if (!canRotate()) return;
+    const max = surface.scrollWidth - surface.clientWidth;
+    programmatic = true;
+    const target = surface.scrollLeft >= max - 2 ? 0 : Math.min(max, surface.scrollLeft + step());
+    surface.scrollTo({ left:target, behavior:'smooth' });
+    autoEndTimer = setTimeout(finishAutomaticScroll, 1000);
+  }
+  function interact() {
+    clearTimeout(timer); clearTimeout(autoEndTimer);
+    if (programmatic) surface.scrollTo({ left:surface.scrollLeft, behavior:'instant' });
+    programmatic = false; resumeAt = Date.now() + 6000;
+  }
+  surface.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    interact(); suppressClick = false;
+    gesture = { id:event.pointerId, x:event.clientX, y:event.clientY, left:surface.scrollLeft, type:event.pointerType };
+  });
+  surface.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+    if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;
+    suppressClick = true;
+    if (gesture.type === 'touch') return; // Keep native touch scrolling and momentum.
+    event.preventDefault();
+    surface.setPointerCapture(event.pointerId);
+    surface.dataset.dragging = 'true';
+    surface.scrollLeft = gesture.left - dx;
+  });
+  function endGesture(event) {
+    if (gesture?.id !== event.pointerId) return;
+    if (event.type === 'pointerleave' && surface.hasPointerCapture(event.pointerId)) return;
+    gesture = undefined; delete surface.dataset.dragging;
+    resumeAt = Date.now() + 6000; schedule();
+  }
+  for (const event of ['pointerup','pointercancel','pointerleave','lostpointercapture']) surface.addEventListener(event,endGesture);
+  surface.addEventListener('dragstart', event => event.preventDefault());
+  surface.addEventListener('click', event => {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false; event.preventDefault(); event.stopImmediatePropagation();
+  },true);
+  surface.addEventListener('wheel', () => { interact(); schedule(); }, {passive:true});
+  surface.addEventListener('scroll', () => {
+    if (!programmatic) { resumeAt = Date.now() + 6000; schedule(); }
+  }, {passive:true});
+  surface.addEventListener('scrollend', () => { if (programmatic) finishAutomaticScroll(); });
+  surface.addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault(); interact();
+    const max = surface.scrollWidth - surface.clientWidth;
+    const target = event.key === 'Home' ? 0 : event.key === 'End' ? max :
+      Math.max(0, Math.min(max, surface.scrollLeft + (event.key === 'ArrowRight' ? step() : -step())));
+    surface.scrollTo({ left:target, behavior:motion.matches ? 'instant' : 'smooth' });
+    schedule();
+  });
+  surface.addEventListener('focusin', event => {
+    const card = event.target.closest('a');
+    if (card?.matches(':focus-visible')) {
+      const rect = card.getBoundingClientRect(), bounds = surface.getBoundingClientRect();
+      if (rect.left < bounds.left || rect.right > bounds.right) surface.scrollTo({left:surface.scrollLeft + rect.left - bounds.left,behavior:'instant'});
+    }
+    schedule();
+  });
+  surface.addEventListener('focusout', () => queueMicrotask(schedule));
+  document.addEventListener('visibilitychange',schedule);
+  document.addEventListener('astrovaish-motion-change',schedule);
+  motion.addEventListener('change',schedule);
+  new ResizeObserver(schedule).observe(surface);
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); },{threshold:.25}).observe(surface);
+}
+
+enableThumbnailScrolling(document.getElementById('home-astrologer-track'), [...document.querySelectorAll('#home-astrologer-track > a')]);
+enableThumbnailScrolling(document.querySelector('.devotional-window'), [...document.querySelectorAll('.devotional-group > figure')]);
+
 function handleCarouselSwipes(surface, move, setInteracting) {
   let gesture;
   let suppressClick = false;
@@ -109,77 +203,4 @@ function handleCarouselSwipes(surface, move, setInteracting) {
     visible = entry.isIntersecting;
     schedule();
   }, {threshold:.4}).observe(frame);
-}
-
-{
-  const gallery = document.querySelector('.home-astrologers');
-  const track = document.querySelector('#home-astrologer-track');
-  const controls = gallery.querySelector('.home-astrologer-controls');
-  const playback = controls.querySelector('[data-gallery-playback]');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let timer;
-  let paused = motion.matches;
-  let visible = false;
-  let hovering = false;
-  let touching = false;
-
-  function schedule() {
-    clearTimeout(timer);
-    if (paused || document.documentElement.hasAttribute('data-motion-paused') || !visible || document.hidden || hovering || touching || track.scrollWidth <= track.clientWidth || track.contains(document.activeElement)) return;
-    timer = setTimeout(() => move(1), galleryRotationDelay);
-  }
-
-  function move(direction) {
-    const max = track.scrollWidth - track.clientWidth;
-    const current = track.scrollLeft;
-    const step = track.children[1].offsetLeft - track.firstElementChild.offsetLeft;
-    let target = Math.max(0, Math.min(max, (Math.round(current / step) + direction) * step));
-    if (direction > 0 && current >= max - 2) target = 0;
-    if (direction < 0 && current >= max - 2) target = Math.max(0, (Math.ceil((max - 2) / step) - 1) * step);
-    if (direction < 0 && current <= 2) target = max;
-    track.scrollTo({left:target, behavior:motion.matches ? 'instant' : 'smooth'});
-    schedule();
-  }
-
-  function updatePlayback() {
-    playback.dataset.paused = String(paused);
-    playback.setAttribute('aria-label', paused ? 'Start automatic scrolling' : 'Pause automatic scrolling');
-    schedule();
-  }
-
-  new ResizeObserver(() => {
-    controls.hidden = track.scrollWidth <= track.clientWidth;
-    schedule();
-  }).observe(track);
-  updatePlayback();
-  playback.addEventListener('click', () => { paused = !paused; updatePlayback(); });
-  track.addEventListener('pointerenter', event => {
-    hovering = event.pointerType === 'mouse' || event.pointerType === 'pen';
-    schedule();
-  });
-  track.addEventListener('pointerleave', () => { hovering = false; schedule(); });
-  handleCarouselSwipes(track, move, active => {
-    touching = active;
-    schedule();
-  });
-  track.addEventListener('scroll', schedule, {passive:true});
-  track.addEventListener('focusin', event => {
-    const card = event.target.closest('a');
-    if (card) {
-      const start = card.offsetLeft - track.firstElementChild.offsetLeft;
-      const end = start + card.offsetWidth;
-      if (start < track.scrollLeft || end > track.scrollLeft + track.clientWidth) {
-        track.scrollTo({left:start, behavior:'instant'});
-      }
-    }
-    schedule();
-  });
-  track.addEventListener('focusout', () => queueMicrotask(schedule));
-  document.addEventListener('visibilitychange', schedule);
-  document.addEventListener('astrovaish-motion-change', schedule);
-  motion.addEventListener('change', event => { paused = event.matches; updatePlayback(); });
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    schedule();
-  }, {threshold:.4}).observe(track);
 }

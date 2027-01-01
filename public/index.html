@@ -9,12 +9,12 @@
   <link rel="stylesheet" href="/otp.css?v=15">
   <link rel="stylesheet" href="/site.css?v=88">
   <link rel="stylesheet" href="/predictions.css?v=14">
-  <link rel="stylesheet" href="/site-motion.css?v=3">
-  <link rel="stylesheet" href="/temple-gallery.css?v=1">
+  <link rel="stylesheet" href="/site-motion.css?v=4">
+  <link rel="stylesheet" href="/temple-gallery.css?v=2">
   <link rel="icon" type="image/png" sizes="96x96" href="/astrovaish-deepam-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/astrovaish-apple-touch-icon.png">
   <script src="/app-shell.js?v=2" defer></script>
-  <script src="/home-gallery.js?v=13" defer></script>
+  <script src="/home-gallery.js?v=14" defer></script>
   <script src="/reply-report.js" defer></script>
   <script src="/app-language.js?v=30" defer></script>
   <script src="/report-view.js?v=6" defer></script>
@@ -23,8 +23,8 @@
   <script src="/report-samples.js?v=3" defer></script>
   <script src="/meera-voice.js?v=41" defer></script>
   <script src="/predictions.js?v=19" defer></script>
-  <script src="/site-motion.js?v=4" defer></script>
-  <script src="/temple-gallery.js?v=1" defer></script>
+  <script src="/site-motion.js?v=5" defer></script>
+  <script src="/temple-gallery.js?v=2" defer></script>
 </head>
 <body class="product-site motion-site">
   <a class="motion-skip" href="#main-content">Skip to main content</a>
@@ -147,15 +147,10 @@
         <section class="home-astrologers" aria-labelledby="home-astrologers-title">
           <div class="home-section-heading">
             <div><p class="motion-eyebrow" data-motion-text="conversation">A conversation, with your chart in mind</p><h2 id="home-astrologers-title">AI Astrologers</h2></div>
-            <div class="home-astrologer-controls" role="group" aria-label="Astrologer gallery controls" hidden>
-              <button type="button" data-gallery-playback aria-controls="home-astrologer-track" aria-label="Pause automatic scrolling">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path class="gallery-pause-icon" d="M8 5v14m8-14v14"/><path class="gallery-play-icon" d="m8 5 11 7-11 7z"/></svg>
-              </button>
-            </div>
           </div>
           <p class="section-intro" data-motion-text="firstAnswer">First text answer free after verification.</p>
           <p id="home-astrologer-rate-note" class="astrologer-rate-note" hidden>Planned rates. No per-minute charges yet.</p>
-          <div id="home-astrologer-track" class="home-astrologer-track" data-motion-reveal>
+          <div id="home-astrologer-track" class="home-astrologer-track" tabindex="0" role="group" aria-label="Astrologer thumbnails. Swipe or use the left and right arrow keys." data-motion-reveal>
             <a href="/chat?astrologer=meera"><span class="ai-persona-badge"><i aria-hidden="true"></i><span data-motion-text="aiChat">AI chat</span></span>
               <img src="/site-meera.webp?v=3" width="640" height="640" alt="">
               <span><strong>Meera</strong><small>General astrology</small><small class="astrologer-rates" data-astrologer-rate="meera" hidden></small></span>
@@ -188,7 +183,7 @@
           </div>
         </section>
         <section class="devotional-gallery" aria-labelledby="devotional-gallery-title" data-motion-reveal>
-          <div class="home-section-heading"><div><p class="motion-eyebrow" data-motion-text="sacredPause">A sacred pause</p><h2 id="devotional-gallery-title" data-motion-text="devotionTitle">A little closer to the divine.</h2></div><button class="gallery-motion-toggle" type="button" data-motion-text="pauseGallery" hidden>Pause gallery</button></div>
+          <div class="home-section-heading"><div><p class="motion-eyebrow" data-motion-text="sacredPause">A sacred pause</p><h2 id="devotional-gallery-title" data-motion-text="devotionTitle">A little closer to the divine.</h2></div></div>
           <div class="devotional-window" tabindex="0" role="group" aria-label="Devotional image gallery. Swipe or use the left and right arrow keys."><div class="devotional-track"><div class="devotional-group">
             <figure><a class="temple-card" data-temple-id="tirumala" href="https://www.tirumala.org/TTDTempleHistory.aspx"><img src="/temples/tirumala.jpg" width="1000" height="750" loading="lazy" alt="Tirumala Venkateswara"><span class="temple-card-caption"><span class="temple-name">Tirumala Venkateswara</span><span aria-hidden="true">&#8599;</span></span></a></figure>
             <figure><a class="temple-card" data-temple-id="arunachala" href="https://tiruvannamalai.nic.in/tourism/arulmigu-arunchalaeswarar-temple/"><img src="/temples/arunachala.jpg" width="1000" height="750" loading="lazy" alt="Arunachaleswarar"><span class="temple-card-caption"><span class="temple-name">Arunachaleswarar</span><span aria-hidden="true">&#8599;</span></span></a></figure>
@@ -203,7 +198,6 @@
           </div></div></div>
         </section>
         <section class="motion-how" aria-labelledby="home-how-title" data-motion-reveal><p class="motion-eyebrow" data-motion-text="simpleBeginning">A simple beginning</p><h2 id="home-how-title" data-motion-text="howTitle">Your chart. Your language. Your pace.</h2><ol class="how-steps"><li><span class="step-icon" aria-hidden="true">01</span><h3 data-motion-text="stepOne">Enter your birth details</h3><p data-motion-text="stepOneBody">Your date, local time and birthplace are the starting point.</p></li><li><span class="step-icon" aria-hidden="true">02</span><h3 data-motion-text="stepTwo">Your Vedic chart, calculated</h3><p data-motion-text="stepTwoBody">Lahiri ayanamsa. Your choice of South or North Indian layout.</p></li><li><span class="step-icon" aria-hidden="true">03</span><h3 data-motion-text="stepThree">Find a little clarity</h3><p data-motion-text="stepThreeBody">Read your report, or ask an AI astrologer in your language.</p></li></ol><a class="home-primary" href="/reports?report=basic-horoscope" data-motion-text="freeAction">Get my free horoscope</a></section>
-        <div class="motion-preferences"><span data-motion-text="motionPreference">Enjoy Astrovaish at your pace.</span><button id="site-motion-toggle" type="button" aria-pressed="false" data-motion-text="pauseMotion">Pause motion</button></div>
       </div>
 
       <section id="predictions-page" aria-labelledby="predictions-title" hidden>

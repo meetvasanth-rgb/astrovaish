@@ -66,6 +66,7 @@
     previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.setAttribute('data-temple-open', '');
+    document.dispatchEvent(new Event('astrovaish-motion-change'));
   });
   node('temple-dialog-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => {
@@ -76,6 +77,7 @@
   dialog.addEventListener('close', () => {
     document.body.style.overflow = previousOverflow ?? '';
     document.documentElement.removeAttribute('data-temple-open');
+    document.dispatchEvent(new Event('astrovaish-motion-change'));
     // An animated duplicate is hidden from keyboard navigation; restore focus to the real card.
     const realCard = gallery.querySelector(`.devotional-group:not([aria-hidden]) [data-temple-id="${active?.id}"]`);
     const focusTarget = opener?.closest('[aria-hidden="true"]') ? realCard : opener;

@@ -22,4 +22,3 @@ html[data-temple-open] .devotional-track{animation-play-state:paused!important}
 .temple-dialog-sources a{display:inline-flex;align-items:center;min-height:44px;font-size:.85rem}
 .temple-dialog-body .temple-photo-credit{font-size:.75rem;line-height:1.7;margin-top:20px;padding-top:16px;border-top:1px solid #e3e6dd;color:#667061}
 @media(max-width:600px){.devotional-group .temple-card img{height:165px}.temple-card-caption{padding:12px;min-height:76px;font-size:.93rem}.temple-dialog{width:calc(100% - 24px);max-height:calc(100dvh - 24px);border-radius:18px}.temple-dialog-heading{padding:16px}.motion-site .temple-dialog h2{font-size:1.2rem}.temple-dialog-photo{padding:16px 16px 0}.temple-dialog-body{padding:0 16px 20px}.temple-dialog-body p{font-size:.95rem}.temple-dialog-heading p{font-size:.82rem}}
-@media(prefers-reduced-motion:no-preference){.devotional-track[data-auto="true"]{animation-duration:120s}}

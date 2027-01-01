@@ -37,8 +37,6 @@
   retry:['Try again','மீண்டும் முயலுங்கள்','फिर कोशिश करें','വീണ്ടും ശ്രമിക്കൂ','మళ్లీ ప్రయత్నించండి'],
   sacredPause:['A sacred pause','ஒரு தெய்வீகத் தருணம்','एक पावन विराम','ഒരു പവിത്ര ഇടവേള','ఒక పవిత్ర విరామం'],
   devotionTitle:['A little closer to the divine.','இறையருளுக்கு இன்னும் அருகில்.','दिव्यता के थोड़ा और करीब।','ദൈവികതയോട് കുറച്ചുകൂടി അടുത്ത്.','దైవత్వానికి మరింత చేరువగా.'],
-  pauseGallery:['Pause gallery','படங்களை நிறுத்த','गैलरी रोकें','ഗാലറി നിർത്തൂ','గ్యాలరీ ఆపండి'],
-  playGallery:['Play gallery','படங்களை இயக்க','गैलरी चलाएँ','ഗാലറി ചലിപ്പിക്കൂ','గ్యాలరీ నడపండి'],
   simpleBeginning:['A simple beginning','ஒரு எளிய தொடக்கம்','एक सरल शुरुआत','ഒരു ലളിതമായ തുടക്കം','ఒక సులభమైన ప్రారంభం'],
   howTitle:['Your chart. Your language. Your pace.','உங்கள் ஜாதகம். உங்கள் மொழி. உங்கள் நேரம்.','आपकी कुंडली। आपकी भाषा। आपकी रफ़्तार।','നിങ്ങളുടെ ജാതകം. നിങ്ങളുടെ ഭാഷ. നിങ്ങളുടെ വേഗത്തിൽ.','మీ చక్రం. మీ భాష. మీ వేగం.'],
   stepOne:['Enter your birth details','பிறப்பு விவரங்களை உள்ளிடுங்கள்','जन्म विवरण भरें','ജനന വിവരങ്ങൾ നൽകൂ','జన్మ వివరాలు నమోదు చేయండి'],
@@ -47,10 +45,6 @@
   stepTwoBody:['Lahiri ayanamsa. Your choice of South or North Indian layout.','லஹிரி அயனாம்சம். தென்னிந்திய அல்லது வடஇந்தியக் கட்டம் — உங்கள் விருப்பம்.','लाहिड़ी अयनांश। दक्षिण या उत्तर भारतीय शैली, आपकी पसंद।','ലാഹിരി അയനാംശം. ദക്ഷിണ അല്ലെങ്കിൽ ഉത്തര ഇന്ത്യൻ ശൈലി തിരഞ്ഞെടുക്കാം.','లాహిరి అయనాంశం. దక్షిణ లేదా ఉత్తర భారతీయ శైలి మీ ఎంపిక.'],
   stepThree:['Find a little clarity','சற்று தெளிவு பெறுங்கள்','थोड़ी स्पष्टता पाएँ','കുറച്ചു വ്യക്തത കണ്ടെത്തൂ','కొంత స్పష్టత పొందండి'],
   stepThreeBody:['Read your report, or ask an AI astrologer in your language.','அறிக்கையைப் படியுங்கள் அல்லது உங்கள் மொழியில் AI ஜோதிடரிடம் கேளுங்கள்.','अपनी रिपोर्ट पढ़ें या अपनी भाषा में AI ज्योतिषी से पूछें।','റിപ്പോർട്ട് വായിക്കൂ, അല്ലെങ്കിൽ നിങ്ങളുടെ ഭാഷയിൽ AI ജ്യോതിഷിയോട് ചോദിക്കൂ.','మీ నివేదిక చదవండి లేదా మీ భాషలో AI జ్యోతిష్కుడిని అడగండి.'],
-  motionPreference:['Enjoy Astrovaish at your pace.','உங்கள் விருப்பமான வேகத்தில் ஆஸ்ட்ரோவைஷ்.','अपनी रफ़्तार से Astrovaish का अनुभव लें।','നിങ്ങളുടെ വേഗത്തിൽ Astrovaish ആസ്വദിക്കൂ.','మీ వేగంతో Astrovaishను ఆస్వాదించండి.'],
-  pauseMotion:['Pause motion','அசைவுகளை நிறுத்த','एनिमेशन रोकें','ചലനം നിർത്തൂ','కదలికలు ఆపండి'],
-  playMotion:['Play motion','அசைவுகளை இயக்க','एनिमेशन चलाएँ','ചലനം തുടങ്ങൂ','కదలికలు నడపండి'],
-  reducedMotion:['Motion reduced','அசைவுகள் குறைக்கப்பட்டன','एनिमेशन कम है','ചലനം കുറച്ചു','కదలికలు తగ్గించబడ్డాయి']
  };
  function language(){return languages.includes(root.lang)?root.lang:'en';}
  function t(key){return copy[key]?.[languages.indexOf(language())]??key;}
@@ -69,46 +63,23 @@
  const ticker=document.querySelector('.wisdom-ticker-track');
  if(ticker){const clone=ticker.firstElementChild.cloneNode(true);clone.setAttribute('aria-hidden','true');ticker.append(clone);ticker.dataset.loop='';}
 
- let manuallyPaused=false;
- try{manuallyPaused=localStorage.getItem('astrovaish:motion-paused')==='true';}catch{}
- const toggle=document.getElementById('site-motion-toggle');
- function updateMotion(){const paused=manuallyPaused||reduced.matches;root.toggleAttribute('data-motion-paused',paused);if(toggle){toggle.textContent=t(reduced.matches?'reducedMotion':paused?'playMotion':'pauseMotion');toggle.setAttribute('aria-pressed',String(paused));toggle.disabled=reduced.matches;}document.dispatchEvent(new Event('astrovaish-motion-change'));}
- toggle?.addEventListener('click',()=>{manuallyPaused=!manuallyPaused;try{localStorage.setItem('astrovaish:motion-paused',String(manuallyPaused));}catch{}updateMotion();});
+ function updateMotion(){root.toggleAttribute('data-motion-paused',reduced.matches);document.dispatchEvent(new Event('astrovaish-motion-change'));}
  reduced.addEventListener('change',updateMotion);document.addEventListener('astrovaish-display-language',updateMotion);updateMotion();
  document.addEventListener('visibilitychange',()=>root.toggleAttribute('data-document-hidden',document.hidden));
 
- if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){if(!reduced.matches&&!manuallyPaused)entry.target.classList.add('motion-arrived');observer.unobserve(entry.target);}}),{threshold:.12,rootMargin:'0px 0px -15px 0px'});document.querySelectorAll('[data-motion-reveal],.report-card,.report-preview,.prediction-card,.legal-page').forEach((node,index)=>{node.style.setProperty('--reveal-delay',Math.min(index%4,3)*65+'ms');observer.observe(node);});}
+ if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){if(!reduced.matches)entry.target.classList.add('motion-arrived');observer.unobserve(entry.target);}}),{threshold:.12,rootMargin:'0px 0px -15px 0px'});document.querySelectorAll('[data-motion-reveal],.report-card,.report-preview,.prediction-card,.legal-page').forEach((node,index)=>{node.style.setProperty('--reveal-delay',Math.min(index%4,3)*65+'ms');observer.observe(node);});}
  const main=document.getElementById('main-content');
- if(main)new MutationObserver(records=>{for(const record of records){const node=record.target;if(record.attributeName==='hidden'&&!node.hidden&&node.offsetHeight>0&&!reduced.matches&&!manuallyPaused){node.classList.remove('motion-page-enter');requestAnimationFrame(()=>node.classList.add('motion-page-enter'));}}}).observe(main,{subtree:true,attributes:true,attributeFilter:['hidden']});
+ if(main)new MutationObserver(records=>{for(const record of records){const node=record.target;if(record.attributeName==='hidden'&&!node.hidden&&node.offsetHeight>0&&!reduced.matches){node.classList.remove('motion-page-enter');requestAnimationFrame(()=>node.classList.add('motion-page-enter'));}}}).observe(main,{subtree:true,attributes:true,attributeFilter:['hidden']});
  const log=document.getElementById('ai-chat-log');
- if(log)new MutationObserver(records=>{if(reduced.matches||manuallyPaused)return;for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1&&node.classList.contains('ai-bubble'))node.classList.add('motion-new-message');}).observe(log,{childList:true});
+ if(log)new MutationObserver(records=>{if(reduced.matches)return;for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1&&node.classList.contains('ai-bubble'))node.classList.add('motion-new-message');}).observe(log,{childList:true});
  const avatar=document.querySelector('.chat-current-avatar');
- if(avatar)new MutationObserver(()=>{if(reduced.matches||manuallyPaused)return;avatar.classList.remove('motion-identity');requestAnimationFrame(()=>avatar.classList.add('motion-identity'));}).observe(avatar,{attributes:true,attributeFilter:['src']});
- for(const id of ['wallet-balance','chat-wallet-balance']){const node=document.getElementById(id);if(node)new MutationObserver(()=>{if(reduced.matches||manuallyPaused)return;node.classList.remove('motion-money-updated');requestAnimationFrame(()=>node.classList.add('motion-money-updated'));}).observe(node,{childList:true,characterData:true,subtree:true});}
+ if(avatar)new MutationObserver(()=>{if(reduced.matches)return;avatar.classList.remove('motion-identity');requestAnimationFrame(()=>avatar.classList.add('motion-identity'));}).observe(avatar,{attributes:true,attributeFilter:['src']});
+ for(const id of ['wallet-balance','chat-wallet-balance']){const node=document.getElementById(id);if(node)new MutationObserver(()=>{if(reduced.matches)return;node.classList.remove('motion-money-updated');requestAnimationFrame(()=>node.classList.add('motion-money-updated'));}).observe(node,{childList:true,characterData:true,subtree:true});}
 
  let sampleManifest;
  function sampleLinks(){if(!sampleManifest)return;const lang=language();document.querySelectorAll('[data-home-sample]').forEach(link=>{const sample=sampleManifest.reports?.[link.dataset.homeSample]?.[lang];if(sample){link.href=sample.pdf+(sampleManifest.version?'?v='+encodeURIComponent(sampleManifest.version):'');link.hreflang=lang;}});document.querySelectorAll('[data-home-sample-pages]').forEach(node=>{const sample=sampleManifest.reports?.[node.dataset.homeSamplePages]?.[lang];node.textContent=sample?({en:`${sample.pages}-page sample`,ta:`${sample.pages} பக்க மாதிரி`,hi:`${sample.pages} पृष्ठ नमूना`,ml:`${sample.pages} പേജ് മാതൃക`,te:`${sample.pages} పేజీల నమూనా`}[lang]):'';});}
  if(document.getElementById('site-home'))fetch('/report-previews/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{sampleManifest=data;sampleLinks();}).catch(()=>{});
  document.addEventListener('astrovaish-display-language',sampleLinks);
-
- const track=document.querySelector('.devotional-track'),gallery=track?.closest('.devotional-gallery'),surface=gallery?.querySelector('.devotional-window'),galleryToggle=gallery?.querySelector('.gallery-motion-toggle');
- if(track&&surface){surface.dataset.galleryMotion='';const group=track.firstElementChild;for(let i=0;i<2;i++){const clone=group.cloneNode(true);clone.setAttribute('aria-hidden','true');clone.querySelectorAll('a,button,[tabindex]').forEach(node=>node.setAttribute('tabindex','-1'));track.append(clone);}let paused=false,drag,offset=0,visible=false,suppressClick=false;
-  function normalize(value){const width=group.offsetWidth||1;return-(((-value%width)+width)%width);}
-  function place(value){offset=normalize(value);track.style.setProperty('--devotional-from',offset+'px');}
-  function playback(){track.dataset.auto=String(visible&&!reduced.matches&&!manuallyPaused);track.dataset.paused=String(paused||!!drag||document.hidden);galleryToggle.textContent=t(paused?'playGallery':'pauseGallery');galleryToggle.setAttribute('aria-pressed',String(paused));track.style.setProperty('--devotional-distance',group.offsetWidth+'px');}
-  galleryToggle.hidden=false;galleryToggle.addEventListener('click',()=>{paused=!paused;playback();});
-  function currentOffset(){const matrix=new DOMMatrixReadOnly(getComputedStyle(track).transform);return matrix.m41;}
-  surface.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;suppressClick=false;drag={id:e.pointerId,x:e.clientX,start:currentOffset()};playback();});
-  surface.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>10){suppressClick=true;surface.setPointerCapture(e.pointerId);track.style.animation='none';place(drag.start+dx);}});
-  function end(e){if(drag?.id!==e.pointerId)return;drag=null;track.style.removeProperty('animation');playback();}
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,end);
-  surface.addEventListener('pointerleave',e=>{if(!surface.hasPointerCapture(e.pointerId))end(e);});
-  surface.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
-  surface.addEventListener('focusin',e=>{const card=e.target.closest('[data-temple-id]');if(!card)return;const rect=card.getBoundingClientRect(),viewport=surface.getBoundingClientRect();if(rect.left<viewport.left||rect.right>viewport.right){const next=currentOffset()-(rect.left-viewport.left);track.style.animation='none';place(next);requestAnimationFrame(()=>{track.style.removeProperty('animation');playback();});}});
-  surface.addEventListener('dragstart',e=>e.preventDefault());surface.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=currentOffset()+(e.key==='ArrowLeft'?230:-230);track.style.animation='none';place(next);requestAnimationFrame(()=>{track.style.removeProperty('animation');playback();});});
-  new ResizeObserver(playback).observe(group);if('IntersectionObserver'in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;playback();}).observe(surface);else{visible=true;playback();}
-  document.addEventListener('astrovaish-motion-change',playback);document.addEventListener('visibilitychange',playback);document.addEventListener('astrovaish-display-language',playback);
- }
 
  const widget=document.getElementById('home-panchang-widget');let timingData,timingState='timingWaiting',timingRequest,refreshTimer;
  const starNames={
