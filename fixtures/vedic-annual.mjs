@@ -18,7 +18,7 @@ export function annualFixtureDasha({birth}) {
 
 export const annualFixtureForecast = 'A complete source paragraph describes this period and explains the planetary cycle for the fictional profile. It includes sufficient detail for the report to preserve the full reading across line breaks and page boundaries. The example continues with a second sentence about routines, responsibilities and decisions. Every word belongs to the source fixture and must remain available in the generated PDF. This final sentence helps detect a truncated forecast during extraction or rendering.';
 
-export async function annualFixturePdf(profile) {
+export async function annualFixturePdf(profile,{karana='Vishti'}={}) {
   const doc=new PDFKit({size:'A4',margin:45});
   const parts=[];
   const complete=new Promise(resolve=>doc.once('end',()=>resolve(Buffer.concat(parts))));
@@ -31,7 +31,7 @@ export async function annualFixturePdf(profile) {
   row(`Date of birth ${day}/${month}/${year}`);
   row(`Time of birth ${hour}:${String(min).padStart(2,'0')}`);
   row('Panchang Details');
-  for(const text of ['Tithi Krishna Chaturdashi','Yog Sukarma','Nakshatra Krittika','Karan Vishti','Sign Taurus','Sign Lord Venus','Charan 4','Ascendant Aries','Ascendant Lord Mars'])row(text);
+  for(const text of ['Tithi Krishna Chaturdashi','Yog Sukarma','Nakshatra Krittika',karana ? 'Karan '+karana : 'Karan','Sign Taurus','Sign Lord Venus','Charan 4','Ascendant Aries','Ascendant Lord Mars'])row(text);
   page('Planetary Positions');
   for(const name of ['Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'])row(`${name} -- Taurus 7:16:13 Venus Krittika Sun 2`);
   page('Ascendant Report');

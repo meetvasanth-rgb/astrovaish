@@ -31,15 +31,43 @@ export async function loadConsistentVedicSource(type,profile,{env=process.env,re
   if(!job.pdfUrl)throw new Error('The complete Vedic report could not finish.');return job.pdfUrl;
  };
  const url=await(sourceStore?sourceStore(start):start());await onSource?.(url);
- for(let attempt=0;attempt<60;attempt++)try{return await downloadDivineWealth({pdfUrl:url},request);}catch(error){signal?.throwIfAborted();if(![404,409,425,503].includes(error.status)&&!(error instanceof TypeError)||attempt===59)throw error;await delay(4000,undefined,{signal});}
- throw new Error('The complete Vedic source is not ready yet.');
+ for (let attempt=0; attempt<60; attempt++) {
+  try {
+   return await downloadDivineWealth({pdfUrl:url},request);
+  } catch (error) {
+   signal?.throwIfAborted();
+   const retryable = error instanceof TypeError || error.name==='TimeoutError' ||
+     [404,409,425,502,503,504].includes(error.status);
+   if (!retryable || attempt===59) throw error;
+   await delay(4000,undefined,{signal});
+  }
+ }
+}
+async function reportStep(operation, message) {
+ try {
+  return await operation;
+ } catch (cause) {
+  if (cause?.message?.startsWith('The report ')) throw cause;
+  throw new Error(message,{cause});
+ }
 }
 export async function createConsistentVedicReport(type,profile,language,{env=process.env,request=fetch,signal,onSource,sourceStore,canonicalReading,now=Date.now()}={}){
- const[source,[chart],timing]=await Promise.all([loadConsistentVedicSource(type,profile,{env,request,signal,onSource,sourceStore}),loadVedicBirthCharts(profile,env,request),loadReportPeriods(profile,{env,request,now})]);
- const chapters=vedicSourceChapters(await readPages(source,signal,{includePositions:true}),type,profile);
- const original=await editVedicReport(type,chapters,chart,{env,request,signal,canonicalReading});
- const reading=await localizeVedicReading(original,language,{env,request,signal});
- return renderConsistentVedicReport(type,profile,language,{chart,timing,reading,env,request,signal});
+ const [source,[chart],timing] = await Promise.all([
+  reportStep(loadConsistentVedicSource(type,profile,{env,request,signal,onSource,sourceStore}),
+    'The report could not retrieve its source PDF. Please try again.'),
+  loadVedicBirthCharts(profile,env,request),
+  reportStep(loadReportPeriods(profile,{env,request,now}),
+    'The report could not verify its Dasha dates. Please try again.')
+ ]);
+ const chapters = await reportStep(
+   readPages(source,signal,{includePositions:true}).then(pages=>vedicSourceChapters(pages,type,profile)),
+   'The report could not read its source PDF. Please try again.');
+ const original = await reportStep(editVedicReport(type,chapters,chart,{env,request,signal,canonicalReading}),
+   'The report could not finish editing its chapters. Please try again.');
+ const reading = await reportStep(localizeVedicReading(original,language,{env,request,signal}),
+   'The report could not complete its translation. Please try again.');
+ return reportStep(renderConsistentVedicReport(type,profile,language,{chart,timing,reading,env,request,signal}),
+   'The report could not prepare its printable PDF. Please try again.');
 }
 export async function renderConsistentVedicReport(type,profile,language,{chart,timing,reading,env=process.env,request=fetch,signal}){
  const layout=profile.chartLayout??'south',base=annualEditorialCopy(language),devotion=consistentDevotion(chart,layout);

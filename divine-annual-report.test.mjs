@@ -36,6 +36,31 @@ test('the Vedic PDF uses PDF credentials and authenticates its complete 2027 sec
   assert.throws(()=>readDivineAnnualPdf(incomplete,profile),/complete Vedic/);
 });
 
+test('a blank Karana is calculated from the PDF positions while forecast coverage stays required', async () => {
+  const pages = await readPages(await annualFixturePdf(profile,{karana:null}));
+  const positions = pages.find(page=>page[0].text==='Planetary Positions');
+  const sun = positions.find(row=>row.text.startsWith('Sun '));
+  const moon = positions.find(row=>row.text.startsWith('Moon '));
+  sun.text = 'Sun -- Taurus 6:00:00 Venus Krittika Sun 2';
+  const result = () => readDivineAnnualPdf(pages,profile).supporting[0].rows.find(([field])=>field==='Karana')[1];
+  for (const [sign,degree,expected] of [
+    ['Aquarius','9:20:00','Kaulava'],
+    ['Taurus','6:00:00','Kimstughna'],
+    ['Aries','18:00:00','Shakuni'],
+    ['Aries','24:00:00','Chatushpada'],
+    ['Taurus','0:00:00','Naga']
+  ]) {
+    moon.text = 'Moon -- '+sign+' '+degree+' Venus Krittika Sun 2';
+    assert.equal(result(),expected);
+  }
+  moon.text = 'Moon -- Aquarius 9:60:00 Venus Krittika Sun 2';
+  assert.throws(result,/complete Vedic/);
+  moon.text = 'Moon -- Aquarius 9:20:00 Venus Krittika Sun 2';
+  const partial = structuredClone(pages.map(page=>page.map(({y,size,text})=>({y,size,text}))));
+  partial.find(page=>page[0].text==='2027')[1].text='January 2027 - November 2027';
+  assert.throws(()=>readDivineAnnualPdf(partial,profile),/complete Vedic/);
+});
+
 test('paid generation recovers its source PDF and never blindly repeats a charged request',async()=>{
   const store=createReportPurchaseStore(()=>null);
   await store.reserve({id:'annual-order',userId:'buyer',report:'horoscope-2027',language:'en',identity:'sample',keyId:'rzp_live_fixture',profile});

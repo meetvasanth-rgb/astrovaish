@@ -280,7 +280,7 @@ test('Birth Reports bypass prior daily usage, and admin can download the 2027 ho
 
   let annualRequests = 0;
   let pdfRequests = 0;
-  const sourcePdf = await annualFixturePdf({name:user.name,birth});
+  const sourcePdf = await annualFixturePdf({name:user.name,birth},{karana:null});
   const solarYears = [];
   const names = ['Ascendant','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'];
   t.mock.method(globalThis,'fetch',async (url,options) => {

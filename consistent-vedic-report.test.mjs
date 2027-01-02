@@ -2,7 +2,7 @@ import test from'node:test';import assert from'node:assert/strict';
 import{PDFDocument,PDFName}from'pdf-lib';
 import{vedicSourceChapters,editVedicReport,localizeReportTexts,validateVedicChapter,reportTextAllowed}from'./vedic-report-editor.mjs';
 import{verifiedReportPeriods,reportJaiminiFacts,consistentDevotion}from'./vedic-report-guidance.mjs';
-import{renderConsistentVedicReport}from'./consistent-vedic-report.mjs';
+import{createConsistentVedicReport,loadConsistentVedicSource,renderConsistentVedicReport}from'./consistent-vedic-report.mjs';
 import{annualNatalFacts}from'./annual-editorial.mjs';
 import{annualEditorialFixture}from'./fixtures/annual-editorial.mjs';
 import{readPages}from'./divine-life-report.mjs';
@@ -82,6 +82,49 @@ test('a failed grouped translation falls back to complete individual native text
  };
  const texts=await localizeReportTexts([source,source+' again'],'ta',{env:{SARVAM_API_KEY:'fixture',CLAUDE_API_KEY:'fixture'},request});
  assert.deepEqual(texts,[native,native]);assert.equal(repairs,2);
+});
+
+test('the saved report source link is retried after a download timeout',async()=>{
+ const link='https://pdf.divineapi.com/reports/pdfs/annual-test.pdf';
+ let sourceReservations=0,downloads=0;
+ const bytes=await PDFDocument.create();
+ bytes.addPage();
+ const pdf=Buffer.from(await bytes.save());
+ const result=await loadConsistentVedicSource('vedic-life',profile,{
+  sourceStore:async()=>{sourceReservations++;return link;},
+  request:async(url,options)=>{
+   assert.equal(url,link);
+   assert.equal(options.method,undefined,'Only the PDF is downloaded on retry');
+   if(++downloads===1)throw new DOMException('Timed out','TimeoutError');
+   return new Response(pdf,{headers:{'content-type':'application/pdf'}});
+  }
+ });
+ assert.deepEqual(result,pdf);
+ assert.equal(downloads,2);
+ assert.equal(sourceReservations,1);
+});
+
+test('report stage errors identify a Dasha validation failure without exposing the upstream error',async()=>{
+ const lifeUrl='https://pdf.divineapi.com/reports/pdfs/vedic-test.pdf';
+ const bytes=await PDFDocument.create();
+ bytes.addPage();
+ const pdf=Buffer.from(await bytes.save());
+ const request=async url=>{
+  const {pathname}=new URL(url);
+  if(pathname==='/token')return Response.json({access_token:'fixture-token',expires_in:3600});
+  if(pathname==='/v2/astrology/dasha-periods')return Response.json({data:{dasha_periods:[
+   {name:'Jupiter',start:'invalid boundary',end:'2040-05-30T00:00:00+05:30'}
+  ]}});
+  if(pathname==='/v2/astrology/planet-position')return Response.json({data:{planet_position:
+   chart.rows.map(({name,sign,fullDegree})=>({name,rasi:{id:['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'].indexOf(sign)},longitude:fullDegree,degree:fullDegree%30}))
+  }});
+  assert.equal(url,lifeUrl);
+  return new Response(pdf,{headers:{'content-type':'application/pdf'}});
+ };
+ await assert.rejects(createConsistentVedicReport('vedic-life',profile,'ta',{
+  request,env:{PROKERALA_CLIENT_ID:'fixture-stages',PROKERALA_CLIENT_SECRET:'fixture'},
+  sourceStore:async()=>lifeUrl
+ }),error=>error.message==='The report could not verify its Dasha dates. Please try again.'&&error.cause?.message==='Invalid Dasha boundary');
 });
 
 test('the complete PDF has linked contents, all detailed chapters and the relevant Indian divisions',async()=>{

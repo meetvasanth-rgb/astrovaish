@@ -1,4 +1,5 @@
 import { annualYear } from './annual-horoscope.mjs';
+import { signNames } from './kundli-timeline.mjs';
 import { readPages } from './divine-life-report.mjs';
 import { downloadDivineMatchingPdf } from './divine-matching.mjs';
 import { translateKundliProse } from './kundli-translation.mjs';
@@ -8,6 +9,9 @@ const endpoint = 'https://pdf.divineapi.com/indian-api/v2/vedic-yearly-predictio
 const incomplete = 'The report service did not return the complete Vedic 2027 forecast.';
 const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const categories = ['Career','Finance','Relationships','Health'];
+const signs = Object.keys(signNames);
+const recurringKaranas = ['Bava','Balava','Kaulava','Taitila','Gara','Vanija','Vishti'];
+const finalKaranas = ['Shakuni','Chatushpada','Naga'];
 const topicTitles = ['Career and work','Money and finances','Relationships and emotions','Health and wellbeing'];
 const topicArt = ['shiva-annual','wealth-perumal','shiva-parvati-matching','ganesha-annual-cover'];
 const scripts = {ta:/\p{Script=Tamil}/gu,hi:/\p{Script=Devanagari}/gu,ml:/\p{Script=Malayalam}/gu,te:/\p{Script=Telugu}/gu};
@@ -62,20 +66,46 @@ function prose(rows) {
   return paragraphs;
 }
 
+function longitudeInArcseconds(positions, planet) {
+  const [,sign,degree] = positions.find(([name])=>name===planet) ?? [];
+  const signIndex = signs.indexOf(sign);
+  const [d,m,s] = (degree ?? '').split(':').map(Number);
+  if (signIndex<0 || !(d>=0 && d<30 && m>=0 && m<60 && s>=0 && s<60)) throw new Error(incomplete);
+  return ((signIndex*30+d)*60+m)*60+s;
+}
+
+function calculatedKarana(positions) {
+  // A Karana is a six-degree interval of the Moon's longitude relative to the Sun.
+  const circle = 360*3600;
+  const separation = (longitudeInArcseconds(positions,'Moon')-longitudeInArcseconds(positions,'Sun')+circle)%circle;
+  const halfTithi = Math.floor(separation/(6*3600));
+  if (halfTithi===0) return 'Kimstughna';
+  return halfTithi>=57 ? finalKaranas[halfTithi-57] : recurringKaranas[(halfTithi-1)%7];
+}
+
 function supportingTopics(pages) {
   const page = heading=>pages.find(rows=>normalize(rows[0]?.text ?? '')===heading);
   const panchang = pages.find(rows=>rows.some(row=>normalize(row.text)==='Panchang Details'));
   if (!panchang) throw new Error(incomplete);
+  const positionRows = bodyRows(page('Planetary Positions') ?? []).map(row=>{
+    const match = normalize(row.text).match(/^(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu) (R|--|-) (\w+) (\d+:\d+:\d+).* (\d+)$/);
+    if (!match) return null;
+    const [,planet,motion,sign,degree,house] = match;
+    return [planet+(motion==='R' ? ' (R)' : ''),sign,degree,house];
+  }).filter(Boolean);
+  if (positionRows.length!==9) throw new Error(incomplete);
+
   const details = bodyRows(panchang);
   const fields = ['Tithi','Yog','Nakshatra','Karan','Sign','Sign Lord','Charan','Ascendant','Ascendant Lord'];
   const birthRows = fields.map(label=>{
     const match = details.find(row=>row.text.startsWith(label+' '));
-    if (!match) throw new Error(incomplete);
-    const title={Yog:'Yoga',Karan:'Karana',Sign:'Birth Moon sign',Charan:'Pada'}[label] ?? label;
-    return [title,match.text.slice(label.length).trim()];
+    const value = match?.text.slice(label.length).trim();
+    const title = {Yog:'Yoga',Karan:'Karana',Sign:'Birth Moon sign',Charan:'Pada'}[label] ?? label;
+    // The provider occasionally leaves this cell blank despite supplying both longitudes.
+    if (label==='Karan' && (!value || /^[-–—]+$/.test(value))) return [title,calculatedKarana(positionRows)];
+    if (!value) throw new Error(incomplete);
+    return [title,value];
   });
-  const positions = bodyRows(page('Planetary Positions') ?? []).filter(row=>/^(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu) (?:R|--|-) \w+ \d+:\d+:\d+/.test(row.text));
-  if (positions.length!==9) throw new Error(incomplete);
   const ascendant = bodyRows(page('Ascendant Report') ?? []);
   const first = ascendant.findIndex(row=>/^If you have .+ ascendant/i.test(row.text));
   if (first<0) throw new Error(incomplete);
@@ -97,12 +127,7 @@ function supportingTopics(pages) {
   if (!remedies.length || !ascendantProse.length) throw new Error(incomplete);
   return [
     {title:'Birth details and Panchang',rows:birthRows,paragraphs:[]},
-    {title:'Planetary positions',rows:[['Planet','Sign','Degrees','House'],...positions.map(row=>{
-      const [,planet,motion,sign,degree]=row.text.match(/^(\w+) (R|--|-) (\w+) (\d+:\d+:\d+)/);
-      const house=row.text.match(/ (\d+)$/)?.[1];
-      if (!house) throw new Error(incomplete);
-      return [planet+(motion==='R' ? ' (R)' : ''),sign,degree,house];
-    })],paragraphs:['R indicates a retrograde planet.']},
+    {title:'Planetary positions',rows:[['Planet','Sign','Degrees','House'],...positionRows],paragraphs:['R indicates a retrograde planet.']},
     {title:'Ascendant and personal foundations',paragraphs:ascendantProse},
     {title:'Sade Sati in 2027',paragraphs:[
       `Birth Moon sign: ${birthRows.find(([key])=>key==='Birth Moon sign')[1]}.`,
