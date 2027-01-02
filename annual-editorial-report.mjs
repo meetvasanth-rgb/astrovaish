@@ -7,7 +7,7 @@ import {annualDashaTiming} from './annual-dasha-temples.mjs';
 import {loadVedicBirthCharts,divisionalCharts,makeVedicChartPages} from './vedic-chart-addon.mjs';
 import {writeAnnualEditorial,annualFormatVersion} from './annual-editorial.mjs';
 import {annualEditorialCopy,annualFactText,annualTerm} from './annual-editorial-copy.mjs';
-import {embedReportLatin,registerReportBodyFonts,reportBodyFonts,reportHeadingFonts,writeReportText} from './report-body-fonts.mjs';
+import {embedReportLatin,flowReportParagraph,registerReportBodyFonts,reportBodyFonts,reportHeadingFonts,writeReportText} from './report-body-fonts.mjs';
 import {drawReportBadge} from './pdf-report-brand.mjs';
 import {translateKundliProse} from './kundli-translation.mjs';
 import {respectfulTamil,usableReportTranslation} from './report-language.mjs';
@@ -97,23 +97,24 @@ export async function renderAnnualEditorialReport({profile,language,source,chart
     doc.font(face(value,b)).fontSize(size).fillColor(color);
     writeReportText(doc,value,x,y,{width:w,lineGap:gap,align,...(link?{link}:{} )});
   }
-  function section(heading,paragraphs,{size=11.2,headingSize=12.6}={}){
+  function section(heading,paragraphs,{size=11.2,headingSize=12.6,flow=false}={}){
     paragraphs=Array.isArray(paragraphs)?paragraphs:[paragraphs];
     doc.font(face(heading,true)).fontSize(headingSize);
     const headingHeight=doc.heightOfString(heading,{width,lineGap:3.5});
     if(doc.y+headingHeight+55>770&&!current.fixed){fresh();text(current.title,{size:19,b:true});}
     text(heading,{y:doc.y+10,size:headingSize,b:true,color:gold});
-    for(const p of paragraphs)text(p,{y:doc.y+6,size});
-  }
-  const textHeight=(value,size,b=false)=>{doc.font(face(value,b)).fontSize(size);return doc.heightOfString(value,{width,lineGap:3.5});};
-  const blockHeight=(heading,paragraphs,size=11.2,headingSize=12.6)=>10+textHeight(heading,headingSize,true)+[paragraphs].flat().reduce((sum,p)=>sum+6+textHeight(p,size),0);
-  function continuation(heading){fresh();text(current.title,{size:19,b:true});text(heading,{y:doc.y+9,size:11.4,color:gold});}
-  function forecastTopic(heading,paragraphs,size,tailHeight){
-    section(heading,[]);
-    for(const [i,p]of paragraphs.entries()){
-      const height=textHeight(p,size)+6;
-      if(i===paragraphs.length-1&&doc.y+height+tailHeight>778&&height+tailHeight<590)continuation(heading);
-      text(p,{y:doc.y+6,size});
+    for(const p of paragraphs){
+      if(!flow){text(p,{y:doc.y+6,size});continue;}
+      doc.font(face(p)).fontSize(size);
+      flowReportParagraph(p,{
+        bottom:778,position:()=>doc.y+6,
+        measure:part=>{
+          doc.font(face(part)).fontSize(size);
+          return doc.heightOfString(part,{width,lineGap:3.5});
+        },
+        lineHeight:doc.currentLineHeight(true)+3.5,write:(part,y)=>text(part,{y,size}),
+        continuation:()=>{fresh();text(current.title,{size:19,b:true});text(heading,{y:doc.y+9,size:11.4,color:gold});}
+      });
     }
   }
   function row(values,{header=false,widths}={}){
@@ -183,16 +184,14 @@ export async function renderAnnualEditorialReport({profile,language,source,chart
     const evidence=key=>period.evidence[key].map(id=>annualFactText([...editorial.facts,...months[i].monthlyFacts].find(f=>f.id===id),language,c,{compact:true})).join(' | ');
     const reference=c.monthlyReference+' · '+dates.format(new Date(Date.UTC(2027,i,15)))+' · 12:00 ('+zone+')';
     const context=key=>section(c.facts,[evidence(key),reference],{size:9.4,headingSize:11.5});
-    const contextHeight=key=>blockHeight(c.facts,[evidence(key),reference],9.4,11.5);
-    page('work-'+i,label,()=>{forecastTopic(c.work,period.work,11.2,contextHeight('work'));context('work');},{subtitle:c.work,art:'shiva-annual'});
-    page('money-'+i,label,()=>{forecastTopic(c.money,period.money,11.2,contextHeight('money'));context('money');},{subtitle:c.money,art:'wealth-perumal'});
+    page('work-'+i,label,()=>{section(c.work,period.work,{flow:true});context('work');},{subtitle:c.work,art:'shiva-annual'});
+    page('money-'+i,label,()=>{section(c.money,period.money,{flow:true});context('money');},{subtitle:c.money,art:'wealth-perumal'});
     page('family-'+i,label,()=>{
       // Hind Guntur's taller line metrics need a smaller nominal point size.
       const familySize=language==='te'?9.8:11,wellbeingSize=language==='te'?9.7:10.8;
-      const tail=blockHeight(c.wellbeing,period.wellbeing,wellbeingSize)+blockHeight(c.emotions,period.emotions,wellbeingSize)+contextHeight('family');
-      forecastTopic(c.family,period.family,familySize,tail);
-      if(doc.y+tail>778&&tail<590)continuation(c.family);
-      section(c.wellbeing,period.wellbeing,{size:wellbeingSize});section(c.emotions,period.emotions,{size:wellbeingSize});context('family');
+      section(c.family,period.family,{size:familySize,flow:true});
+      section(c.wellbeing,period.wellbeing,{size:wellbeingSize,flow:true});
+      section(c.emotions,period.emotions,{size:wellbeingSize,flow:true});context('family');
     },{subtitle:c.family,art:'shiva-parvati-matching',artHeight:72});
   }
   page('timing',timing.title,()=>{

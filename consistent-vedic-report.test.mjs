@@ -134,7 +134,28 @@ test('the complete PDF has linked contents, all detailed chapters and the releva
  const doc=await PDFDocument.load(result.pdf),pages=await readPages(result.pdf),text=pages.flat().map(r=>r.text).join(' ');
  assert.equal(result.sections.summary.first,2);assert.equal(result.sections.contents.first,3);assert.equal(result.chapters,14);assert(result.pages>=25);
  assert(!/Uranus|Neptune|Pluto|Current Year Forecast/.test(text));assert(text.includes('North Indian layout'));
+ assert.match(text,/calculations cover the nine classical grahas/);
+ assert.doesNotMatch(text,/AI.assisted|Claude|artificial intelligence/i);
  assert(text.includes(type==='marriage'?'Saptamsa (D7)':'Dasamsa (D10)'));
  const links=doc.getPage(2).node.Annots();assert(links.size()>=20);for(let i=0;i<links.size();i++){const target=doc.context.lookup(links.get(i)).get(PDFName.of('Dest')).get(0);assert(doc.getPages().some(p=>p.ref.toString()===target.toString()));}
  }
+});
+
+test('a long chapter uses the available page space before continuing under the same heading',async()=>{
+ const sentence='Careful preparation and steady communication give people room to work through complicated decisions. ';
+ const openings=['First paragraph marker.','Second paragraph marker.','Third paragraph marker.'];
+ const long={...chapter(source[0]),title:'Long chapter pagination',paragraphs:openings.map(marker=>(marker+' '+sentence.repeat(10)).trim())};
+ const next={...chapter(source[1]),title:'A different chapter'};
+ const result=await renderConsistentVedicReport('vedic-life',profile,'en',{
+  chart,reading:{facts:annualNatalFacts(chart),chapters:[long,next]},timing:verifiedReportPeriods(dasha,Date.parse('2027-12-31T12:00:00+05:30'))
+ });
+ const pages=await readPages(result.pdf);
+ const current=result.sections['chapter-0'];
+ assert.ok(current.last>current.first);
+ const first=pages[current.first-1];
+ assert.ok(first.some(row=>row.text.includes(openings[1])));
+ assert.ok(first.some(row=>row.y>63&&row.y<125),'The first page uses its lower body area');
+ const chapterRows=pages.slice(current.first-1,current.last).flat();
+ for(const opening of openings)assert.equal(chapterRows.filter(row=>row.text.includes(opening)).length,1);
+ assert.ok(pages[result.sections['chapter-1'].first-1].some(row=>row.text==='A different chapter'));
 });

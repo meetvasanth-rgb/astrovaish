@@ -41,6 +41,36 @@ export function writeReportText(doc,text,x,y,options) {
   return doc.endMarkedContent();
 }
 
+// Keep two lines on each page when breaking a paragraph.
+export function flowReportParagraph(value,{bottom,position,measure,lineHeight,write,continuation}) {
+  let remaining=value,atContinuation=false;
+  while(remaining){
+    const y=position(),available=bottom-y;
+    if(measure(remaining)<=available){
+      write(remaining,y);
+      return;
+    }
+    const breaks=[...remaining.matchAll(/\s+(?=\S)/gu)].map(match=>match.index);
+    let start=0,end=breaks.length-1,fit=-1;
+    while(start<=end){
+      const middle=Math.floor((start+end)/2),offset=breaks[middle];
+      if(measure(remaining.slice(0,offset))<=available&&measure(remaining.slice(offset).trimStart())>=lineHeight*1.9){
+        fit=offset;
+        start=middle+1;
+      }else end=middle-1;
+    }
+    const fragment=fit<0?'':remaining.slice(0,fit);
+    if(fragment&&measure(fragment)>=lineHeight*1.9){
+      write(fragment,y);
+      remaining=remaining.slice(fit).trimStart();
+    }else if(atContinuation){
+      throw new Error('A report paragraph could not be fitted on a continuation page.');
+    }
+    continuation();
+    atContinuation=true;
+  }
+}
+
 export function registerReportBodyFonts(doc) {
   for (const [name,file] of Object.entries(files)) {
     // Buffers work with both Node PDFKit and the legacy standalone renderer.
