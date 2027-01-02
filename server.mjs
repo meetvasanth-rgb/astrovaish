@@ -570,16 +570,23 @@ function reportSummaryMetadata({id,type,language,subjectName,pages,createdAt}) {
     specialist:savedReportSpecialist(type),download:`/api/birth-reports/${id}/download`};
 }
 
+function reportTextPages(rows) {
+  return rows.map((page,index)=>({page:index+1,text:page.map(row=>row.text).join('\n').trim()}))
+    .filter(page=>page.text.length>=40);
+}
+
 async function reportExcerpts(pdf, question, history) {
   const rows = await readPages(pdf,AbortSignal.timeout(25_000));
+  return selectReportExcerpts(reportTextPages(rows),question,history);
+}
+
+function selectReportExcerpts(textPages,question,history) {
   const words = text => text.toLowerCase().match(/\p{L}[\p{L}\p{M}\p{N}]{2,}|\p{N}{2,}/gu) ?? [];
   const terms = new Set(words(question+' '+(history.findLast(turn=>turn.role==='user')?.content ?? '')));
-  const pages = rows.map((page,index)=>{
-    const text = page.map(row=>row.text).join('\n').trim();
-    const tokens = new Set(words(text));
-    const relevance = [...terms].filter(term=>tokens.has(term)).length;
-    return {page:index+1,text,relevance};
-  }).filter(page=>page.text.length>=40);
+  const pages = textPages.map(page=>{
+    const tokens=new Set(words(page.text));
+    return {...page,relevance:[...terms].filter(term=>tokens.has(term)).length};
+  });
   const relevant = [...pages].sort((a,b)=>b.relevance-a.relevance).filter(page=>page.relevance).slice(0,10);
   const step = Math.max(1,Math.floor(pages.length/22));
   const spread = pages.filter((_,index)=>index%step===0 || index===pages.length-1);
@@ -832,6 +839,81 @@ async function serveRazorpayWebhook(req,res,config,live) {
   return send(res,200,{received:true});
 }
 
+const adminReportReviews=new Map();
+const adminReportReviewPath='/admin/kundli/report-review';
+const adminReportPdfLimit=12*1024*1024;
+
+async function serveAdminReportReview(req,res,id,headers) {
+  if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin') {
+    return send(res,403,{error:'Open the Astrovaish admin page to review a report.'},headers);
+  }
+  if (!id && req.method==='POST') {
+    if (!/^application\/pdf(?:\s*;|$)/i.test(req.headers['content-type']??'')) {
+      return send(res,415,{error:'Choose a PDF report.'},headers);
+    }
+    if (Number(req.headers['content-length'])>adminReportPdfLimit) {
+      return send(res,413,{error:'Choose a PDF up to 12 MB.'},headers);
+    }
+    let pdf;
+    try { pdf=await readBody(req,adminReportPdfLimit); }
+    catch { return send(res,413,{error:'Choose a PDF up to 12 MB.'},headers); }
+    if (pdf.subarray(0,5).toString()!=='%PDF-') {
+      return send(res,422,{error:'Choose a valid PDF report.'},headers);
+    }
+    let rows;
+    try { rows=await readPages(pdf,AbortSignal.timeout(25_000),{maxPages:160}); }
+    catch(error) {
+      const message=error instanceof RangeError && error.message==='Use a PDF with 160 pages or fewer.'
+        ? error.message:'This PDF could not be read. Try a text-based, unlocked PDF.';
+      return send(res,422,{error:message},headers);
+    }
+    const pages=reportTextPages(rows).map(({page,text})=>({page,text:text.slice(0,6500)}));
+    if (!pages.length) return send(res,422,{error:'This PDF has no readable text. Upload a text-based PDF.'},headers);
+    if (adminReportReviews.size>=6) {
+      const oldest=adminReportReviews.keys().next().value;
+      clearTimeout(adminReportReviews.get(oldest).expiry);
+      adminReportReviews.delete(oldest);
+    }
+    const reviewId=randomUUID();
+    const expiry=setTimeout(()=>adminReportReviews.delete(reviewId),30*60_000);
+    expiry.unref();
+    adminReportReviews.set(reviewId,{pages,history:[],busy:false,expiry});
+    return send(res,201,{id:reviewId,pages:rows.length},headers);
+  }
+
+  const review=adminReportReviews.get(id);
+  if (!review) return send(res,404,{error:'This review has expired. Upload the PDF again.'},headers);
+  if (req.method==='DELETE') {
+    clearTimeout(review.expiry);
+    adminReportReviews.delete(id);
+    return send(res,200,{closed:true},headers);
+  }
+  if (req.method!=='POST' || !isJson(req)) {
+    return send(res,415,{error:'Send a question as JSON.'},headers);
+  }
+  let question,language;
+  try {
+    const input=await readJson(req,4096);
+    question=cleanAiQuestion(input.question);
+    language=chatLanguage(input.language,question,true);
+  } catch {
+    return send(res,400,{error:'Enter a question of 3 to 600 characters and choose a reply language.'},headers);
+  }
+  if (!meeraConfigured()) return send(res,503,{error:'Meera is temporarily unavailable.'},headers);
+  if (review.busy) return send(res,409,{error:'Wait for Meera’s current reply.'},headers);
+  review.busy=true;
+  try {
+    const pages=selectReportExcerpts(review.pages,question,review.history);
+    const reply=await explainSavedReport({question,language,specialist:'meera',title:'uploaded astrology',pages,history:review.history});
+    review.history=[...review.history,{role:'user',content:question},{role:'assistant',content:reply}].slice(-8);
+    return send(res,200,{reply},headers);
+  } catch {
+    return send(res,503,{error:'Meera could not review this report. Try again.'},headers);
+  } finally {
+    review.busy=false;
+  }
+}
+
 async function serveAdminKundli(req, res, {pathname,searchParams}) {
   const password = process.env.ASTROVAISH_KUNDLI_ADMIN_PASSWORD;
   const headers = {'X-Robots-Tag':'noindex, nofollow', 'Referrer-Policy':'no-referrer'};
@@ -886,6 +968,9 @@ async function serveAdminKundli(req, res, {pathname,searchParams}) {
     await savePrice(item,{regularPaise,offerPaise});
     return send(res,200,{item,regularPaise,offerPaise},headers);
   }
+
+  const review=pathname.match(/^\/admin\/kundli\/report-review\/([a-f0-9-]{36})$/);
+  if (pathname===adminReportReviewPath || review) return serveAdminReportReview(req,res,review?.[1],headers);
 
   const owner = 'admin-kundli';
   if (req.method === 'GET' && pathname === '/admin/kundli/places') {

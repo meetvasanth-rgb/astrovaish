@@ -51,11 +51,12 @@ function findLifeSection(pages,type) {
   });
 }
 
-export async function readPages(bytes,signal,{includePositions=false}={}) {
+export async function readPages(bytes,signal,{includePositions=false,maxPages=Infinity}={}) {
   const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task=getDocument({data:Uint8Array.from(bytes),isEvalSupported:false,useSystemFonts:false,verbosity:0});
   try {
     const pdf=await task.promise;
+    if (pdf.numPages>maxPages) throw new RangeError(`Use a PDF with ${maxPages} pages or fewer.`);
     const pages=[];
     for(let n=1;n<=pdf.numPages;n++){
       signal?.throwIfAborted();

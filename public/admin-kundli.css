@@ -37,3 +37,14 @@ fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
 .admin-price-preview { margin: 0; font-weight: 700; }
 .admin-price-preview del { color: var(--soft); font-weight: 400; }
 .admin-price-form .form-message { margin-top: 4px; }
+
+.admin-report-review { margin-top: 20px; }
+.admin-report-review h2 { margin-top: 0; }
+#review-upload, #review-question { display: grid; gap: 12px; }
+#review-upload .hint, #review-document { margin: 0; }
+#review-chat { margin-top: 16px; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.review-actions button { width: auto; }
+#review-messages section { padding: 12px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 10px; }
+#review-messages p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#review-question textarea { width: 100%; resize: vertical; }

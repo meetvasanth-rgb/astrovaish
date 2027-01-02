@@ -6,13 +6,14 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Astrovaish · Kundli testing</title>
   <link rel="stylesheet" href="/styles.css?v=5">
-  <link rel="stylesheet" href="/admin/kundli.css?v=5">
-  <script src="/admin/kundli.js?v=16" defer></script>
+  <link rel="stylesheet" href="/admin/kundli.css?v=6">
+  <script src="/admin/kundli.js?v=17" defer></script>
 </head>
 <body>
   <header class="shell topbar">
     <a class="brand" href="/">Astrovaish</a>
     <a href="/admin/report-pricing">Pricing</a>
+    <a href="#report-review">Review a PDF</a>
   </header>
   <main class="shell">
     <section class="panel" aria-labelledby="page-title">
@@ -91,6 +92,32 @@
       </form>
       <p id="test-status" class="form-message" role="status"></p>
       <a id="test-download" hidden>Download report</a>
+    </section>
+    <section class="panel admin-report-review" id="report-review" aria-labelledby="review-title">
+      <h2 id="review-title">Review a report with Meera</h2>
+      <form id="review-upload">
+        <label>Report PDF <input name="pdf" type="file" accept="application/pdf,.pdf" required aria-describedby="review-help"></label>
+        <p class="hint" id="review-help">Upload a text-based PDF up to 12 MB. Meera uses excerpts to answer your questions. The review expires in 30 minutes.</p>
+        <button type="submit">Open PDF for review</button>
+      </form>
+      <div id="review-chat" hidden>
+        <p id="review-document" class="hint"></p>
+        <div class="review-actions">
+          <button type="button" data-review-action="summary">Summarize report</button>
+          <button type="button" data-review-action="check">Check for inconsistencies</button>
+          <button type="button" data-review-action="close">Close review</button>
+        </div>
+        <div id="review-messages" role="log" aria-label="Report review conversation"></div>
+        <form id="review-question">
+          <label>Reply language <select name="language">
+            <option value="auto">Match my question</option><option value="en">English</option><option value="ta">Tamil</option>
+            <option value="hi">Hindi</option><option value="ml">Malayalam</option><option value="te">Telugu</option>
+          </select></label>
+          <label>Ask about this report <textarea name="question" rows="3" maxlength="600" required></textarea></label>
+          <button type="submit">Ask Meera</button>
+        </form>
+      </div>
+      <p id="review-status" class="form-message" role="status"></p>
     </section>
   </main>
 </body>

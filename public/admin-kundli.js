@@ -169,3 +169,101 @@ form.addEventListener('submit', async event => {
     fields.disabled = false;
   }
 });
+
+const reviewUpload=document.querySelector('#review-upload');
+const reviewChat=document.querySelector('#review-chat');
+const reviewForm=document.querySelector('#review-question');
+const reviewDocument=document.querySelector('#review-document');
+const reviewMessages=document.querySelector('#review-messages');
+const reviewStatus=document.querySelector('#review-status');
+const reviewPath='/admin/kundli/report-review';
+const reviewButtons=[...reviewChat.querySelectorAll('button')];
+let reportReviewId;
+
+function showReviewStatus(message,error=false){
+  reviewStatus.textContent=message;
+  reviewStatus.classList.toggle('error',error);
+}
+
+async function closeReportReview(){
+  if(reportReviewId)await request(reviewPath+'/'+reportReviewId,{method:'DELETE'}).catch(()=>{});
+  reportReviewId=undefined;
+  reviewChat.hidden=true;
+  reviewMessages.replaceChildren();
+  reviewDocument.textContent='';
+  reviewForm.reset();
+}
+
+reviewUpload.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const file=reviewUpload.elements.pdf.files[0];
+  if(!file)return;
+  if(file.size>12*1024*1024){showReviewStatus('Choose a PDF up to 12 MB.',true);return;}
+  const uploadButton=reviewUpload.querySelector('button');
+  uploadButton.disabled=true;
+  await closeReportReview();
+  showReviewStatus('Reading the PDF…');
+  try{
+    const {id,pages}=await request(reviewPath,{method:'POST',headers:{'Content-Type':'application/pdf'},body:file});
+    reportReviewId=id;
+    reviewDocument.textContent=file.name+' · '+pages+(pages===1?' page':' pages');
+    reviewChat.hidden=false;
+    showReviewStatus('PDF ready for review.');
+    reviewUpload.reset();
+    reviewChat.querySelector('[data-review-action="summary"]').focus();
+  }catch(error){
+    showReviewStatus(error.message,true);
+  }finally{
+    uploadButton.disabled=false;
+  }
+});
+
+function showReviewTurn(speaker,text){
+  const turn=document.createElement('section');
+  const name=document.createElement('strong');
+  const message=document.createElement('p');
+  name.textContent=speaker;
+  message.textContent=text;
+  turn.append(name,message);
+  reviewMessages.append(turn);
+}
+
+async function askAboutReport(question,label=question){
+  if(!reportReviewId||!question.trim())return;
+  const activeReview=reportReviewId;
+  const uploadButton=reviewUpload.querySelector('button');
+  for(const button of [uploadButton,...reviewButtons])button.disabled=true;
+  showReviewStatus('Meera is reading the report…');
+  try{
+    const {reply}=await request(reviewPath+'/'+activeReview,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({question,language:reviewForm.elements.language.value})
+    });
+    if(activeReview!==reportReviewId)return;
+    showReviewTurn('You',label);
+    showReviewTurn('Meera',reply);
+    reviewForm.elements.question.value='';
+    showReviewStatus('');
+    reviewForm.elements.question.focus();
+  }catch(error){
+    showReviewStatus(error.message,true);
+  }finally{
+    for(const button of [uploadButton,...reviewButtons])button.disabled=false;
+  }
+}
+
+reviewForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  askAboutReport(reviewForm.elements.question.value);
+});
+reviewChat.querySelector('[data-review-action="summary"]').addEventListener('click',()=>{
+  askAboutReport('Summarize the key findings in this PDF. Give the main chart details, explicitly stated dates, and any important cautions. Cite the PDF pages.','Summarize this report.');
+});
+reviewChat.querySelector('[data-review-action="check"]').addEventListener('click',()=>{
+  askAboutReport('Check this PDF for internal contradictions in the birth details, Moon sign, nakshatra, dasha dates, or dosha findings. Cite both pages for each contradiction. Say when the excerpts are too limited to verify something.','Check this report for inconsistencies.');
+});
+reviewChat.querySelector('[data-review-action="close"]').addEventListener('click',async()=>{
+  await closeReportReview();
+  showReviewStatus('Review closed.');
+  reviewUpload.elements.pdf.focus();
+});

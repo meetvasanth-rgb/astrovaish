@@ -1683,3 +1683,61 @@ test('South Indian daytime windows follow the selected date and local sunrise to
     ...row,start:row.start.replace('12-14','12-16'),end:row.end.replace('12-14','12-16')
   }))).map(({id})=>id),['rahu','yama','kuligai']);
 });
+
+test('admin PDF review is private and keeps follow-up answers tied to the uploaded report', async t=>{
+  const settings={ASTROVAISH_KUNDLI_ADMIN_PASSWORD:'pdf-review-admin-test',CLAUDE_API_KEY:'fixture'};
+  const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,process.env[key]]));
+  Object.assign(process.env,settings);
+  t.after(()=>{
+    for(const [key,value] of Object.entries(previous)){
+      if(value===undefined)delete process.env[key];
+      else process.env[key]=value;
+    }
+  });
+  const server=createServer();
+  const path='/admin/kundli/report-review';
+  const auth={authorization:'Basic '+Buffer.from('astrovaish-admin:'+settings.ASTROVAISH_KUNDLI_ADMIN_PASSWORD).toString('base64')};
+  const uploadHeaders={...auth,'content-type':'application/pdf'};
+  const askHeaders={...auth,'content-type':'application/json'};
+  const call=(url,method,headers={},body='')=>new Promise(resolve=>{
+    const req=Object.assign(Readable.from([body]),{url,method,headers});
+    server.emit('request',req,{
+      writeHead(status,headers){this.status=status;this.headers=headers;},
+      end(body){resolve({status:this.status,headers:this.headers,body:JSON.parse(String(body))});}
+    });
+  });
+
+  const doc=await PDFDocument.create();
+  const page=doc.addPage();
+  const font=await doc.embedFont(StandardFonts.Helvetica);
+  page.drawText('Fictional chart: Taurus Moon and Krittika pada three. This is the example report.',{x:45,y:720,font});
+  const report=Buffer.from(await doc.save());
+  assert.equal((await call(path,'POST',{'content-type':'application/pdf'},report)).status,401);
+  assert.equal((await call(path,'POST',{...uploadHeaders,'sec-fetch-site':'cross-site'},report)).status,403);
+  assert.equal((await call(path,'POST',uploadHeaders,'invalid bytes')).status,422);
+  assert.equal((await call(path,'POST',{...uploadHeaders,'content-length':13*1024*1024},'')).status,413);
+
+  const uploaded=await call(path,'POST',uploadHeaders,report);
+  assert.equal(uploaded.status,201);
+  assert.equal(uploaded.body.pages,1);
+  assert.equal(uploaded.headers['Cache-Control'],'no-store');
+  const reviewPath=path+'/'+uploaded.body.id;
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(url,'https://api.anthropic.com/v1/messages');
+    const {messages}=JSON.parse(options.body);
+    const current=JSON.parse(messages.at(-1).content);
+    assert.equal(current.reportExcerpts[0].page,1);
+    assert.match(current.reportExcerpts[0].text,/Taurus Moon and Krittika pada three/);
+    requests.push(messages);
+    return Response.json({stop_reason:'end_turn',content:[{type:'text',text:'Page 1 lists Taurus Moon and Krittika, pada three.'}]});
+  });
+
+  const ask=question=>call(reviewPath,'POST',askHeaders,JSON.stringify({question,language:'en'}));
+  assert.equal((await ask('Summarize this report.')).status,200);
+  assert.equal((await ask('Which pada does it give?')).status,200);
+  assert.deepEqual(requests[1].slice(0,-1).map(message=>message.role),['user','assistant']);
+  assert.equal((await call(reviewPath,'DELETE',auth)).status,200);
+  assert.equal((await ask('What does the report say?')).status,404);
+  assert.equal(requests.length,2);
+});
